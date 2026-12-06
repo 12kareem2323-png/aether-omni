@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ee">
+  <meta name="description" content="Import PDFs, images, Craft exports and web pages into searchable Markdown. Try the Aether Omni preview for Apple Silicon Mac.">
+  <meta property="og:title" content="Aether Omni — Put what you learn in one place">
+  <meta property="og:description" content="A native Mac preview that turns documents and web pages into searchable, local Markdown notes.">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <title>Aether Omni — Put what you learn in one place</title>
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="nav frame">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> Aether Omni</a>
+      <nav aria-label="Main navigation">
+        <a href="#preview">Workspace</a>
+        <a href="#download">Download</a>
+      </nav>
+      <a class="nav-source" href="https://github.com/12kareem2323-png/aether-omni">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero frame">
+      <div class="hero-copy">
+        <p class="edition"><span></span> Mac import preview <b>0.1</b></p>
+        <h1>Put what you learn<br>in <em>one place.</em></h1>
+        <p class="intro">Drop in a PDF, image, Craft export or web page. Aether turns it into a searchable Markdown note in a folder you own.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.1.0-preview.1/Aether-Omni-Import-macOS-arm64.zip"><span class="arrow" aria-hidden="true">↓</span> Download for Mac</a>
+          <a class="button quiet" href="#preview">Explore the workspace <span aria-hidden="true">↘</span></a>
+        </div>
+        <p class="compatibility">Apple Silicon · macOS 15+ · Free and open source</p>
+      </div>
+      <figure class="hero-note" aria-label="Illustration showing an imported lecture PDF beside its searchable note">
+        <div class="orbit orbit-outer" aria-hidden="true"></div>
+        <div class="orbit orbit-inner" aria-hidden="true"></div>
+        <span class="orbit-dot" aria-hidden="true"></span>
+        <div class="document source-sheet" aria-hidden="true">
+          <div><span class="file-icon">P</span><strong>Mechanics.pdf</strong></div>
+          <small>Lecture slides</small>
+        </div>
+        <div class="document note-sheet">
+          <p class="note-path"><span>⌑</span> Mechanics <span>›</span> Week 04</p>
+          <p class="note-title">Rotational<br>motion</p>
+          <div class="mini-rule"></div>
+          <p class="sample-line">The lever arm is the perpendicular distance from the pivot to the force.</p>
+          <div class="formula">τ = F × r</div>
+          <span class="note-format">Markdown</span>
+        </div>
+        <div class="search-chip"><span aria-hidden="true">⌕</span> Find <strong>lever arm</strong></div>
+        <span class="decor-star" aria-hidden="true">✦</span>
+      </figure>
+    </section>
+
+    <section class="workspace" id="preview" aria-labelledby="preview-title">
+      <div class="frame">
+        <div class="section-heading">
+          <p class="overline">PRODUCT PREVIEW</p>
+          <h2 id="preview-title">From source to study.</h2>
+          <p>Try the import flow or explore two planned views.</p>
+        </div>
+        <div class="workspace-wrap">
+          <div class="mode-tabs" aria-label="Product preview views">
+            <button type="button" aria-pressed="true" aria-controls="workspace-panel" data-mode="import">Import</button>
+            <button type="button" aria-pressed="false" aria-controls="workspace-panel" data-mode="study">Study Studio</button>
+            <button type="button" aria-pressed="false" aria-controls="workspace-panel" data-mode="board">Whiteboard</button>
+          </div>
+          <div class="window" id="workspace-panel">
+            <div class="window-bar">
+              <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+              <strong id="window-title">Import</strong>
+              <span class="window-label" id="window-label">Available in the preview</span>
+            </div>
+            <div class="workspace-body">
+              <aside class="sidebar" aria-label="Sample course folders">
+                <p>MECHANICS</p>
+                <span>⌑ &nbsp; Course notes</span>
+                <span class="selected">⌑ &nbsp; Week 04</span>
+                <span>⌑ &nbsp; Diagrams</span>
+              </aside>
+              <div class="mode-content" id="mode-content" aria-live="polite">
+                <div class="import-content">
+                  <div class="drop-icon" aria-hidden="true">↓</div>
+                  <h3>Import into Week 04</h3>
+                  <p>Turn a source into a local Markdown note.</p>
+                  <button type="button" class="demo-button" data-import>Try the sample PDF</button>
+                  <div class="sample-result" data-result hidden><span aria-hidden="true">✓</span> <strong>Mechanics.md</strong><small>Saved to Week 04 · searchable text and original PDF</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="release frame" id="download" aria-labelledby="download-title">
+      <div>
+        <p class="overline">AVAILABLE NOW</p>
+        <h2 id="download-title">Take it for a spin.</h2>
+        <p>The preview imports files and web pages on an Apple Silicon Mac. Choose your vault, pick a folder, then drop in your first source.</p>
+      </div>
+      <div class="release-card">
+        <div class="release-card-head">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div><strong>Aether Omni Import</strong><small>Version 0.1 · Apple Silicon · macOS 15+</small></div>
+        </div>
+        <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.1.0-preview.1/Aether-Omni-Import-macOS-arm64.zip"><span class="arrow" aria-hidden="true">↓</span> Download ZIP</a>
+        <a class="release-notes" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.1.0-preview.1">Release notes and checksum <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="frame footer-row"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> Aether Omni</a><a href="https://github.com/12kareem2323-png/aether-omni">Source on GitHub <span aria-hidden="true">↗</span></a></div>
+  </footer>
+
+  <template id="view-import">
+    <div class="import-content">
+      <div class="drop-icon" aria-hidden="true">↓</div>
+      <h3>Import into Week 04</h3>
+      <p>Turn a source into a local Markdown note.</p>
+      <button type="button" class="demo-button" data-import>Try the sample PDF</button>
+      <div class="sample-result" data-result hidden><span aria-hidden="true">✓</span> <strong>Mechanics.md</strong><small>Saved to Week 04 · searchable text and original PDF</small></div>
+    </div>
+  </template>
+  <template id="view-study">
+    <div class="study">
+      <div class="study-note"><p class="overline">WEEK 04</p><h3>Rotational motion</h3><p>The lever arm is measured at right angles to the line of action.</p><div class="formula">10 N × 2 m = 20 N·m</div></div>
+      <div class="study-recap"><strong>Catch me up · 5 min</strong><p><b>38:12</b> Measure from the pivot to the force’s line of action.</p><p><b>40:46</b> In the example, 10 N at 2 m gives 20 N·m.</p></div>
+    </div>
+    <div class="recording"><span></span> Example session <strong>42:18</strong></div>
+  </template>
+  <template id="view-board">
+    <div class="board"><p class="overline">WEEK 04 · LEVER SKETCH</p><div class="board-diagram" role="img" aria-label="A lever with a pivot at the left and a ten newton downward force two metres to the right."><span class="force">10 N<br>↓</span><span class="beam"></span><span class="pivot">▲</span><span class="distance">2 m</span></div><p>Mark up a diagram and keep it beside the lecture note.</p></div>
+  </template>
+</body>
+</html>

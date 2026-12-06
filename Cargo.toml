@@ -1,0 +1,36 @@
+[workspace]
+members = ["core/aether-core"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+comrak = { version = "1.3", default-features = false }
+serde_yml = "=0.0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+sqlite-vec = "=0.1.9"
+uniffi = "=0.32.2"
+yrs = "0.28"
+chacha20poly1305 = "0.11"
+ed25519-dalek = "3"
+argon2 = "0.6"
+whisper-rs = { version = "0.16", default-features = false }
+llama-cpp-2 = { version = "=0.1.161", default-features = false }
+# Registry releases of https://github.com/iyulab/unpdf and https://github.com/firecrawl/pdf-inspector
+unpdf = { version = "=0.57.0", default-features = false }
+pdf-inspector = { version = "=1.27.2", default-features = false }
+htmd = "0.7"
+ureq = "3"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+walkdir = "2"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+thiserror = "2"

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Nullable>enable</Nullable>
+    <BindingsFile Condition="'$(BindingsFile)' == ''">../../target/bindings/csharp/aether_core.cs</BindingsFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(BindingsFile)" Link="Generated/aether_core.cs" />
+  </ItemGroup>
+</Project>

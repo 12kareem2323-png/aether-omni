@@ -1,0 +1,47 @@
+flowchart TB
+    subgraph Client["Native client · one device"]
+      Editor["TextKit 2 / WinUI / Compose editor"]
+      Ink["Stylus input and canvas"]
+      Research["Browser selection, URL and lecture time"]
+      Imports["PDF, image and export adapters"]
+      Capture["User-selected mic, system audio and display"]
+      Writer["Recorder I/O worker · monotonic sample clock"]
+      Media[("Local recording chunks and session manifest")]
+      Work["Bounded analysis queue · replay gaps from media"]
+      ASR["Local Whisper and slide OCR"]
+      Facts[("Timestamped transcript, slide and note evidence")]
+      Query["Snapshot last 300 seconds at tap"]
+      Model["Local model · evidence and citation check"]
+      Guide["Catch-up card or linked study guide"]
+      Watch["File events plus periodic rescan"]
+      Coordinator["Per-document mutation queue · base revision and merge"]
+      Commit["Stage, compare and journal publication"]
+      Disk[("Portable Markdown, YAML, canvas and assets")]
+      Indexer["Read committed revisions; discard stale jobs"]
+      DB[("Disposable SQLite FTS5, relations and vectors")]
+      Views["Search, graph and database views"]
+      Shared{"Explicit shared-space membership?"}
+      CRDT["Persistent CRDT state, idempotent outbox and materializer"]
+      Publish["Explicit publish scope and sanitized projection"]
+    end
+    Editor --> Coordinator
+    Ink --> Coordinator
+    Research --> Imports --> Coordinator
+    Coordinator --> Commit --> Disk
+    Disk --> Watch --> Coordinator
+    Disk --> Indexer --> DB --> Views
+    DB --> Editor
+    Capture --> Writer --> Media
+    Writer --> Work
+    Media --> Work --> ASR --> Facts
+    Ink --> Facts
+    Editor --> Facts
+    Research --> Facts
+    Facts --> Query --> Model --> Guide
+    Facts -->|On end session| Model
+    Guide -->|Save companion note| Coordinator
+    Coordinator --> Shared
+    Shared -->|Yes| CRDT
+    CRDT -->|Remote base-aware edit| Coordinator
+    CRDT <-->|Signed encrypted deltas| Relay["Membership-checked relay"]
+    Disk -->|Explicit publication| Publish --> Site["Public or access-controlled web site"]

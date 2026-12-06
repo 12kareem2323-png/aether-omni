@@ -1,0 +1,40 @@
+{
+  "originHash" : "3c0a025c51c2155630fdf851e09df36dcc3e6e2f552cdb33257c75516dd1eda2",
+  "pins" : [
+    {
+      "identity" : "dm-swift-swiftui-liquid-glass",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dambertmunoz/dm-swift-swiftui-liquid-glass",
+      "state" : {
+        "revision" : "184938a056ef5546c105faef4a30ad58c6b0c1c5"
+      }
+    },
+    {
+      "identity" : "kinetics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/roberthein/Kinetics",
+      "state" : {
+        "revision" : "d40356797fcd047287c69fb3521dff31e75ff619"
+      }
+    },
+    {
+      "identity" : "mlx-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ml-explore/mlx-swift",
+      "state" : {
+        "revision" : "96c0f69cf15f38abd6248bb71fca908171dab1d8",
+        "version" : "0.25.6"
+      }
+    },
+    {
+      "identity" : "swift-numerics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-numerics",
+      "state" : {
+        "revision" : "0c0290ff6b24942dadb83a929ffaaa1481df04a2",
+        "version" : "1.1.1"
+      }
+    }
+  ],
+  "version" : 3
+}

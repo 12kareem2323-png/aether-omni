@@ -1,0 +1,65 @@
+name: Aether core
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    # Standard hosted runners are free for public repositories. Keep private runs opt-in.
+    if: github.event.repository.private == false || vars.AETHER_ENABLE_PRIVATE_CI == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust and quality tools
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Format and lint
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable clippy --workspace --locked --all-targets --features collaboration -- -D warnings
+      - name: Test core
+        run: cargo +stable test --workspace --locked
+      - name: Build core and binding generator
+        run: cargo +stable build --workspace --locked --features bindgen
+      - name: Generate Swift and Kotlin SDKs
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) lib=target/debug/libaether_core.so ;;
+            macOS) lib=target/debug/libaether_core.dylib ;;
+            Windows) lib=target/debug/aether_core.dll ;;
+          esac
+          cargo +stable run --locked --features bindgen --bin uniffi-bindgen -- generate --no-format --language swift --language kotlin --out-dir target/bindings "$lib"
+      - name: Check Swift formatting and build the Mac drop destination
+        if: runner.os == 'macOS'
+        run: |
+          swift format lint --strict --recursive apps/apple/Sources
+          swift build --package-path apps/apple --target AetherWorkspace
+          swiftc -typecheck -I target/bindings -Xcc -fmodule-map-file=target/bindings/aether_coreFFI.modulemap target/bindings/aether_core.swift
+      - uses: actions/setup-dotnet@v4
+        if: runner.os == 'Windows'
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build and analyse C# bindings
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo +stable install --git https://github.com/NordSecurity/uniffi-bindgen-cs --rev b9c7a749336545753068aff0e454cefe392ae22d uniffi-bindgen-cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uniffi-bindgen-cs --library target/debug/aether_core.dll --out-dir target/bindings/csharp --no-format
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build apps/windows/BindingCheck.csproj
+      - uses: gradle/actions/setup-gradle@v4
+        if: runner.os == 'Linux'
+        with:
+          gradle-version: "8.14.3"
+      - name: Check Kotlin bindings compile against JNA
+        if: runner.os == 'Linux'
+        run: gradle --project-dir apps/android check
+      - name: Check setup script
+        if: runner.os == 'Linux'
+        run: shellcheck scripts/bootstrap_dev.sh

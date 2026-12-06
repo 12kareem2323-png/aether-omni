@@ -1,0 +1,3 @@
+[libraries]
+# Native Compose UI dependency, owned by Kyant0/AndroidLiquidGlass.
+backdrop = { module = "io.github.kyant0:backdrop", version = "2.0.2" }

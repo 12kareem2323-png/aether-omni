@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+build_dir="${AETHER_BUILD_DIR:-$HOME/Library/Caches/AetherOmni/mac-demo}"
+mkdir -p "$build_dir"
+build_dir="$(cd "$build_dir" && pwd -P)"
+output="${1:-$build_dir/Aether Omni Import.app}"
+if [[ -e "$output" ]]; then echo "Choose a new destination; $output already exists." >&2; exit 2; fi
+case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
+parent="$(dirname "$output")"
+mkdir -p "$parent"
+staging="$(mktemp -d "${TMPDIR:-/tmp}/aether-build.XXXXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+sdk="${AETHER_MAC_SDK:-$(xcrun --show-sdk-path --sdk macosx)}"
+# CLT 27.2 lacks the SwiftUI State macro plugin. The co-installed 26 SDK
+# compiles the same macOS 15-view API using the traditional property wrapper.
+if [[ -z "${AETHER_MAC_SDK:-}" && "$(xcode-select -p)" == */CommandLineTools && -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]]; then
+  sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+fi
+profile="${AETHER_CARGO_PROFILE:-release}"
+case "$profile" in release) subdir=release ;; dev) subdir=debug ;; *) echo "Use release or dev profile" >&2; exit 2 ;; esac
+cargo build --workspace --locked --profile "$profile" --features bindgen
+target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')"
+artifacts="$target_dir/$subdir"
+bindings="$build_dir/bindings"
+mkdir -p "$bindings"
+"$artifacts/uniffi-bindgen" generate --language swift --no-format --out-dir "$bindings" "$artifacts/libaether_core.dylib"
+bundle="$staging/Aether Omni Import.app"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks"
+cp "$artifacts/libaether_core.dylib" "$bundle/Contents/Frameworks/"
+install_name_tool -id @rpath/libaether_core.dylib "$bundle/Contents/Frameworks/libaether_core.dylib"
+codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
+swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$(uname -m)-apple-macos15.0" \
+  -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
+  -L "$bundle/Contents/Frameworks" -laether_core -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+  "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
+  apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherImport"
+cat > "$bundle/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Aether Omni Import</string>
+<key>CFBundleIdentifier</key><string>local.aetheromni.importdemo</string>
+<key>CFBundleExecutable</key><string>AetherImport</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+xattr -cr "$bundle"
+codesign --force --sign - "$bundle"
+codesign --verify --strict --deep "$bundle"
+case "$output" in
+  *.zip) ditto -c -k --norsrc --noextattr --keepParent "$bundle" "$output" ;;
+  *) mv "$bundle" "$output"; codesign --verify --deep --strict "$output" ;;
+esac
+echo "$output"

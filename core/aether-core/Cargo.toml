@@ -1,0 +1,47 @@
+[package]
+name = "aether-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+default = []
+bindgen = ["uniffi/cli"]
+collaboration = ["dep:yrs", "dep:chacha20poly1305", "dep:ed25519-dalek", "dep:argon2"]
+speech = ["dep:whisper-rs"]
+reasoning = ["dep:llama-cpp-2"]
+
+[dependencies]
+anyhow.workspace = true
+comrak.workspace = true
+serde_yml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rusqlite.workspace = true
+sqlite-vec.workspace = true
+uniffi.workspace = true
+yrs = { workspace = true, optional = true }
+chacha20poly1305 = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+argon2 = { workspace = true, optional = true }
+whisper-rs = { workspace = true, optional = true }
+llama-cpp-2 = { workspace = true, optional = true }
+unpdf.workspace = true
+pdf-inspector.workspace = true
+htmd.workspace = true
+ureq.workspace = true
+url.workspace = true
+uuid.workspace = true
+tempfile.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+thiserror.workspace = true
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
