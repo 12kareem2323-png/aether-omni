@@ -1,4 +1,6 @@
-# Aether Omni · import starter
+# Aether Omni
+
+Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.2 local preview.
 
 [Project website](https://12kareem2323-png.github.io/aether-omni/) · [Download the Mac preview](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.1.0-preview.1)
 
@@ -18,7 +20,7 @@ cargo run --locked --bin aether -- reindex "$HOME/Aether Trial"
 
 Run `scripts/bootstrap_dev.sh` for tool setup with both models, or `--models-only` for the downloads alone. The two pinned files total 1,691,361,931 bytes. The script verifies SHA-256 before exposing a download, rechecks existing files on subsequent runs and preserves a mismatched file for inspection. Set `AETHER_MODEL_DIR` to select a local model folder outside cloud sync. The default for a development checkout is `.local/models`. The script installs the project's UniFFI generator into Cargo's binary directory. It builds sqlite-vec directly into the Rust library.
 
-On a Mac with the macOS 26 SDK or newer, run `scripts/build_mac_demo.sh` to build the ad-hoc signed desktop demo for that Mac. Pass an absolute path ending in `.zip` to create a portable archive. The no-argument build uses the local user cache to avoid file-provider metadata on signed bundles. Use the ZIP for cloud folders. The demo unlocks a folder through the local file chooser and writes into it for the current session. The iOS package has a drop component, while the executable demo targets macOS.
+On a Mac with the macOS 26 SDK or newer, run `scripts/build_mac_demo.sh` to build the ad-hoc signed Mac notes workspace for that Mac. Pass an absolute path ending in `.zip` to create a portable archive. The no-argument build uses the local user cache to avoid file-provider metadata on signed bundles. Use the ZIP for cloud folders. The demo unlocks a folder through the local file chooser and writes into it for the current session. The iOS package has a drop component, while the executable demo targets macOS.
 
 ## Input handling
 

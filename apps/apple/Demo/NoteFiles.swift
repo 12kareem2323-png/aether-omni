@@ -1,0 +1,228 @@
+import Darwin
+import Foundation
+
+struct NoteFile: Identifiable, Sendable {
+  let url: URL
+  let title: String
+  let summary: String
+  let modified: Date
+
+  var id: URL { url }
+}
+
+struct NoteFolder: Identifiable, Sendable {
+  let url: URL
+  let title: String
+  let depth: Int
+
+  var id: URL { url }
+}
+
+struct VaultCatalog: Sendable {
+  var folders: [NoteFolder] = []
+  var notes: [NoteFile] = []
+}
+
+enum NoteFileError: LocalizedError {
+  case outsideVault
+  case notText
+  case changed
+  case tooLarge
+
+  var errorDescription: String? {
+    switch self {
+    case .outsideVault: "Choose a regular file or folder inside the vault."
+    case .notText: "Aether can edit UTF-8 Markdown files."
+    case .changed:
+      "This note changed on disk. Save your edits as a new note or keep editing this draft."
+    case .tooLarge: "This note is larger than the 16 MB editor limit."
+    }
+  }
+}
+
+enum NoteFiles {
+  private static let limit = 16 * 1024 * 1024
+
+  static func sampleVault() throws -> URL {
+    let support = try FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    let vault = support.appendingPathComponent("Aether Omni/Notes Starter Vault", isDirectory: true)
+    if !FileManager.default.fileExists(atPath: vault.path) {
+      let subject = vault.appendingPathComponent("Mechanics", isDirectory: true)
+      try FileManager.default.createDirectory(at: subject, withIntermediateDirectories: true)
+      try create(
+        vault, in: vault, name: "Start here",
+        text: """
+          # Start here
+
+          Aether keeps your pages as Markdown files in a folder you choose.
+
+          Select a folder on the left and open a page from the list. Use Edit to write, or press Command–N to start a page. Aether saves your edits as you type.
+
+          ## Make it yours
+
+          Open your own vault with the folder button. Use Import to bring a PDF, image, Craft Markdown export, or web page into the current folder.
+
+          """)
+      try create(
+        vault, in: subject, name: "Rotational motion",
+        text: """
+          # Rotational motion
+
+          Torque is the turning effect of a force about a pivot.
+
+          ## Worked example
+
+          A force of **10 N** acts at a perpendicular distance of **2 m** from the pivot.
+
+          > Torque = force × perpendicular distance
+          > τ = 10 N × 2 m = 20 N·m
+
+          ## Check your understanding
+
+          - Sketch the pivot and line of action.
+          - Mark the perpendicular distance.
+          - Write the answer in newton metres.
+
+          """)
+      try create(
+        vault, in: subject, name: "Study plan",
+        text: """
+          # Study plan
+
+          ## Before the next class
+
+          - Review the torque example.
+          - Try the same calculation with a shorter lever arm.
+          - Import the worksheet alongside your notes.
+
+          """)
+    }
+    return vault
+  }
+
+  static func catalog(_ vault: URL) throws -> VaultCatalog {
+    let keys: [URLResourceKey] = [
+      .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
+    ]
+    guard
+      let entries = FileManager.default.enumerator(
+        at: vault, includingPropertiesForKeys: keys,
+        options: [.skipsHiddenFiles, .skipsPackageDescendants])
+    else { throw NoteFileError.outsideVault }
+
+    var result = VaultCatalog()
+    for case let url as URL in entries {
+      guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
+      if values.isSymbolicLink == true || url.lastPathComponent == "_assets" {
+        entries.skipDescendants()
+        continue
+      }
+      if values.isDirectory == true {
+        result.folders.append(
+          NoteFolder(
+            url: url, title: url.lastPathComponent,
+            depth: url.pathComponents.count - vault.pathComponents.count - 1))
+      } else if values.isRegularFile == true && url.pathExtension.lowercased() == "md" {
+        result.notes.append(describe(url, modified: values.contentModificationDate ?? .distantPast))
+      }
+    }
+
+    result.folders.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+    result.notes.sort {
+      if $0.modified != $1.modified { return $0.modified > $1.modified }
+      return $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending
+    }
+    return result
+  }
+
+  static func describe(_ url: URL, modified: Date) -> NoteFile {
+    let headings = try? FileHandle(forReadingFrom: url)
+    defer { try? headings?.close() }
+    let prefix = (try? headings?.read(upToCount: 16_384)) ?? Data()
+    let lines = body(String(decoding: prefix, as: UTF8.self))
+      .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+    let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
+    let summary = lines.first { !$0.hasPrefix("#") && !$0.hasPrefix("![") } ?? ""
+    return NoteFile(
+      url: url, title: title ?? url.deletingPathExtension().lastPathComponent,
+      summary: summary, modified: modified)
+  }
+
+  static func body(_ source: String) -> String {
+    let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    guard let first = lines.first,
+      first.trimmingCharacters(
+        in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{feff}"))) == "---",
+      let closing = lines.dropFirst().first(where: {
+        ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces))
+      })
+    else { return source }
+    let after = closing.endIndex
+    return after == source.endIndex ? "" : String(source[source.index(after: after)...])
+  }
+
+  private static func validate(_ url: URL, in vault: URL) throws {
+    let path = url.standardizedFileURL.path
+    let root = vault.resolvingSymlinksInPath().standardizedFileURL.path
+    guard path == url.resolvingSymlinksInPath().standardizedFileURL.path,
+      root == "/" || path == root || path.hasPrefix(root + "/")
+    else { throw NoteFileError.outsideVault }
+  }
+
+  static func read(_ url: URL, in vault: URL) throws -> (String, Data) {
+    try validate(url, in: vault)
+    let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+    guard values.isRegularFile == true else { throw NoteFileError.outsideVault }
+    guard (values.fileSize ?? limit + 1) <= limit else { throw NoteFileError.tooLarge }
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    let bytes = try handle.read(upToCount: limit + 1) ?? Data()
+    guard bytes.count <= limit else { throw NoteFileError.tooLarge }
+    guard let text = String(validating: bytes, as: UTF8.self) else { throw NoteFileError.notText }
+    return (text, bytes)
+  }
+
+  static func save(_ url: URL, in vault: URL, text: String, expected: Data) throws -> Data {
+    let updated = Data(text.utf8)
+    guard updated.count <= limit else { throw NoteFileError.tooLarge }
+    try validate(url, in: vault)
+    var coordinationError: NSError?
+    var writeError: Error?
+    NSFileCoordinator(filePresenter: nil).coordinate(
+      writingItemAt: url, options: .forReplacing, error: &coordinationError
+    ) { coordinatedURL in
+      do {
+        guard let original = try? read(coordinatedURL, in: vault), original.1 == expected else {
+          throw NoteFileError.changed
+        }
+        try updated.write(to: coordinatedURL, options: .atomic)
+      } catch {
+        writeError = error
+      }
+    }
+    if let coordinationError { throw coordinationError }
+    if let writeError { throw writeError }
+    return updated
+  }
+
+  @discardableResult
+  static func create(_ vault: URL, in folder: URL, name: String, text: String) throws -> URL {
+    try validate(folder, in: vault)
+    let bytes = Data(text.utf8)
+    guard bytes.count <= limit else { throw NoteFileError.tooLarge }
+    let temporary = folder.appendingPathComponent(".aether-note-" + UUID().uuidString)
+    try bytes.write(to: temporary, options: [.withoutOverwriting])
+    defer { try? FileManager.default.removeItem(at: temporary) }
+
+    for number in 1...10_000 {
+      let filename = number == 1 ? name : "\(name) \(number)"
+      let url = folder.appendingPathComponent(filename + ".md")
+      if Darwin.link(temporary.path, url.path) == 0 { return url }
+      if errno != EEXIST {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+    }
+    throw CocoaError(.fileWriteFileExists)
+  }
+}

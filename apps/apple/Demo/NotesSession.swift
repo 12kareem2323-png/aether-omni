@@ -1,0 +1,236 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class NotesSession: ObservableObject {
+  @Published private(set) var vault: URL?
+  @Published private(set) var folder: URL?
+  @Published private(set) var catalog = VaultCatalog()
+  @Published private(set) var note: URL?
+  @Published private(set) var text = ""
+  @Published private(set) var isDirty = false
+  @Published var isEditing = false
+  @Published var search = ""
+  @Published var error: String?
+
+  private var base = Data()
+  private var savedText = ""
+  private var delayedSave: Task<Void, Never>?
+  private var generation = UUID()
+
+  var visibleNotes: [NoteFile] {
+    catalog.notes.filter { record in
+      let inside = folder.map { record.url.path.hasPrefix($0.path + "/") } ?? true
+      return inside
+        && (search.isEmpty || record.title.localizedCaseInsensitiveContains(search)
+          || record.summary.localizedCaseInsensitiveContains(search)
+          || record.url.lastPathComponent.localizedCaseInsensitiveContains(search))
+    }
+  }
+
+  var title: String {
+    guard let note else { return "" }
+    return catalog.notes.first(where: { $0.url == note })?.title
+      ?? note.deletingPathExtension().lastPathComponent
+  }
+
+  func start() {
+    guard vault == nil else { return }
+    do {
+      if let path = UserDefaults.standard.string(forKey: "AetherNotes.lastVault"),
+        FileManager.default.fileExists(atPath: path)
+      {
+        openVault(URL(fileURLWithPath: path, isDirectory: true))
+      } else {
+        openVault(try NoteFiles.sampleVault(), preferWelcome: true)
+      }
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func openVault(_ url: URL, preferWelcome: Bool = false) {
+    guard save() else { return }
+    let root = url.resolvingSymlinksInPath().standardizedFileURL
+    UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault")
+    vault = root
+    folder = nil
+    search = ""
+    catalog = VaultCatalog()
+    clearSelection()
+    reload(selecting: preferWelcome ? root.appendingPathComponent("Start here.md") : nil)
+  }
+
+  func reload(selecting url: URL? = nil, edit: Bool = false) {
+    guard let vault else { return }
+    let id = UUID()
+    generation = id
+    Task {
+      do {
+        let records = try await Task.detached(priority: .userInitiated) {
+          try NoteFiles.catalog(vault)
+        }.value
+        guard id == generation else { return }
+        catalog = records
+        if let url, records.notes.contains(where: { $0.url.path == url.path }) {
+          if let found = records.notes.first(where: { $0.url.path == url.path })?.url {
+            openNote(found, edit: edit)
+          }
+        } else if note == nil, let candidate = visibleNotes.first {
+          openNote(candidate.url)
+        }
+      } catch {
+        guard id == generation else { return }
+        self.error = error.localizedDescription
+      }
+    }
+  }
+
+  func refresh() {
+    guard save() else { return }
+    let previouslyOpen = note
+    let editing = isEditing
+    clearSelection()
+    reload(selecting: previouslyOpen, edit: editing)
+  }
+
+  func showFolder(_ selected: URL?) {
+    guard selected != folder, save() else { return }
+    folder = selected
+    search = ""
+    if !visibleNotes.contains(where: { $0.url == note }) {
+      clearSelection()
+      if let first = visibleNotes.first { openNote(first.url) }
+    }
+  }
+
+  func openNote(_ url: URL, edit: Bool = false) {
+    guard let vault, save() else { return }
+    if note == url {
+      if edit { isEditing = true }
+      return
+    }
+    do {
+      let (source, bytes) = try NoteFiles.read(url, in: vault)
+      text = source
+      savedText = source
+      base = bytes
+      note = url
+      isEditing = edit
+      isDirty = false
+      error = nil
+    } catch { self.error = error.localizedDescription }
+  }
+
+  private func clearSelection() {
+    note = nil
+    text = ""
+    savedText = ""
+    base = Data()
+    isDirty = false
+    isEditing = false
+  }
+
+  func changeText(_ newValue: String) {
+    text = newValue
+    isDirty = newValue != savedText
+    delayedSave?.cancel()
+    if !isDirty {
+      error = nil
+      return
+    }
+    delayedSave = Task { [weak self] in
+      do { try await Task.sleep(for: .milliseconds(720)) } catch { return }
+      _ = self?.save()
+    }
+  }
+
+  @discardableResult
+  func save() -> Bool {
+    delayedSave?.cancel()
+    guard isDirty, let note, let vault else { return true }
+    do {
+      base = try NoteFiles.save(note, in: vault, text: text, expected: base)
+      savedText = text
+      isDirty = false
+      error = nil
+      if let index = catalog.notes.firstIndex(where: { $0.url == note }) {
+        catalog.notes[index] = NoteFiles.describe(note, modified: .now)
+      }
+      return true
+    } catch {
+      self.error = error.localizedDescription
+      return false
+    }
+  }
+
+  func newNote() {
+    guard let vault, save() else { return }
+    do {
+      let url = try NoteFiles.create(
+        vault, in: folder ?? vault, name: "Untitled", text: "# Untitled\n\n")
+      search = ""
+      reload(selecting: url, edit: true)
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func saveCopy() {
+    guard let vault, let note, isDirty else { return }
+    do {
+      let url = try NoteFiles.create(
+        vault, in: note.deletingLastPathComponent(), name: "Recovered note", text: text)
+      isDirty = false
+      error = nil
+      reload(selecting: url, edit: true)
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func newFolder(_ name: String) {
+    guard let vault, save() else { return }
+    let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty, !title.hasPrefix("."), title != "_assets",
+      !title.contains(where: { "/\\:*?\"<>|".contains($0) || $0.isNewline })
+    else {
+      error = "Enter a folder name without slashes or reserved characters."
+      return
+    }
+    let target = (folder ?? vault).appendingPathComponent(title, isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+      showFolder(target)
+      reload()
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func importURLs(_ urls: [URL]) async -> [String] {
+    guard let vault, save() else { return [] }
+    let sourceFolder = folder
+    let destination =
+      folder.map { $0.pathComponents.dropFirst(vault.pathComponents.count).joined(separator: "/") }
+      ?? ""
+    let results = await Task.detached(priority: .userInitiated) {
+      var receipts: [String] = []
+      var messages: [String] = []
+      for url in urls {
+        let grant = url.isFileURL && url.startAccessingSecurityScopedResource()
+        defer { if grant { url.stopAccessingSecurityScopedResource() } }
+        do {
+          let result = try importDrop(
+            vault: vault.path, folder: destination,
+            source: url.isFileURL ? url.path : url.absoluteString,
+            lecture: nil, renderedHtml: nil, recognizedText: ImageText.recognize(url))
+          receipts.append(contentsOf: result.notes)
+          if let warning = result.indexWarning { messages.append(warning) }
+        } catch { messages.append(error.localizedDescription) }
+      }
+      return (receipts, messages)
+    }.value
+    if self.vault == vault {
+      if folder == sourceFolder, let first = results.0.first {
+        search = ""
+        reload(selecting: vault.appendingPathComponent(first))
+      } else {
+        reload()
+      }
+    }
+    return results.1
+  }
+}

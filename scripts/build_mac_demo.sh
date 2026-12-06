@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 build_dir="${AETHER_BUILD_DIR:-$HOME/Library/Caches/AetherOmni/mac-demo}"
 mkdir -p "$build_dir"
 build_dir="$(cd "$build_dir" && pwd -P)"
-output="${1:-$build_dir/Aether Omni Import.app}"
+output="${1:-$build_dir/Aether Omni.app}"
 if [[ -e "$output" ]]; then echo "Choose a new destination; $output already exists." >&2; exit 2; fi
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 parent="$(dirname "$output")"
@@ -25,8 +25,9 @@ artifacts="$target_dir/$subdir"
 bindings="$build_dir/bindings"
 mkdir -p "$bindings"
 "$artifacts/uniffi-bindgen" generate --language swift --no-format --out-dir "$bindings" "$artifacts/libaether_core.dylib"
-bundle="$staging/Aether Omni Import.app"
-mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks"
+bundle="$staging/Aether Omni.app"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$bundle/Contents/Resources"
+cp apps/apple/Demo/Resources/AetherOmni.icns "$bundle/Contents/Resources/"
 cp "$artifacts/libaether_core.dylib" "$bundle/Contents/Frameworks/"
 install_name_tool -id @rpath/libaether_core.dylib "$bundle/Contents/Frameworks/libaether_core.dylib"
 codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
@@ -34,16 +35,18 @@ swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$(uname -m)-ap
   -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
   -L "$bundle/Contents/Frameworks" -laether_core -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
-  apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherImport"
+  apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/NoteFiles.swift \
+  apps/apple/Demo/NotesSession.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherOmni"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Aether Omni Import</string>
-<key>CFBundleIdentifier</key><string>local.aetheromni.importdemo</string>
-<key>CFBundleExecutable</key><string>AetherImport</string>
+<key>CFBundleName</key><string>Aether Omni</string>
+<key>CFBundleIdentifier</key><string>local.aetheromni.notes</string>
+<key>CFBundleExecutable</key><string>AetherOmni</string>
+<key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.2</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
