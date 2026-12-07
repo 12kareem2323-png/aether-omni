@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MarkdownPage: View {
   @ObservedObject var session: NotesSession
@@ -131,6 +133,11 @@ struct MarkdownPage: View {
         .textSelection(.enabled)
         .padding(.horizontal, 8).padding(.vertical, 3)
         .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+    } else if let image = localImage(line) {
+      Image(nsImage: image.0).resizable().scaledToFit()
+        .frame(maxHeight: 350)
+        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .accessibilityLabel(image.1)
     } else if let heading = line.firstMatch(of: /^(#{1,6}) (.*)$/) {
       inline(String(heading.output.2)).font(font(line)).accessibilityAddTraits(.isHeader)
     } else if line.hasPrefix("- [ ] ") || line.hasPrefix("- [x] ") || line.hasPrefix("- [X] ") {
@@ -155,6 +162,21 @@ struct MarkdownPage: View {
     } else {
       inline(line)
     }
+  }
+
+  private func localImage(_ line: String) -> (NSImage, String)? {
+    guard let vault = session.vault,
+      let match = line.firstMatch(of: /^!\[([^\]]*)\]\((.+)\)$/)
+    else { return nil }
+    let raw = String(match.output.2).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+    guard let path = URLComponents(string: raw), path.scheme == nil, path.host == nil,
+      let asset = NoteFiles.localAttachment(path.path, beside: note, in: vault),
+      (try? asset.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) ?? .max <= 20_000_000,
+      let type = UTType(filenameExtension: asset.pathExtension), type.conforms(to: .image),
+      let image = NSImage(contentsOf: asset)
+    else { return nil }
+    let label = String(match.output.1)
+    return (image, label.isEmpty ? asset.lastPathComponent : label)
   }
 
   private func font(_ line: String) -> Font {
@@ -268,6 +290,12 @@ struct MarkdownPage: View {
       if path.isEmpty || path.lowercased().hasSuffix(".md") {
         let target = path.isEmpty || path.hasPrefix("/") ? path : "./" + path
         session.follow(target, anchor: relative.fragment)
+        return .handled
+      }
+      if let vault = session.vault,
+        let asset = NoteFiles.localAttachment(path, beside: note, in: vault)
+      {
+        NSWorkspace.shared.activateFileViewerSelecting([asset])
         return .handled
       }
     }

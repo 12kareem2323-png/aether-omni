@@ -6,7 +6,7 @@ Use Command–N to create a page and Command–S to save. Edit a block with its 
 
 Import is a toolbar action. It brings files or a web page into the selected folder and opens the first imported note. Imported notes use the same Markdown storage as notes written in Aether.
 
-Build this workspace with scripts/build_mac_demo.sh from the repository root. The app is named Aether Omni.app. Version 0.3 is the local notes preview. The first GitHub release contains the earlier import preview.
+Build this workspace with scripts/build_mac_demo.sh from the repository root. The app is named Aether Omni.app. Version 0.4 adds a folder library with document cards, a list view and Starred documents. Open a folder from the sidebar or directly from the library. A Markdown export copied into a vault preserves its nested directories and relative attachment paths. The first GitHub release contains the earlier import preview.
 
 Study Studio, Whiteboard, and collaboration are future tools within the notes workspace.
 

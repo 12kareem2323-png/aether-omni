@@ -1,0 +1,170 @@
+import SwiftUI
+
+struct LibraryFolderBranch: Identifiable {
+  let folder: NoteFolder
+  let children: [LibraryFolderBranch]?
+  var id: URL { folder.url }
+
+  static func tree(_ folders: [NoteFolder], root: URL) -> [Self] {
+    let byParent = Dictionary(grouping: folders) { $0.url.deletingLastPathComponent().path }
+    func branches(in directory: URL) -> [Self] {
+      (byParent[directory.path] ?? []).map { folder in
+        let subfolders = branches(in: folder.url)
+        return Self(folder: folder, children: subfolders.isEmpty ? nil : subfolders)
+      }
+    }
+    return branches(in: root)
+  }
+}
+
+struct LibraryBrowser: View {
+  @ObservedObject var session: NotesSession
+  @AppStorage("AetherNotes.libraryCards") private var useCards = true
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 25) {
+        HStack(alignment: .center, spacing: 14) {
+          Image(systemName: session.folder == nil ? "books.vertical" : "folder")
+            .font(.title2.weight(.medium)).foregroundStyle(.indigo)
+            .frame(width: 52, height: 52)
+            .background(.indigo.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
+          VStack(alignment: .leading, spacing: 4) {
+            Text(session.folder?.lastPathComponent ?? session.vault?.lastPathComponent ?? "Library")
+              .font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("\(session.libraryNotes.count) documents").foregroundStyle(.secondary)
+          }
+          Spacer(minLength: 0)
+          Picker("Library layout", selection: $useCards) {
+            Label("Cards", systemImage: "square.grid.2x2").tag(true)
+            Label("List", systemImage: "list.bullet").tag(false)
+          }
+          .labelsHidden().pickerStyle(.segmented).frame(width: 93)
+          .accessibilityLabel("Library layout")
+        }
+
+        if session.search.isEmpty && !session.libraryFolders.isEmpty {
+          VStack(alignment: .leading, spacing: 10) {
+            Text(session.folder == nil ? "Folders" : "Subfolders")
+              .font(.headline).accessibilityAddTraits(.isHeader)
+            if useCards {
+              LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
+                ForEach(session.libraryFolders) { folder in folderButton(folder) }
+              }
+            } else {
+              ForEach(session.libraryFolders) { folder in folderButton(folder) }
+            }
+          }
+        }
+
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Documents").font(.headline).accessibilityAddTraits(.isHeader)
+          if session.libraryNotes.isEmpty {
+            Text(session.search.isEmpty ? "No documents in this folder." : "No matching documents.")
+              .foregroundStyle(.secondary).padding(.vertical, 8)
+            if session.search.isEmpty {
+              Button("New Document", systemImage: "plus") { session.newNote() }
+            }
+          } else if useCards {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
+              ForEach(session.libraryNotes) { note in noteButton(note) }
+            }
+          } else {
+            ForEach(session.libraryNotes) { note in noteButton(note) }
+          }
+        }
+      }
+      .padding(27)
+      .frame(maxWidth: 1040, alignment: .leading)
+      .frame(maxWidth: .infinity)
+    }
+    .background(.background)
+  }
+
+  private func folderButton(_ folder: NoteFolder) -> some View {
+    let tint = FolderAccent.color(for: folder, in: session.catalog.folders)
+    return Button {
+      session.showFolder(folder.url)
+    } label: {
+      HStack(alignment: .center, spacing: 10) {
+        Image(systemName: "folder.fill").foregroundStyle(tint)
+          .frame(width: 33, height: 33)
+          .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+        Text(folder.title).font(.subheadline.weight(.semibold))
+          .lineLimit(2).multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+        if !useCards {
+          Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+        }
+      }
+      .padding(11)
+      .frame(maxWidth: .infinity, minHeight: useCards ? 67 : 47, alignment: .leading)
+    }
+    .buttonStyle(LibraryCardStyle())
+  }
+
+  private func noteButton(_ note: NoteFile) -> some View {
+    Button {
+      session.openNote(note.url)
+    } label: {
+      if useCards {
+        VStack(alignment: .leading, spacing: 8) {
+          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : "doc.text")
+            .foregroundStyle(.indigo)
+          Text(note.title).font(.headline).lineLimit(2)
+          if !note.summary.isEmpty {
+            Text(note.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+          }
+          Spacer(minLength: 0)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+        .multilineTextAlignment(.leading)
+      } else {
+        HStack {
+          Label(
+            note.title, systemImage: session.pins.contains(note.url.path) ? "star.fill" : "doc.text"
+          )
+          .font(.subheadline).lineLimit(1)
+          Spacer()
+          Text(note.modified.formatted(date: .abbreviated, time: .omitted))
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(10)
+      }
+    }
+    .buttonStyle(LibraryCardStyle())
+    .contextMenu {
+      Button(
+        session.pins.contains(note.url.path) ? "Unstar Document" : "Star Document",
+        systemImage: "star"
+      ) {
+        session.togglePin(note.url)
+      }
+    }
+  }
+}
+
+private struct LibraryCardStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background(
+        configuration.isPressed ? Color.indigo.opacity(0.12) : Color.primary.opacity(0.035),
+        in: RoundedRectangle(cornerRadius: 11)
+      )
+      .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.primary.opacity(0.12)) }
+      .contentShape(RoundedRectangle(cornerRadius: 11))
+  }
+}
+
+enum FolderAccent {
+  static func color(for folder: NoteFolder, in folders: [NoteFolder]) -> Color {
+    let roots = folders.filter { $0.depth == 0 }
+    let index =
+      roots.firstIndex { root in
+        root.url.path == folder.url.path || folder.url.path.hasPrefix(root.url.path + "/")
+      } ?? 0
+    let shades: [Color] = [.gray, .indigo, .teal, .orange, .purple, .pink, .blue]
+    return shades[index % shades.count]
+  }
+}

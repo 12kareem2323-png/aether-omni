@@ -127,7 +127,9 @@ enum NoteFiles {
     var result = VaultCatalog()
     for case let url as URL in entries {
       guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
-      if values.isSymbolicLink == true || url.lastPathComponent == "_assets" {
+      if values.isSymbolicLink == true || url.lastPathComponent == "_assets"
+        || (values.isDirectory == true && url.pathExtension.lowercased() == "assets")
+      {
         entries.skipDescendants()
         continue
       }
@@ -141,7 +143,20 @@ enum NoteFiles {
       }
     }
 
-    result.folders.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+    let orderURL = vault.appendingPathComponent(".aether-library.json")
+    let savedOrder =
+      (try? Data(contentsOf: orderURL)).flatMap {
+        try? JSONDecoder().decode([String].self, from: $0)
+      } ?? []
+    let rank = Dictionary(savedOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+    result.folders.sort { lhs, rhs in
+      let leftRoot = lhs.url.pathComponents.dropFirst(vault.pathComponents.count).first ?? ""
+      let rightRoot = rhs.url.pathComponents.dropFirst(vault.pathComponents.count).first ?? ""
+      let leftRank = rank[leftRoot, default: .max]
+      let rightRank = rank[rightRoot, default: .max]
+      if leftRank != rightRank { return leftRank < rightRank }
+      return lhs.url.path.localizedStandardCompare(rhs.url.path) == .orderedAscending
+    }
     result.notes.sort {
       if $0.modified != $1.modified { return $0.modified > $1.modified }
       return $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending
@@ -159,8 +174,21 @@ enum NoteFiles {
     let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
     let summary = lines.first { !$0.hasPrefix("#") && !$0.hasPrefix("![") } ?? ""
     return NoteFile(
-      url: url, title: title ?? url.deletingPathExtension().lastPathComponent,
-      summary: summary, modified: modified, wikiLinks: MarkdownBlock.wikiLinks(in: source))
+      url: url, title: title.map(displayText) ?? url.deletingPathExtension().lastPathComponent,
+      summary: displayText(summary), modified: modified,
+      wikiLinks: MarkdownBlock.wikiLinks(in: source))
+  }
+
+  private static func displayText(_ markdown: String) -> String {
+    let line = markdown.replacingOccurrences(
+      of: #"^(?:>\s*)?(?:#{1,6}\s+)?"#, with: "", options: .regularExpression)
+    if let content = try? AttributedString(
+      markdown: WikiLink.preview(line),
+      options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+    {
+      return String(content.characters)
+    }
+    return line
   }
 
   static func body(_ source: String) -> String {
@@ -182,6 +210,15 @@ enum NoteFiles {
     guard path == url.resolvingSymlinksInPath().standardizedFileURL.path,
       root == "/" || path == root || path.hasPrefix(root + "/")
     else { throw NoteFileError.outsideVault }
+  }
+
+  static func localAttachment(_ path: String, beside note: URL, in vault: URL) -> URL? {
+    guard !path.isEmpty, !path.hasPrefix("/") else { return nil }
+    let url = note.deletingLastPathComponent().appendingPathComponent(path).standardizedFileURL
+    guard (try? validate(url, in: vault)) != nil,
+      (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    else { return nil }
+    return url
   }
 
   static func read(_ url: URL, in vault: URL) throws -> (String, Data) {

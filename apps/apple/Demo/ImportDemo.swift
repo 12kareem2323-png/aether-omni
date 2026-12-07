@@ -59,11 +59,22 @@ private struct NotesWorkspace: View {
 
   var body: some View {
     NavigationSplitView {
-      sidebar.navigationSplitViewColumnWidth(min: 155, ideal: 195, max: 270)
-    } content: {
-      noteList.navigationSplitViewColumnWidth(min: 205, ideal: 265, max: 365)
+      sidebar.navigationSplitViewColumnWidth(min: 185, ideal: 240, max: 330)
     } detail: {
-      detail
+      if session.note == nil {
+        LibraryBrowser(session: session)
+          .searchable(text: $session.search, placement: .toolbar, prompt: "Find a document")
+          .dropDestination(for: URL.self) { urls, _ in
+            guard !urls.isEmpty, !importing, session.vault != nil else { return false }
+            importItems(urls)
+            return true
+          }
+      } else {
+        HSplitView {
+          noteList.frame(minWidth: 172, idealWidth: 213, maxWidth: 325)
+          detail.frame(minWidth: 345, maxWidth: .infinity)
+        }
+      }
     }
     .navigationSplitViewStyle(.balanced)
     .toolbar {
@@ -80,7 +91,17 @@ private struct NotesWorkspace: View {
         }
         .help("Import into the selected folder")
         .disabled(session.vault == nil || importing)
-        if session.note != nil {
+        if let note = session.note {
+          Button("Folder Library", systemImage: "square.grid.2x2") {
+            session.showFolder(session.folder)
+          }
+          .help("Back to the folder library")
+          Button(
+            session.pins.contains(note.path) ? "Unstar" : "Star",
+            systemImage: session.pins.contains(note.path) ? "star.fill" : "star"
+          ) {
+            session.togglePin(note)
+          }
           Button(
             session.isEditing ? "Page" : "Source",
             systemImage: session.isEditing ? "doc.plaintext" : "pencil"
@@ -118,6 +139,9 @@ private struct NotesWorkspace: View {
       Button("Cancel", role: .cancel) {}
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
+      if importing {
+        ProgressView("Importing…").controlSize(.small).padding(9)
+      }
       if let error = session.error {
         HStack(spacing: 12) {
           Label(error, systemImage: "exclamationmark.circle").font(.callout)
@@ -140,11 +164,32 @@ private struct NotesWorkspace: View {
     return List(selection: selection) {
       Section("Workspace") {
         if let vault = session.vault {
-          Label("All Notes", systemImage: "note.text").tag(vault)
-          ForEach(session.catalog.folders) { folder in
-            Label(folder.title, systemImage: "folder")
-              .padding(.leading, CGFloat(min(folder.depth, 5)) * 13)
-              .tag(folder.url)
+          Label("Library", systemImage: "books.vertical").tag(vault)
+        }
+      }
+      if !session.pinnedNotes.isEmpty {
+        Section("Starred") {
+          ForEach(session.pinnedNotes) { page in
+            Button {
+              session.openLinkedPage(page.url)
+            } label: {
+              Label(page.title, systemImage: "star.fill").lineLimit(1)
+            }.buttonStyle(.plain)
+          }
+        }
+      }
+      Section("Folders") {
+        if let vault = session.vault {
+          OutlineGroup(
+            LibraryFolderBranch.tree(session.catalog.folders, root: vault), children: \.children
+          ) { entry in
+            Label {
+              Text(entry.folder.title).lineLimit(1)
+            } icon: {
+              Image(systemName: "folder.fill")
+                .foregroundStyle(FolderAccent.color(for: entry.folder, in: session.catalog.folders))
+            }
+            .tag(entry.folder.url)
           }
         }
       }
@@ -201,9 +246,7 @@ private struct NotesWorkspace: View {
             session.search.isEmpty ? "No notes yet" : "No matching notes", systemImage: "note.text")
         }
       }
-      if importing {
-        ProgressView("Importing…").controlSize(.small).padding(9)
-      }
+
     }
     .navigationTitle(session.folder?.lastPathComponent ?? "All Notes")
     .dropDestination(for: URL.self) { urls, _ in

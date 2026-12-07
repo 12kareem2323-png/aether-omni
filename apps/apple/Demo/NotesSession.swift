@@ -7,6 +7,7 @@ final class NotesSession: ObservableObject {
   @Published private(set) var folder: URL?
   @Published private(set) var catalog = VaultCatalog()
   @Published private(set) var note: URL?
+  @Published private(set) var pins: Set<String> = []
   @Published private(set) var text = ""
   @Published private(set) var isDirty = false
   @Published var isEditing = false
@@ -53,6 +54,7 @@ final class NotesSession: ObservableObject {
     let root = NoteFiles.canonical(url)
     UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault")
     vault = root
+    pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
     folder = nil
     anchor = nil
     search = ""
@@ -76,8 +78,6 @@ final class NotesSession: ObservableObject {
           if let found = records.notes.first(where: { $0.url.path == url.path })?.url {
             openNote(found, edit: edit)
           }
-        } else if note == nil, let candidate = visibleNotes.first {
-          openNote(candidate.url)
         }
       } catch {
         guard id == generation else { return }
@@ -95,14 +95,32 @@ final class NotesSession: ObservableObject {
   }
 
   func showFolder(_ selected: URL?) {
-    guard selected != folder, save() else { return }
+    guard save() else { return }
     folder = selected
     search = ""
-    if !visibleNotes.contains(where: { $0.url == note }) {
-      clearSelection()
-      if let first = visibleNotes.first { openNote(first.url) }
-    }
+    clearSelection()
   }
+
+  var libraryFolders: [NoteFolder] {
+    let context = folder ?? vault
+    return catalog.folders.filter { $0.url.deletingLastPathComponent().path == context?.path }
+  }
+
+  var libraryNotes: [NoteFile] {
+    let matches = visibleNotes
+    guard let folder, search.isEmpty else { return matches }
+    return matches.filter { $0.url.deletingLastPathComponent().path == folder.path }
+  }
+
+  var pinnedNotes: [NoteFile] { catalog.notes.filter { pins.contains($0.url.path) } }
+
+  func togglePin(_ url: URL) {
+    guard let vault, catalog.notes.contains(where: { $0.url == url }) else { return }
+    if !pins.insert(url.path).inserted { pins.remove(url.path) }
+    UserDefaults.standard.set(pins.sorted(), forKey: Self.pinKey(vault))
+  }
+
+  private static func pinKey(_ root: URL) -> String { "AetherNotes.pins." + root.path }
 
   func openNote(_ url: URL, edit: Bool = false) {
     guard let vault, save() else { return }
