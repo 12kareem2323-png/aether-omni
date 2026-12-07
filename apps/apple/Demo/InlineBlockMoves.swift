@@ -8,6 +8,50 @@ struct NoteRowAnchors: PreferenceKey {
   }
 }
 
+enum BlockDragAppearance: Equatable {
+  case idle
+  case carrying(source: ClosedRange<Int>, splitAt: Int?)
+  case landed(ClosedRange<Int>)
+}
+
+struct BlockDragRow: ViewModifier {
+  let offset: Int
+  @Binding var appearance: BlockDragAppearance
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    var dimmed = false
+    var landed = false
+    var shift: CGFloat = 0
+    switch appearance {
+    case .idle: break
+    case let .carrying(source, splitAt):
+      dimmed = source.contains(offset)
+      if let splitAt, !reduceMotion { shift = offset < splitAt ? -6 : 6 }
+    case .landed(let range):
+      landed = range.contains(offset)
+    }
+    // Only move the drawing. The enclosing row remains the ruler for hit testing.
+    return ZStack {
+      content
+        .background {
+          RoundedRectangle(cornerRadius: 6)
+            .fill(Color.accentColor.opacity(landed ? 0.14 : 0))
+            .padding(.horizontal, -4)
+        }
+        .opacity(dimmed ? 0.48 : 1)
+        .offset(y: shift)
+        .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.10), value: shift)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: dimmed)
+        .animation(reduceMotion ? nil : .easeOut(duration: landed ? 0.08 : 0.28), value: landed)
+    }
+  }
+}
+
+private extension PageBlockSummary {
+  var lineOffsets: ClosedRange<Int> { Int(firstLineOffset)...Int(lastLineOffset) }
+}
+
 private struct BlockMap {
   let model: PageArrangement
   let source: String
@@ -43,12 +87,14 @@ private struct ScrollLimits: Equatable {
 struct InlineBlockMoves: ViewModifier {
   @ObservedObject var session: NotesSession
   let note: URL
+  @Binding var appearance: BlockDragAppearance
   @Environment(\.undoManager) private var undo
   @State private var map: BlockMap?
   @State private var applying = false
   @State private var applyTask: Task<Void, Never>?
   @State private var position = ScrollPosition(edge: .top)
   @State private var limits: ScrollLimits?
+  @State private var landing: (revision: UInt64, index: Int)?
 
   func body(content: Content) -> some View {
     let revision = session.textRevision
@@ -65,7 +111,7 @@ struct InlineBlockMoves: ViewModifier {
               return rect.width > 0 ? rect : nil
             }
             PageMoveGutter(
-              map: map, frames: frames, size: geometry.size, scroll: scroll,
+              map: map, frames: frames, size: geometry.size, appearance: $appearance, scroll: scroll,
               move: { from, to in
                 apply(map, from: from, to: to)
               }
@@ -77,7 +123,10 @@ struct InlineBlockMoves: ViewModifier {
       }
       .task(id: revision) {
         // Coalesce keystrokes while a block is being typed. A stale layout is never interactive.
-        if map != nil {
+        appearance = .idle
+        let destination = landing.flatMap { $0.revision == revision ? $0.index : nil }
+        landing = nil
+        if map != nil, destination == nil {
           do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
         }
         let text = session.text
@@ -88,6 +137,12 @@ struct InlineBlockMoves: ViewModifier {
           return
         }
         map = updated
+        if let destination, updated.rows.indices.contains(destination) {
+          let marker = BlockDragAppearance.landed(updated.rows[destination].lineOffsets)
+          appearance = marker
+          do { try await Task.sleep(for: .milliseconds(530)) } catch { return }
+          if appearance == marker { appearance = .idle }
+        }
       }
       .onDisappear { applyTask?.cancel() }
   }
@@ -113,7 +168,9 @@ struct InlineBlockMoves: ViewModifier {
       }
       switch result {
       case .success(let text):
-        session.applyArrangement(note: note, expected: map.source, replacement: text, undo: undo)
+        if session.applyArrangement(note: note, expected: map.source, replacement: text, undo: undo) {
+          landing = (session.textRevision, from < to ? to - 1 : to)
+        }
       case .failure(let error):
         session.error = error.localizedDescription
       }
@@ -126,6 +183,7 @@ private struct PageMoveGutter: View {
   let map: BlockMap
   let frames: [Int: CGRect]
   let size: CGSize
+  @Binding var appearance: BlockDragAppearance
   let scroll: (CGFloat) -> Void
   let move: (Int, Int) -> Void
 
@@ -139,6 +197,7 @@ private struct PageMoveGutter: View {
   }
   private let width: CGFloat = 23
   @State private var dragged: Int?
+  @State private var previewTasks: [DragCard.TaskLine] = []
   @State private var pointer: CGPoint?
   @State private var hover: Int?
   @GestureState private var tracking = false
@@ -155,15 +214,33 @@ private struct PageMoveGutter: View {
       }.sorted { $0.id < $1.id }
     }
     var boundaries: [Boundary] {
-      var values: [Boundary] = []
+      // The end of one block and the start of the next describe the same slot.
+      // Keep a single resting place even across several blank lines.
+      var values: [Int: CGFloat] = [:]
       for (offset, frame) in frames {
-        if let id = map.starts[offset] { values.append(Boundary(slot: id, y: frame.minY - 3)) }
-        if let id = map.ends[offset] { values.append(Boundary(slot: id + 1, y: frame.maxY + 3)) }
+        if let id = map.starts[offset] {
+          let top = frame.minY - 3
+          values[id] = values[id].map { ($0 + top) / 2 } ?? top
+        }
+        if let id = map.ends[offset] {
+          let bottom = frame.maxY + 3
+          values[id + 1] = values[id + 1].map { ($0 + bottom) / 2 } ?? bottom
+        }
       }
-      return values.sorted { $0.y < $1.y }
+      return values.map { Boundary(slot: $0.key, y: $0.value) }.sorted { $0.slot < $1.slot }
     }
     let handles = grips
     let edges = boundaries
+    let edge = pointer.flatMap { target($0, bounds, edges) }
+    let insertion = edge.flatMap { edge -> Boundary? in
+      guard let dragged, edge.slot != dragged, edge.slot != dragged + 1 else { return nil }
+      return edge
+    }
+    let feedback = dragged.map { id in
+      BlockDragAppearance.carrying(source: map.rows[id].lineOffsets, splitAt: insertion.map {
+        $0.slot == map.rows.count ? Int.max : Int(map.rows[$0.slot].firstLineOffset)
+      })
+    }
     let direction = edgeDirection(in: bounds)
     return ZStack(alignment: .topLeading) {
       ForEach(handles) { grip in
@@ -184,12 +261,11 @@ private struct PageMoveGutter: View {
             if grip.id + 1 < map.rows.count { Button("Move down") { move(grip.id, grip.id + 2) } }
           }
       }
-      if let dragged, let pointer, let edge = target(pointer, bounds, edges),
-        edge.slot != dragged, edge.slot != dragged + 1
-      {
+      if let insertion {
         Capsule().fill(Color.accentColor).frame(width: column.width, height: 2)
-          .position(x: column.midX, y: min(max(edge.y, 1), size.height - 1))
-          .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: edge.slot)
+          .overlay(alignment: .leading) { Circle().fill(Color.accentColor).frame(width: 7, height: 7) }
+          .position(x: column.midX, y: min(max(insertion.y, 4), size.height - 4))
+          .animation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.08), value: insertion.slot)
           .allowsHitTesting(false).accessibilityHidden(true)
       }
       if let dragged, let pointer, bounds.contains(pointer), bounds.width >= 96, bounds.height >= 64 {
@@ -213,6 +289,9 @@ private struct PageMoveGutter: View {
             .onChanged { value in
               if dragged == nil {
                 dragged = handles.first { $0.hit.contains(value.startLocation) }?.id
+                if let dragged {
+                  previewTasks = DragCard.taskLines(in: map.source, block: map.rows[dragged])
+                }
               }
               if dragged != nil { pointer = value.location }
             }
@@ -228,6 +307,10 @@ private struct PageMoveGutter: View {
     }
     .frame(width: size.width, height: size.height, alignment: .topLeading)
     .coordinateSpace(name: "inlinePage")
+    .onChange(of: feedback) { _, updated in
+      if let updated { appearance = updated }
+      else if case .carrying = appearance { appearance = .idle }
+    }
     .onChange(of: tracking) { _, active in if !active { clearDrag() } }
     .task(id: direction) {
       guard direction != 0 else { return }
@@ -239,25 +322,14 @@ private struct PageMoveGutter: View {
   }
 
   private func dragPreview(_ block: PageBlockSummary, at point: CGPoint, in bounds: CGRect) -> some View {
-    let width = min(224, bounds.width - 16)
-    let height: CGFloat = 48
+    let width = min(264, bounds.width - 16)
+    let height: CGFloat = 68
     let left = min(max(8, point.x + 14), bounds.maxX - width - 8)
     // Keep the insertion line visible, including when dragging along the bottom edge.
     let top = point.y + 14 + height <= bounds.maxY - 8
       ? point.y + 14 : max(8, point.y - height - 14)
-    return HStack(spacing: 8) {
-      Image(systemName: block.kind.symbol).foregroundStyle(Color.accentColor)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(block.kind.label).font(.caption).foregroundStyle(.secondary)
-        Text(verbatim: block.displayTitle).font(.callout).lineLimit(1)
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(.horizontal, 10)
-    .frame(width: width, height: height)
-    .workspaceGlass(radius: 11)
-    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-    .position(x: left + width / 2, y: top + height / 2)
+    return DragCard(block: block, tasks: previewTasks, width: width, height: height)
+      .position(x: left + width / 2, y: top + height / 2)
   }
 
   private func target(_ point: CGPoint, _ bounds: CGRect, _ edges: [Boundary]) -> Boundary? {
@@ -275,6 +347,60 @@ private struct PageMoveGutter: View {
   private func clearDrag() {
     dragged = nil
     pointer = nil
+  }
+}
+
+private struct DragCard: View {
+  struct TaskLine {
+    let title: String
+    let checked: Bool
+  }
+
+  let block: PageBlockSummary
+  let tasks: [TaskLine]
+  let width: CGFloat
+  let height: CGFloat
+  @State private var lifted = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  static func taskLines(in source: String, block: PageBlockSummary) -> [TaskLine] {
+    guard block.kind == .checklist else { return [] }
+    let start = String.Index(utf16Offset: Int(block.firstLineOffset), in: source)
+    let lines = source[start...].prefix(480).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    return Array(lines.prefix(Int(block.lineCount)).compactMap { line -> TaskLine? in
+      guard let task = line.firstMatch(of: /^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/) else { return nil }
+      return TaskLine(title: String(task.output.2), checked: task.output.1 != " ")
+    }.prefix(2))
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 5) {
+        Image(systemName: block.kind.symbol).foregroundStyle(.tint)
+        Text(block.kind.label)
+        if block.lineCount > 1 { Text("· \(block.lineCount) lines") }
+      }.font(.caption).foregroundStyle(.secondary)
+      if tasks.isEmpty {
+        Text(verbatim: block.displayTitle).font(.callout).lineLimit(2)
+      } else {
+        ForEach(tasks.indices, id: \.self) { index in
+          let task = tasks[index]
+          HStack(spacing: 6) {
+            Image(systemName: task.checked ? "checkmark.square.fill" : "square")
+              .foregroundStyle(task.checked ? Color.accentColor : .secondary)
+            Text(verbatim: task.title).lineLimit(1)
+          }.font(.callout)
+        }
+      }
+    }
+    .padding(.horizontal, 12)
+    .frame(width: width, height: height, alignment: .leading)
+    .workspaceGlass(radius: 12)
+    .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+    .scaleEffect(reduceMotion || lifted ? 1 : 0.94, anchor: .leading)
+    .onAppear {
+      withAnimation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.11)) { lifted = true }
+    }
   }
 }
 

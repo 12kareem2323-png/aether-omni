@@ -13,6 +13,7 @@ struct MarkdownPage: View {
   @State private var suggestion = 0
   @State private var hideSuggestions = false
   @State private var showBacklinks = false
+  @State private var blockMotion: BlockDragAppearance = .idle
   @FocusState private var inputFocused: Bool
 
   var body: some View {
@@ -26,6 +27,7 @@ struct MarkdownPage: View {
         LazyVStack(alignment: .leading, spacing: 6) {
           ForEach(blocks) { block in
             blockRow(block, showPrompt: block.id == firstEmpty)
+              .modifier(BlockDragRow(offset: block.id, appearance: $blockMotion))
               .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
               .id(block.id)
           }
@@ -41,7 +43,7 @@ struct MarkdownPage: View {
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
       }
-      .modifier(InlineBlockMoves(session: session, note: note))
+      .modifier(InlineBlockMoves(session: session, note: note, appearance: $blockMotion))
       .safeAreaInset(edge: .top, spacing: 0) {
         HStack {
           pageHeader
