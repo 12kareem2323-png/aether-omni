@@ -1,0 +1,185 @@
+import Foundation
+
+struct WikiLink: Equatable, Sendable {
+  let target: String
+  let anchor: String?
+  let label: String
+  let embedded: Bool
+
+  init(_ value: String, embedded: Bool = false) {
+    let alias = value.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+    let reference = alias[0].split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+    target = String(reference[0]).trimmingCharacters(in: .whitespaces)
+    anchor = reference.count == 2 ? String(reference[1]).trimmingCharacters(in: .whitespaces) : nil
+    label =
+      alias.count == 2 && !alias[1].isEmpty
+      ? String(alias[1]) : (target.isEmpty ? anchor ?? value : target)
+    self.embedded = embedded
+  }
+
+  // Consume inline code spans first, so literal examples stay literal.
+  private static var tokens: Regex<(Substring, Substring?, Substring?)> {
+    /(?:`+[^`]*`+|(!?)\[\[([^\[\]\r\n]+)\]\])/
+  }
+
+  static func references(in line: String) -> [WikiLink] {
+    line.matches(of: tokens).compactMap { match in
+      guard let value = match.output.2, !escaped(match.range.lowerBound, in: line) else {
+        return nil
+      }
+      return WikiLink(String(value), embedded: match.output.1 == "!")
+    }
+  }
+
+  private static func escaped(_ offset: String.Index, in line: String) -> Bool {
+    !line[..<offset].reversed().prefix(while: { $0 == "\\" }).count.isMultiple(of: 2)
+  }
+
+  static func preview(_ line: String) -> String {
+    var result = line
+    for match in line.matches(of: tokens).reversed() {
+      guard let value = match.output.2, !escaped(match.range.lowerBound, in: line),
+        let range = Range(NSRange(match.range, in: line), in: result)
+      else { continue }
+      let link = WikiLink(String(value), embedded: match.output.1 == "!")
+      var address = URLComponents()
+      address.scheme = "aether-note"
+      address.host = "open"
+      address.queryItems = [
+        URLQueryItem(name: "target", value: link.target),
+        URLQueryItem(name: "anchor", value: link.anchor),
+      ]
+      let linkLabel = link.label.replacingOccurrences(of: "[", with: "\\[")
+        .replacingOccurrences(of: "]", with: "\\]")
+      if let href = address.url?.absoluteString {
+        result.replaceSubrange(range, with: "[\(linkLabel)](<\(href)>)")
+      }
+    }
+    return result
+  }
+
+}
+
+struct WikiLinkIndex {
+  let vault: URL
+  private let paths: [String: [NoteFile]]
+  private let names: [String: [NoteFile]]
+
+  init(vault: URL, notes: [NoteFile]) {
+    self.vault = NoteFiles.canonical(vault)
+    paths = Dictionary(grouping: notes) { Self.key($0.url.standardizedFileURL.path) }
+    names = Dictionary(grouping: notes) {
+      Self.key($0.url.deletingPathExtension().lastPathComponent)
+    }
+  }
+
+  func resolve(_ reference: String, from source: URL) -> URL? {
+    if reference.isEmpty { return source }
+    let path =
+      (reference as NSString).pathExtension.lowercased() == "md"
+      ? String(reference.dropLast(3)) : reference
+    let relative = path.hasPrefix("./") || path.hasPrefix("../")
+    let value = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    if relative || value.contains("/") || path.hasPrefix("/") {
+      let base = relative ? NoteFiles.canonical(source.deletingLastPathComponent()) : vault
+      let expected = base.appendingPathComponent(value + ".md").standardizedFileURL.path
+      return unique(paths[Self.key(expected)] ?? [])?.url
+    }
+    let matches = names[Self.key(value)] ?? []
+    let parent = source.deletingLastPathComponent().standardizedFileURL.path
+    let nearest = matches.filter {
+      $0.url.deletingLastPathComponent().standardizedFileURL.path == parent
+    }
+    return (unique(nearest) ?? unique(matches))?.url
+  }
+
+  private func unique(_ notes: [NoteFile]) -> NoteFile? { notes.count == 1 ? notes.first : nil }
+
+  private static func key(_ value: String) -> String {
+    value.precomposedStringWithCanonicalMapping.folding(
+      options: [.caseInsensitive, .widthInsensitive], locale: nil)
+  }
+}
+
+struct MarkdownBlock: Identifiable {
+  let id: Int
+  let source: String
+  let length: Int
+  let isCode: Bool
+  let separator: String
+
+  var range: NSRange { NSRange(location: id, length: length) }
+  var anchor: String? {
+    guard !isCode else { return nil }
+    if let marker = source.firstMatch(of: /(?:^|\s)(\^[a-zA-Z0-9-]+)$/) {
+      return String(marker.output.1)
+    }
+    return source.firstMatch(of: /^#{1,6}\s+(.+)$/).map { String($0.output.1) }
+  }
+
+  static func parse(_ document: String) -> [MarkdownBlock] {
+    let text = NoteFiles.body(document)
+    var offset = document.utf16.count - text.utf16.count
+    var lines: [MarkdownBlock] = []
+    var fence: (character: Character, count: Int)?
+    for raw in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+      let line = String(raw)
+      let suffix = raw.endIndex < text.endIndex ? String(text[raw.endIndex]) : ""
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      let leading = trimmed.prefix { $0 == trimmed.first }
+      let marker = leading.count >= 3 && (trimmed.first == "\u{60}" || trimmed.first == "~")
+      let fenced = fence != nil || marker
+      if let current = fence {
+        if marker, leading.first == current.character, leading.count >= current.count,
+          trimmed.dropFirst(leading.count).trimmingCharacters(in: .whitespaces).isEmpty
+        {
+          fence = nil
+        }
+      } else if marker, let first = leading.first {
+        fence = (first, leading.count)
+      }
+      lines.append(
+        MarkdownBlock(
+          id: offset, source: line, length: raw.utf16.count, isCode: fenced, separator: suffix))
+      offset += raw.utf16.count + suffix.utf16.count
+    }
+    return lines
+  }
+
+  static func wikiLinks(in document: String) -> [WikiLink] {
+    parse(document).filter { !$0.isCode }.flatMap { WikiLink.references(in: $0.source) }
+  }
+}
+
+enum BlockKind: String, CaseIterable, Identifiable {
+  case text = "Text"
+  case heading = "Heading"
+  case bullet = "Bullet list"
+  case task = "To-do"
+  case quote = "Quote"
+  case divider = "Divider"
+
+  var id: Self { self }
+
+  var symbol: String {
+    switch self {
+    case .text: "text.alignleft"
+    case .heading: "textformat.size"
+    case .bullet: "list.bullet"
+    case .task: "checkmark.square"
+    case .quote: "quote.opening"
+    case .divider: "minus"
+    }
+  }
+
+  var markdown: String {
+    switch self {
+    case .text: ""
+    case .heading: "## "
+    case .bullet: "- "
+    case .task: "- [ ] "
+    case .quote: "> "
+    case .divider: "***"
+    }
+  }
+}

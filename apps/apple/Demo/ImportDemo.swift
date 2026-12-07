@@ -28,7 +28,7 @@ struct AetherNotesApp: App {
         Button("Save Note", systemImage: "checkmark") { _ = session.save() }
           .keyboardShortcut("s")
           .disabled(session.note == nil)
-        Button(session.isEditing ? "Read Note" : "Edit Note") {
+        Button(session.isEditing ? "Edit Page" : "Markdown Source") {
           if !session.isEditing || session.save() { session.isEditing.toggle() }
         }
         .keyboardShortcut("e")
@@ -82,12 +82,12 @@ private struct NotesWorkspace: View {
         .disabled(session.vault == nil || importing)
         if session.note != nil {
           Button(
-            session.isEditing ? "Read" : "Edit",
+            session.isEditing ? "Page" : "Source",
             systemImage: session.isEditing ? "doc.plaintext" : "pencil"
           ) {
             if !session.isEditing || session.save() { session.isEditing.toggle() }
           }
-          .help("Switch between reading and editing (⌘E)")
+          .help("Switch between page and Markdown source (⌘E)")
         }
       }
     }
@@ -240,7 +240,7 @@ private struct NotesWorkspace: View {
             .onAppear { editorFocused = true }
             .id(note)
         } else {
-          MarkdownPage(source: session.text, note: note, title: session.title)
+          MarkdownPage(session: session, note: note).id(note)
         }
       }
     } else {
@@ -272,62 +272,5 @@ private struct NotesWorkspace: View {
       if !messages.isEmpty { session.error = messages.joined(separator: "\n") }
       importing = false
     }
-  }
-}
-
-private struct MarkdownPage: View {
-  let source: String
-  let note: URL
-  let title: String
-
-  var body: some View {
-    let content = NoteFiles.body(source)
-    let lines = content.components(separatedBy: "\n")
-    ScrollView {
-      VStack(alignment: .leading, spacing: 10) {
-        if !lines.contains(where: { $0.hasPrefix("# ") }) {
-          Text(title).font(.system(size: 34, weight: .bold))
-            .accessibilityAddTraits(.isHeader)
-        }
-        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-          row(line.trimmingCharacters(in: .newlines))
-        }
-      }
-      .textSelection(.enabled)
-      .frame(maxWidth: 680, alignment: .leading)
-      .padding(.horizontal, 32)
-      .padding(.vertical, 30)
-      .frame(maxWidth: .infinity)
-    }
-    .id(note)
-  }
-
-  @ViewBuilder private func row(_ line: String) -> some View {
-    if line.hasPrefix("# ") {
-      formatted(String(line.dropFirst(2))).font(.system(size: 34, weight: .bold))
-        .accessibilityAddTraits(.isHeader)
-    } else if let heading = line.firstMatch(of: /^#{2,6} (.+)$/) {
-      formatted(String(heading.output.1)).font(.title2.weight(.semibold))
-        .accessibilityAddTraits(.isHeader).padding(.top, 4)
-    } else if line.hasPrefix("> ") {
-      formatted(String(line.dropFirst(2)))
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
-    } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
-      formatted("•  " + line.dropFirst(2))
-    } else if line.isEmpty {
-      Spacer().frame(height: 1)
-    } else {
-      formatted(line)
-    }
-  }
-
-  private func formatted(_ text: String) -> Text {
-    guard
-      let styled = try? AttributedString(
-        markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-    else { return Text(text) }
-    return Text(styled)
   }
 }

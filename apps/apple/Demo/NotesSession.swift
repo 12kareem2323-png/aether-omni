@@ -12,6 +12,7 @@ final class NotesSession: ObservableObject {
   @Published var isEditing = false
   @Published var search = ""
   @Published var error: String?
+  @Published var anchor: String?
 
   private var base = Data()
   private var savedText = ""
@@ -49,10 +50,11 @@ final class NotesSession: ObservableObject {
 
   func openVault(_ url: URL, preferWelcome: Bool = false) {
     guard save() else { return }
-    let root = url.resolvingSymlinksInPath().standardizedFileURL
+    let root = NoteFiles.canonical(url)
     UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault")
     vault = root
     folder = nil
+    anchor = nil
     search = ""
     catalog = VaultCatalog()
     clearSelection()
@@ -114,6 +116,7 @@ final class NotesSession: ObservableObject {
       savedText = source
       base = bytes
       note = url
+      anchor = nil
       isEditing = edit
       isDirty = false
       error = nil
@@ -122,11 +125,50 @@ final class NotesSession: ObservableObject {
 
   private func clearSelection() {
     note = nil
+    anchor = nil
     text = ""
     savedText = ""
     base = Data()
     isDirty = false
     isEditing = false
+  }
+
+  var backlinks: [NoteFile] {
+    guard let vault, let note else { return [] }
+    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    return catalog.notes.filter { candidate in
+      candidate.url != note
+        && candidate.wikiLinks.contains { index.resolve($0.target, from: candidate.url) == note }
+    }
+  }
+
+  func follow(_ target: String, anchor destination: String?) {
+    guard let vault, let note else { return }
+    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    guard let url = index.resolve(target, from: note) else {
+      error =
+        "Aether could not find a unique note for “" + target
+        + "”. Use the vault-relative path for duplicate names."
+      return
+    }
+    openLinkedPage(url)
+    if self.note == url { anchor = destination }
+  }
+
+  func openLinkedPage(_ url: URL) {
+    guard save() else { return }
+    search = ""
+    if let folder, !url.path.hasPrefix(folder.path + "/") { self.folder = nil }
+    openNote(url)
+    if note == url { isEditing = false }
+  }
+
+  func replace(_ block: MarkdownBlock, with value: String) {
+    let current = text as NSString
+    guard NSMaxRange(block.range) <= current.length,
+      current.substring(with: block.range) == block.source
+    else { return }
+    changeText(current.replacingCharacters(in: block.range, with: value))
   }
 
   func changeText(_ newValue: String) {
@@ -168,7 +210,7 @@ final class NotesSession: ObservableObject {
       let url = try NoteFiles.create(
         vault, in: folder ?? vault, name: "Untitled", text: "# Untitled\n\n")
       search = ""
-      reload(selecting: url, edit: true)
+      reload(selecting: url)
     } catch { self.error = error.localizedDescription }
   }
 

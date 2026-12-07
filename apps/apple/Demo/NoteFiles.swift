@@ -6,6 +6,7 @@ struct NoteFile: Identifiable, Sendable {
   let title: String
   let summary: String
   let modified: Date
+  let wikiLinks: [WikiLink]
 
   var id: URL { url }
 }
@@ -42,6 +43,18 @@ enum NoteFileError: LocalizedError {
 
 enum NoteFiles {
   private static let limit = 16 * 1024 * 1024
+
+  static func canonical(_ url: URL) -> URL {
+    url.withUnsafeFileSystemRepresentation { path in
+      guard let path, let resolved = Darwin.realpath(path, nil) else {
+        return url.resolvingSymlinksInPath().standardizedFileURL
+      }
+      defer { free(resolved) }
+      return URL(
+        fileURLWithFileSystemRepresentation: resolved, isDirectory: url.hasDirectoryPath,
+        relativeTo: nil)
+    }
+  }
 
   static func sampleVault() throws -> URL {
     let support = try FileManager.default.url(
@@ -137,16 +150,17 @@ enum NoteFiles {
   }
 
   static func describe(_ url: URL, modified: Date) -> NoteFile {
-    let headings = try? FileHandle(forReadingFrom: url)
-    defer { try? headings?.close() }
-    let prefix = (try? headings?.read(upToCount: 16_384)) ?? Data()
-    let lines = body(String(decoding: prefix, as: UTF8.self))
+    let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? limit + 1
+    let data =
+      size <= limit ? (try? Data(contentsOf: url, options: .mappedIfSafe)) ?? Data() : Data()
+    let source = String(validating: data, as: UTF8.self) ?? ""
+    let lines = body(String(source.prefix(16_384)))
       .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
     let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
     let summary = lines.first { !$0.hasPrefix("#") && !$0.hasPrefix("![") } ?? ""
     return NoteFile(
       url: url, title: title ?? url.deletingPathExtension().lastPathComponent,
-      summary: summary, modified: modified)
+      summary: summary, modified: modified, wikiLinks: MarkdownBlock.wikiLinks(in: source))
   }
 
   static func body(_ source: String) -> String {
