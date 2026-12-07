@@ -1,0 +1,107 @@
+import AppKit
+import SwiftUI
+import VelinLinked
+
+enum VelinBoardLink {
+    private static let prefix = "[Whiteboard](<"
+
+    static func resolve(_ line: String, in vault: URL, beside note: URL) -> URL? {
+        let token = line.trimmingCharacters(in: .whitespaces)
+        guard token.hasPrefix(prefix), token.hasSuffix(">)") else { return nil }
+        let encoded = String(token.dropFirst(prefix.count).dropLast(2))
+        guard let path = encoded.removingPercentEncoding, !path.isEmpty,
+              !path.contains("\\"), !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
+              !path.hasPrefix("/"), let file = NoteFiles.localAttachment(path, beside: note, in: vault),
+              ["kadboard", "engboard"].contains(file.pathExtension.lowercased())
+        else { return nil }
+        return file
+    }
+
+    static func create(in vault: URL, beside note: URL) throws -> String {
+        let file = try newFile(in: vault, beside: note)
+        try VelinLinked.create(at: file, title: note.deletingPathExtension().lastPathComponent + " · Whiteboard")
+        return token(file, beside: note)
+    }
+
+    static func importBoard(from source: URL, in vault: URL, beside note: URL) throws -> String {
+        let resolved = source.standardizedFileURL
+        if resolved.pathExtension.lowercased() == "excalidraw" {
+            let scene = try VelinLinked.readExcalidraw(at: resolved)
+            let target = try newFile(in: vault, beside: note)
+            let archive = target.deletingPathExtension().appendingPathExtension("excalidraw")
+            try scene.original.write(to: archive, options: .withoutOverwriting)
+            do { try scene.board.write(to: target, options: .withoutOverwriting) }
+            catch { try? FileManager.default.removeItem(at: archive); throw error }
+            let original = "[Original Excalidraw drawing](<" + relativePath(archive, beside: note) + ">)"
+            return token(target, beside: note) + "\n\n" + scene.report + " " + original
+        }
+        let data = try VelinLinked.validatedBytes(at: resolved)
+        let root = vault.standardizedFileURL.resolvingSymlinksInPath().path
+        if resolved.path.hasPrefix(root + "/") { return token(resolved, beside: note) }
+        let target = try newFile(in: vault, beside: note)
+        try data.write(to: target, options: .withoutOverwriting)
+        return token(target, beside: note)
+    }
+
+    private static func newFile(in vault: URL, beside note: URL) throws -> URL {
+        let root = vault.resolvingSymlinksInPath().standardizedFileURL
+        let parent = note.deletingLastPathComponent().standardizedFileURL
+        guard parent.path == parent.resolvingSymlinksInPath().path,
+              parent.path == root.path || parent.path.hasPrefix(root.path + "/") else { throw NoteFileError.outsideVault }
+        let assets = parent.appendingPathComponent("_assets", isDirectory: true)
+        let boards = assets.appendingPathComponent("Whiteboards", isDirectory: true)
+        for directory in [assets, boards] {
+            guard directory.path == directory.resolvingSymlinksInPath().path,
+                  (try? directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else {
+                throw NoteFileError.outsideVault
+            }
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                let existing = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                guard existing.isDirectory == true, existing.isSymbolicLink != true,
+                      directory.path == directory.resolvingSymlinksInPath().path else { throw NoteFileError.outsideVault }
+            }
+        }
+        return boards.appendingPathComponent(UUID().uuidString + ".engboard")
+    }
+
+    private static func token(_ file: URL, beside note: URL) -> String {
+        prefix + relativePath(file, beside: note) + ">)"
+    }
+
+    private static func relativePath(_ file: URL, beside note: URL) -> String {
+        let from = note.deletingLastPathComponent().standardizedFileURL.pathComponents
+        let to = file.standardizedFileURL.pathComponents
+        let common = zip(from, to).prefix { $0 == $1 }.count
+        let pieces = Array(repeating: "..", count: from.count - common) + to.dropFirst(common)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        return pieces.map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0 }.joined(separator: "/")
+    }
+}
+
+struct VelinBoardEmbed: View {
+    let url: URL
+    @State private var openError: String?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            VelinLinked.editor(at: url, compact: true).frame(height: 245)
+            Divider()
+            HStack {
+                if let openError { Text(openError).font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button("Open in Velin", systemImage: "arrow.up.right.square") {
+                    let companion = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Velin Linked Boards.app")
+                    let configuration = NSWorkspace.OpenConfiguration()
+                    NSWorkspace.shared.open([url], withApplicationAt: companion, configuration: configuration) { _, error in
+                        Task { @MainActor in openError = error?.localizedDescription }
+                    }
+                }.buttonStyle(.borderless).font(.caption)
+            }.padding(.vertical, 6).padding(.horizontal, 10)
+        }
+        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator).allowsHitTesting(false) }
+    }
+}

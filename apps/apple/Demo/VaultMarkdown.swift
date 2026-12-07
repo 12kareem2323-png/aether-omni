@@ -161,6 +161,10 @@ enum BlockKind: String, CaseIterable, Identifiable {
   case task = "To-do"
   case quote = "Quote"
   case divider = "Divider"
+  case table = "Table"
+  case code = "Code"
+  case numbered = "Numbered"
+  case whiteboard = "Whiteboard"
 
   var id: Self { self }
 
@@ -172,6 +176,10 @@ enum BlockKind: String, CaseIterable, Identifiable {
     case .task: "checkmark.square"
     case .quote: "quote.opening"
     case .divider: "minus"
+    case .table: "tablecells"
+    case .code: "chevron.left.forwardslash.chevron.right"
+    case .numbered: "list.number"
+    case .whiteboard: "scribble.variable"
     }
   }
 
@@ -183,6 +191,10 @@ enum BlockKind: String, CaseIterable, Identifiable {
     case .task: "- [ ] "
     case .quote: "> "
     case .divider: "***"
+    case .numbered: "1. "
+    case .table: "| Column | Value |\n| --- | --- |\n| Item | Detail |"
+    case .code: "\u{60}\u{60}\u{60}\n\n\u{60}\u{60}\u{60}"
+    case .whiteboard: "/whiteboard"
     }
   }
 }

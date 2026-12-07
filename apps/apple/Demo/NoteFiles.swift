@@ -204,7 +204,7 @@ enum NoteFiles {
     return after == source.endIndex ? "" : String(source[source.index(after: after)...])
   }
 
-  private static func validate(_ url: URL, in vault: URL) throws {
+  static func validate(_ url: URL, in vault: URL) throws {
     let path = url.standardizedFileURL.path
     let root = vault.resolvingSymlinksInPath().standardizedFileURL.path
     guard path == url.resolvingSymlinksInPath().standardizedFileURL.path,

@@ -1,0 +1,42 @@
+import Foundation
+
+/// Run with a staged LocalAssistant folder. All inputs are synthetic.
+@main
+struct AssistantCheck {
+  static func main() async throws {
+    let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+    let engine = AssistantEngine(package: directory)
+    let note = "Sample Marble reached 27 degrees after six minutes. The control remained at 19 degrees.\nThe log was signed by Mira."
+    let question = "How long did Sample Marble take to reach 27 degrees?"
+    let long = String(repeating: "An earlier observation mentioned a paper lantern.\n", count: 320) + note
+    let excerpt = AssistantContext(note: long, question: question)
+    precondition(excerpt.isExcerpt && excerpt.passages.contains("six minutes") && excerpt.passages.utf8.count <= 1_150)
+    let unicode = AssistantContext(note: String(repeating: "💡", count: 1_000), question: "What?")
+    precondition(unicode.isExcerpt && !unicode.passages.contains("\u{fffd}"))
+    let response = try await engine.answer(excerpt)
+    guard response.text.lowercased().contains("six") || response.text.contains("6") else {
+      fatalError("Unexpected synthetic answer: \(response.text)")
+    }
+    print("Answer: \(response.text)")
+    print("Inference worker sampled peak: \(response.peakModelBytes) bytes")
+    print("Concurrent test client + worker sampled peak: \(response.peakCombinedBytes) bytes")
+    let summary = try await engine.answer(AssistantContext(note: note, question: ""))
+    precondition(!summary.text.isEmpty)
+    print("Summary: \(summary.text)")
+    print("Summary worker: \(summary.peakModelBytes), client + worker: \(summary.peakCombinedBytes) bytes")
+    let inFlight = Task { try await engine.answer(excerpt) }
+    try await Task.sleep(for: .milliseconds(100))
+    do {
+      _ = try await engine.answer(excerpt)
+      fatalError("A second inference process was allowed")
+    } catch AssistantFailure.busy {}
+    inFlight.cancel()
+    do {
+      _ = try await inFlight.value
+      fatalError("Cancelled generation unexpectedly returned")
+    } catch is CancellationError {}
+    let restarted = try await engine.answer(AssistantContext(note: "The ink is violet.", question: "What colour is the ink?"))
+    precondition(restarted.text.localizedCaseInsensitiveContains("violet"))
+    print("Single-worker gate, cancellation and restart passed.")
+  }
+}

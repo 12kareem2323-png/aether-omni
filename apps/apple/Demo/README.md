@@ -1,8 +1,8 @@
 # Aether Omni for Mac
 
-Aether is a notes app. The workspace opens with folders on the left, pages in the middle, and a reading and editing surface on the right. The first run offers sample notes. Open Vault switches to any folder containing Markdown notes.
+Aether is a notes app. The workspace opens with folders on the left, a central writing page and a collapsible inspector on the right. The first run offers sample notes. Open Vault switches to any folder containing Markdown notes.
 
-Use Command–N to create a page and Command–S to save. Edit a block with its pencil or double-click the text. Use Add Block or type / in a block to pick a heading, list, to-do, quote or divider. Command–E switches between the page and its Markdown source. Edits also save after a brief pause. Pages stay in the chosen vault. New Folder adds a folder under the current selection. The page list can filter note titles, filenames and first excerpts.
+Use Command–N to create a page and Command–S to save. Click a paragraph to write, or use the pencil beside a block. Return splits the paragraph and continues a list. Return on an empty list item ends the list. Use Add Block or type / in a block to pick a heading, list, to-do, quote or divider. Command–E switches between the page and its Markdown source. Edits also save after a brief pause. Pages stay in the chosen vault. New Folder adds a folder under the current selection. The page list can filter note titles, filenames and first excerpts.
 
 Import is a toolbar action. It brings files or a web page into the selected folder and opens the first imported note. Imported notes use the same Markdown storage as notes written in Aether.
 
@@ -14,7 +14,17 @@ Version 0.6 adds Arrange blocks (⇧⌘R) in page view. Drag a row’s right-han
 
 Version 0.7 adds six-dot handles in the left margin of the note page. Drag the handle beside a paragraph or the first item of a checklist. The coloured line marks the insertion point. Release to move the whole block and save the note. Drop outside the note to cancel, or press ⌘Z to undo a move. Each handle also has Move up and Move down accessibility actions.
 
-Study Studio, Whiteboard, and collaboration are future tools within the notes workspace.
+## Writing studio (0.8)
+
+Open a note and use **Insert**, **Format**, **Style** or **Info** on the right. Press ⌥⌘I to show or hide these tools. Style offers light, dark and system appearance, plus per-page paper, typeface and reading width. The translucent window surfaces respect Reduce Transparency. In-page drag feedback and tab transitions respect Reduce Motion.
+
+Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open the board in the bundled Velin Linked Boards window to work on the same file at a larger size. The note stores a relative Markdown link to the board. Insert also lets you link another board or import an Excalidraw JSON scene. A conversion report identifies unsupported elements and links to the preserved original. A board brought in from outside the vault is copied into the vault.
+
+**Info → Connections → Mind map** shows linked and suggested pages. Select related pages and choose **Ask selected pages** to ask the bundled local model about those sources. **Ask** at the foot of the inspector works on the current note.
+
+For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
+
+The [Obsidian compatibility register](../../../compatibility/obsidian/README.md) lists individual features already available, their upstream projects and limitations.
 
 Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.
 
@@ -22,6 +32,6 @@ Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/ap
 
 Choose the existing Obsidian vault directory with Open Vault. Aether reads and writes the Markdown files in place and leaves the hidden .obsidian settings directory alone. In the page view, wiki-links resolve by filename, vault-relative path or explicit relative path. Links can have an alias and can jump to a heading or block marker. Backlinks list the notes in the current vault that link to this page. When names are duplicated, Aether checks the source folder first and asks for a qualified path if the reference stays ambiguous.
 
-Aether includes a focused page editor and a source editor for the same Markdown. Obsidian plugins, themes, attachment transclusion and graph view are outside this preview.
+Aether includes a focused page editor and a source editor for the same Markdown. The inspector includes individual native adaptations of selected Obsidian features. The app does not load arbitrary Obsidian JavaScript plugins.
 
 Run the wiki-link smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/VaultMarkdownCheck.swift -o /tmp/aether-vault-check && /tmp/aether-vault-check`.

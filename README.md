@@ -1,10 +1,10 @@
 # Aether Omni
 
-Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.3 local preview. It opens Obsidian Markdown vaults in place and includes wiki-links, backlinks and a page editor with block controls.
+Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.8 local build. It opens Obsidian Markdown vaults in place and includes wiki-links, backlinks and a page editor with block controls.
 
 [Project website](https://12kareem2323-png.github.io/aether-omni/) · [Download the Mac preview](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.1.0-preview.1)
 
-Choose a vault in the Mac import demo, choose a destination inside it, then drop a PDF, image, Craft Markdown export or web URL. Open the resulting Markdown file in any editor. The demo and command-line client use the same Rust entry point. The lecture companion, whiteboard and shared spaces are described in the companion master prompt.
+Choose a vault in the Mac import demo, choose a destination inside it, then drop a PDF, image, Craft Markdown export or web URL. Open the resulting Markdown file in any editor. The demo and command-line client use the same Rust entry point. The local Mac build includes an inline Velin whiteboard and a microphone lecture companion. The [writing studio guide](apps/apple/Demo/README.md) gives the click paths.
 
 ## Build and run
 
@@ -37,7 +37,7 @@ Every successful import creates a fresh, uniquely named folder under the chosen 
 
 - `core/aether-core/src/ImportPipeline.rs` handles conversions, restricted package paths, staged publication and the index receipt. The UniFFI `import_drop` record API accepts selection HTML or native OCR text for clients that already have it.
 - `markdown_ast.rs` retains source bytes, reads YAML independently and uses comrak for semantic Markdown traversal. Replacing a body preserves the original frontmatter bytes. The richer source-patch editor and incremental parser are later milestones.
-- `capture_pipeline.rs` has a PCM recorder worker, sample-clock continuity checks, a bounded analysis channel and a slide-change gate. A native capture adapter, persistent container/manifest, inference scheduler and study UI still need implementation.
+- `capture_pipeline.rs` has a PCM recorder worker, sample-clock continuity checks, a bounded analysis channel and a slide-change gate. The Mac lecture UI uses AVAudioRecorder, a local Whisper worker and Qwen to write source-linked class briefs. The live catch-up action transcribes up to five minutes of microphone audio while recording continues. System screen capture is future work.
 - `index.rs` opens the bundled SQLite engine, registers sqlite-vec, creates a vector table, and indexes the imported Markdown using FTS5. The CLI currently performs lexical searches. A future embedding worker will populate the vector table and implement hybrid ranking.
 - `apps/apple` provides the Swift package and the Mac demo sources. `apps/android` compiles the generated Kotlin SDK against JNA. Its version catalog records the Backdrop dependency for the future Compose shell. `apps/windows` compiles and analyses the generated .NET bindings. The latter two checks exercise language interop without presenting a native phone or Windows UI.
 

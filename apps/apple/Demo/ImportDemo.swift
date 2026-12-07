@@ -4,12 +4,14 @@ import UniformTypeIdentifiers
 
 @main
 struct AetherNotesApp: App {
+  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @StateObject private var session = NotesSession()
   @NSApplicationDelegateAdaptor(NotesAppDelegate.self) private var appDelegate
 
   var body: some Scene {
     Window("Aether Omni", id: "notes") {
       NotesWorkspace(session: session)
+        .preferredColorScheme(theme.scheme)
         .onAppear {
           appDelegate.session = session
           session.start()
@@ -40,6 +42,11 @@ struct AetherNotesApp: App {
         .disabled(session.note == nil)
       }
       CommandGroup(after: .toolbar) {
+        Button(session.inspectorOpen ? "Hide Page Tools" : "Show Page Tools") {
+          session.inspectorOpen.toggle()
+        }
+        .keyboardShortcut("i", modifiers: [.option, .command])
+        .disabled(session.note == nil || session.isEditing || session.writingFocus)
         Button(session.writingFocus ? "Exit Writing Focus" : "Enter Writing Focus") {
           session.toggleWritingFocus()
         }
@@ -55,12 +62,20 @@ final class NotesAppDelegate: NSObject, NSApplicationDelegate {
   weak var session: NotesSession?
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    session?.save() == false ? .terminateCancel : .terminateNow
+    guard session?.save() != false else { return .terminateCancel }
+    let capture = LectureCapture.shared
+    guard capture.needsShutdown else { return .terminateNow }
+    Task {
+      let ready = await capture.prepareForQuit()
+      sender.reply(toApplicationShouldTerminate: ready)
+    }
+    return .terminateLater
   }
 }
 
 private struct NotesWorkspace: View {
   @ObservedObject var session: NotesSession
+  @State private var showTasks = false
   @State private var showFilePicker = false
   @State private var requestURL = false
   @Environment(\.undoManager) private var documentUndo
@@ -71,6 +86,8 @@ private struct NotesWorkspace: View {
   @State private var importing = false
   @State private var navigationColumns: NavigationSplitViewVisibility = .automatic
   @FocusState private var editorFocused: Bool
+
+  private var hideNoteList: Bool { session.writingFocus || (session.inspectorOpen && !session.isEditing) }
 
   var body: some View {
     NavigationSplitView(columnVisibility: Binding(
@@ -95,22 +112,20 @@ private struct NotesWorkspace: View {
             return true
           }
       } else {
-        HSplitView {
-          // Keep both split items mounted so AppKit keeps the text responder and its selection.
-          noteList
-            .frame(minWidth: session.writingFocus ? 0 : 172,
-                   idealWidth: session.writingFocus ? 0 : 213,
-                   maxWidth: session.writingFocus ? 0 : 325)
-            .clipped()
-            .opacity(session.writingFocus ? 0 : 1)
-            .disabled(session.writingFocus)
-            .accessibilityHidden(session.writingFocus)
-          detail.frame(minWidth: 345, maxWidth: .infinity)
+        HStack(spacing: 0) {
+          if !hideNoteList {
+            noteList.frame(width: 205)
+            Divider()
+          }
+          detail.frame(minWidth: 0, maxWidth: .infinity)
         }
+        .navigationTitle(session.title)
       }
     }
+    .containerBackground(.clear, for: .window)
     .navigationSplitViewStyle(.balanced)
     .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
+    .sheet(isPresented: $showTasks) { VaultTasks(session: session) }
     .sheet(isPresented: $arranging) {
       if let note = session.note {
         ArrangeBlocks(session: session, note: note, documentUndo: documentUndo)
@@ -118,6 +133,7 @@ private struct NotesWorkspace: View {
     }
     .toolbar {
       ToolbarItemGroup {
+        LectureRecordingIndicator()
         Button("Quick Open", systemImage: "doc.text.magnifyingglass") {
           session.showingSwitcher = true
         }
@@ -144,28 +160,22 @@ private struct NotesWorkspace: View {
               .labelStyle(.titleAndIcon)
           }
           .help(session.writingFocus ? "Restore navigation (⌥⌘Return)" : "Give this note the full window (⌥⌘Return)")
-          if !session.isEditing {
-            Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
-              .keyboardShortcut("r", modifiers: [.command, .shift])
-              .help("Reorder the blocks on this page (⇧⌘R)")
+          if !session.isEditing && !session.writingFocus {
+            Button(session.inspectorOpen ? "Hide Page Tools" : "Show Page Tools", systemImage: "sidebar.right") {
+              session.inspectorOpen.toggle()
+            }.help("Insert, Format, Style and Info (⌥⌘I)")
           }
-          Button("Folder Library", systemImage: "square.grid.2x2") {
-            session.showFolder(session.folder)
+          Button("Folder Library", systemImage: "square.grid.2x2") { session.showFolder(session.folder) }
+          Menu("Page actions", systemImage: "ellipsis.circle") {
+            if !session.isEditing {
+              Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            }
+            Button(session.pins.contains(note.path) ? "Unstar" : "Star", systemImage: "star") { session.togglePin(note) }
+            Button(session.isEditing ? "Show Page" : "Markdown Source", systemImage: "text.alignleft") {
+              if !session.isEditing || session.save() { session.isEditing.toggle() }
+            }
           }
-          .help("Back to the folder library")
-          Button(
-            session.pins.contains(note.path) ? "Unstar" : "Star",
-            systemImage: session.pins.contains(note.path) ? "star.fill" : "star"
-          ) {
-            session.togglePin(note)
-          }
-          Button(
-            session.isEditing ? "Page" : "Source",
-            systemImage: session.isEditing ? "doc.plaintext" : "pencil"
-          ) {
-            if !session.isEditing || session.save() { session.isEditing.toggle() }
-          }
-          .help("Switch between page and Markdown source (⌘E)")
         }
       }
     }
@@ -218,12 +228,16 @@ private struct NotesWorkspace: View {
     let selection = Binding<URL?>(
       get: { session.folder ?? session.vault },
       set: { session.showFolder($0 == session.vault ? nil : $0) })
+    let folderCounts = session.folderCounts
     return List(selection: selection) {
-      Section("Workspace") {
+      Section(session.vault?.lastPathComponent ?? "Workspace") {
+        Button("New Document", systemImage: "square.and.pencil") { session.newNote() }
+          .disabled(session.vault == nil)
         if let vault = session.vault {
-          Label("Library", systemImage: "books.vertical").tag(vault)
+          Label("All Documents", systemImage: "books.vertical").tag(vault)
         }
       }
+      Section { Button("Tasks", systemImage: "checklist") { showTasks = true }.disabled(session.vault == nil) }
       if !session.pinnedNotes.isEmpty {
         Section("Starred") {
           ForEach(session.pinnedNotes) { page in
@@ -241,7 +255,12 @@ private struct NotesWorkspace: View {
             LibraryFolderBranch.tree(session.catalog.folders, root: vault), children: \.children
           ) { entry in
             Label {
-              Text(entry.folder.title).lineLimit(1)
+              HStack {
+                Text(entry.folder.title).lineLimit(1)
+                Spacer()
+                Text(String(folderCounts[entry.folder.url.path, default: 0]))
+                  .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
+              }
             } icon: {
               Image(systemName: "folder.fill")
                 .foregroundStyle(FolderAccent.color(for: entry.folder, in: session.catalog.folders))
@@ -341,7 +360,7 @@ private struct NotesWorkspace: View {
             .onAppear { editorFocused = true }
             .id(note)
         } else {
-          MarkdownPage(session: session, note: note).modifier(PageArrival()).id(note)
+          WritingDesk(session: session, note: note).id(note)
         }
       }
       .background(Color(nsColor: .textBackgroundColor))

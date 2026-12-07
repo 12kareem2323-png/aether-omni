@@ -7,10 +7,21 @@ final class NotesSession: ObservableObject {
   @Published private(set) var vault: URL?
   @Published private(set) var folder: URL?
   @Published private(set) var catalog = VaultCatalog() {
-    didSet { catalogRevision &+= 1 }
+    didSet {
+      catalogRevision &+= 1
+      folderCounts = catalog.notes.reduce(into: [:]) { counts, item in
+        counts[item.url.deletingLastPathComponent().path, default: 0] += 1
+      }
+    }
   }
+  private(set) var folderCounts: [String: Int] = [:]
   private(set) var catalogRevision: UInt64 = 0
   enum Picker { case switcher, link }
+  let pageCommands = PassthroughSubject<StudioCommand, Never>()
+  @Published var hasActiveParagraph = false
+  @Published var inspectorOpen = true
+  var firstTypingNote: URL?
+  @Published private(set) var openPages: [URL] = []
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
 
@@ -60,7 +71,7 @@ final class NotesSession: ObservableObject {
   }
 
   @discardableResult
-  func applyArrangement(note: URL, expected: String, replacement: String, undo: UndoManager?)
+  func applyArrangement(note: URL, expected: String, replacement: String, undo: UndoManager?, actionName: String = "Arrange Blocks")
     -> Bool
   {
     guard self.note == note, text.utf8.elementsEqual(expected.utf8) else { return false }
@@ -68,9 +79,9 @@ final class NotesSession: ObservableObject {
     arrangementRevision &+= 1
     arrangementUndo = undo
     undo?.registerUndo(withTarget: self) { [weak undo] session in
-      session.applyArrangement(note: note, expected: replacement, replacement: expected, undo: undo)
+      session.applyArrangement(note: note, expected: replacement, replacement: expected, undo: undo, actionName: actionName)
     }
-    undo?.setActionName("Arrange Blocks")
+    undo?.setActionName(actionName)
     return true
   }
 
@@ -113,6 +124,7 @@ final class NotesSession: ObservableObject {
     let root = NoteFiles.canonical(url)
     UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault")
     vault = root
+    openPages = []
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
     folder = nil
     anchor = nil
@@ -193,7 +205,9 @@ final class NotesSession: ObservableObject {
       text = source
       savedText = source
       base = bytes
+      hasActiveParagraph = false
       note = url
+      if !openPages.contains(url) { openPages.append(url) }
       anchor = nil
       isEditing = edit
       isDirty = false
@@ -201,7 +215,22 @@ final class NotesSession: ObservableObject {
     } catch { self.error = error.localizedDescription }
   }
 
+  func closePage(_ url: URL) {
+    guard let index = openPages.firstIndex(of: url) else { return }
+    if note == url {
+      guard save() else { return }
+      let others = openPages.filter { $0 != url }
+      if others.isEmpty { showFolder(folder) }
+      else {
+        openLinkedPage(others[min(index, others.count - 1)])
+        guard note != url else { return }
+      }
+    }
+    openPages.remove(at: index)
+  }
+
   private func clearSelection() {
+    hasActiveParagraph = false
     forgetArrangementUndo()
     writingFocus = false
     note = nil
@@ -259,6 +288,7 @@ final class NotesSession: ObservableObject {
 
   private func updateText(_ newValue: String) {
     text = newValue
+    if let note { LectureCapture.shared.noteChanged(newValue, for: note) }
     isDirty = !newValue.utf8.elementsEqual(savedText.utf8)
     delayedSave?.cancel()
     if !isDirty {
@@ -295,6 +325,7 @@ final class NotesSession: ObservableObject {
     do {
       let url = try NoteFiles.create(
         vault, in: folder ?? vault, name: "Untitled", text: "# Untitled\n\n")
+      firstTypingNote = url
       search = ""
       reload(selecting: url)
     } catch { self.error = error.localizedDescription }

@@ -31,13 +31,14 @@ cp apps/apple/Demo/Resources/AetherOmni.icns "$bundle/Contents/Resources/"
 cp "$artifacts/libaether_core.dylib" "$bundle/Contents/Frameworks/"
 install_name_tool -id @rpath/libaether_core.dylib "$bundle/Contents/Frameworks/libaether_core.dylib"
 codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
+ditto apps/apple/Demo/Resources/Obsidian "$bundle/Contents/Resources/Obsidian"
+python3 scripts/stage_mac_assistant.py "$bundle/Contents/Resources"
+scripts/build_velin_linked.sh "$bundle" "$build_dir/velin"
 swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$(uname -m)-apple-macos15.0" \
-  -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
+  -I "$build_dir/velin" -lVelinLinked -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
   -L "$bundle/Contents/Frameworks" -laether_core -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
-  apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/NoteFiles.swift \
-  apps/apple/Demo/WorkspaceGlass.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/MarkdownPage.swift \
-  apps/apple/Demo/InlineBlockMoves.swift apps/apple/Demo/ArrangeBlocks.swift apps/apple/Demo/PageFinder.swift apps/apple/Demo/LibraryBrowser.swift apps/apple/Demo/NotesSession.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherOmni"
+  apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/*.swift -o "$bundle/Contents/MacOS/AetherOmni"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -46,9 +47,11 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7.3</string>
-<key>CFBundleVersion</key><string>11</string>
+<key>CFBundleShortVersionString</key><string>0.8.0</string>
+<key>CFBundleVersion</key><string>12</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSMicrophoneUsageDescription</key><string>Record audio when you start a class session.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

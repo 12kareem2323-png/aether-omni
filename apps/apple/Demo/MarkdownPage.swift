@@ -5,8 +5,11 @@ import UniformTypeIdentifiers
 struct MarkdownPage: View {
   @ObservedObject var session: NotesSession
   let note: URL
+  let typeface: PageTypeface
+  let wide: Bool
   @State private var active: Int?
   @State private var draft = ""
+  @State private var namingTitle: Int?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var selection: TextSelection?
   @State private var hovered: Int?
@@ -14,10 +17,11 @@ struct MarkdownPage: View {
   @State private var hideSuggestions = false
   @State private var showBacklinks = false
   @State private var blockMotion: BlockDragAppearance = .idle
-  @FocusState private var inputFocused: Bool
+  @FocusState private var focusedBlock: Int?
 
   var body: some View {
     let blocks = MarkdownBlock.parse(session.text)
+    let queries = VaultQuery.fences(in: blocks)
     let headings = blocks.filter { !$0.isCode && $0.source.firstMatch(of: /^#{1,6}\s+\S/) != nil }
     let firstEmpty =
       blocks.allSatisfy { $0.source.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -26,19 +30,23 @@ struct MarkdownPage: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 6) {
           ForEach(blocks) { block in
+            if let query = queries[block.id] {
+              VaultQueryResults(session: session, query: query)
+            }
             blockRow(block, showPrompt: block.id == firstEmpty)
               .modifier(BlockDragRow(offset: block.id, appearance: $blockMotion))
               .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
               .id(block.id)
           }
           addMenu
+          ClassBriefCard(session: session, note: note)
           DisclosureGroup("Backlinks", isExpanded: $showBacklinks) {
             if showBacklinks { backlinks }
           }
           .font(.subheadline.weight(.medium))
           .padding(.top, 24)
         }
-        .frame(maxWidth: 690, alignment: .leading)
+        .frame(maxWidth: wide ? .infinity : 690, alignment: .leading)
         .padding(.horizontal, 34)
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
@@ -69,7 +77,18 @@ struct MarkdownPage: View {
         .workspaceGlass(radius: 14)
         .padding(.horizontal, 10).padding(.vertical, 5)
       }
+      .font(.system(.body, design: typeface.design))
       .defaultScrollAnchor(.top)
+      .onReceive(session.pageCommands) { handle($0) }
+      .onAppear {
+        if session.firstTypingNote == note, let title = blocks.first {
+          session.firstTypingNote = nil
+          namingTitle = title.id
+          draft = title.source
+          active = title.id
+        }
+      }
+      .onDisappear { session.hasActiveParagraph = false }
       .environment(\.openURL, OpenURLAction { url in open(url) })
       .onChange(of: session.anchor, initial: true) { _, anchor in
         guard let anchor else { return }
@@ -86,9 +105,11 @@ struct MarkdownPage: View {
         draft = ""
       }
       .onChange(of: active) { _, id in
+        if namingTitle != id { namingTitle = nil }
+        session.hasActiveParagraph = id != nil
         if let id {
           scroll.scrollTo(id, anchor: nil)
-          inputFocused = true
+          focusedBlock = id
         }
       }
     }
@@ -106,7 +127,23 @@ struct MarkdownPage: View {
   }
 
   @ViewBuilder private func blockRow(_ block: MarkdownBlock, showPrompt: Bool) -> some View {
-    if active == block.id {
+    if active == block.id, namingTitle == block.id {
+      TextField("Page title", text: Binding(
+        get: { String(draft.dropFirst(2)) },
+        set: { updateDraft("# " + $0) }
+      ))
+      .textFieldStyle(.plain)
+      .font(font("# "))
+      .focused($focusedBlock, equals: block.id)
+      .padding(.leading, 21)
+      .accessibilityLabel("Page title")
+      .onAppear { focusedBlock = block.id }
+      .onSubmit {
+        namingTitle = nil
+        splitParagraph(block, at: NSRange(location: draft.utf16.count, length: 0))
+      }
+      .onExitCommand { active = nil }
+    } else if active == block.id {
       VStack(alignment: .leading, spacing: 4) {
         TextField(
           "Type / for blocks",
@@ -115,9 +152,18 @@ struct MarkdownPage: View {
         )
         .textFieldStyle(.plain)
         .font(font(block.source))
-        .focused($inputFocused)
-        .padding(7)
-        .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+        .focused($focusedBlock, equals: block.id)
+        .onAppear {
+          // The previous field is removed when Return splits a paragraph.
+          // Request focus after the new native field joins the responder chain.
+          let id = block.id
+          Task { @MainActor in
+            await Task.yield()
+            if active == id { focusedBlock = id }
+          }
+        }
+        .padding(.leading, 21)
+        .padding(.vertical, 2)
         .accessibilityLabel("Edit block")
         .onKeyPress(.escape) {
           if completion != nil { hideSuggestions = true } else { active = nil }
@@ -134,18 +180,15 @@ struct MarkdownPage: View {
           return .handled
         }
         .onKeyPress(keys: [.return]) { press in
-          guard !press.modifiers.contains(.shift) else { return .ignored }
+          guard press.modifiers.intersection([.shift, .option, .command, .control]).isEmpty else { return .ignored }
           if completion != nil, !block.isCode {
             session.pickPage.send(.link)
             return .handled
           }
-          if block.source.isEmpty {
-            active = nil
+          if !block.isCode, draft.hasPrefix("/"), let kind = slashMatches.first {
+            insert(kind, replacingSlash: true)
           } else {
-            let newline =
-              block.separator.isEmpty
-              ? (session.text.contains("\r\n") ? "\r\n" : "\n") : block.separator
-            updateDraft(draft + newline, continueOnNextLine: true)
+            splitParagraph(block)
           }
           return .handled
         }
@@ -163,6 +206,9 @@ struct MarkdownPage: View {
         }
       }
       .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
+    } else if !block.isCode, let vault = session.vault,
+      let board = VelinBoardLink.resolve(block.source, in: vault, beside: note) {
+      VelinBoardEmbed(url: board).id(board)
     } else if block.source.isEmpty {
       Button {
         edit(block)
@@ -189,10 +235,15 @@ struct MarkdownPage: View {
         .help("Edit block")
         .accessibilityLabel("Edit block")
         .opacity(hovered == block.id ? 1 : 0.25)
-        display(block)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(Rectangle())
-          .onTapGesture(count: 2) { edit(block) }
+        if block.isCode || block.source.contains("](") || block.source.contains("[[")
+          || block.source.hasPrefix("- [") {
+          display(block).frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          display(block)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { edit(block, mouse: NSEvent.mouseLocation) }
+        }
       }
       .onHover { inside in
         if inside { hovered = block.id } else if hovered == block.id { hovered = nil }
@@ -216,14 +267,20 @@ struct MarkdownPage: View {
       inline(String(heading.output.2)).font(font(line)).accessibilityAddTraits(.isHeader)
     } else if line.hasPrefix("- [ ] ") || line.hasPrefix("- [x] ") || line.hasPrefix("- [X] ") {
       let checked = !line.hasPrefix("- [ ] ")
-      Toggle(
-        isOn: Binding(
+      HStack(alignment: .firstTextBaseline, spacing: 7) {
+        Toggle(String(line.dropFirst(6)), isOn: Binding(
           get: { checked },
           set: { newValue in
             session.replace(block, with: (newValue ? "- [x] " : "- [ ] ") + line.dropFirst(6))
           })
-      ) { inline(String(line.dropFirst(6))) }
-      .toggleStyle(.checkbox)
+        ).toggleStyle(.checkbox).labelsHidden()
+        inline(String(line.dropFirst(6)))
+          .strikethrough(checked)
+          .foregroundStyle(checked ? AnyShapeStyle(.secondary) : AnyShapeStyle(.foreground))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+          .onTapGesture { edit(block, mouse: NSEvent.mouseLocation) }
+      }
     } else if line.hasPrefix("> ") {
       inline(String(line.dropFirst(2)))
         .padding(9)
@@ -254,10 +311,10 @@ struct MarkdownPage: View {
   }
 
   private func font(_ line: String) -> Font {
-    if line.hasPrefix("# ") { return .system(size: 35, weight: .bold) }
-    if line.hasPrefix("## ") { return .title2.weight(.semibold) }
-    if line.hasPrefix("###") { return .headline }
-    return .body
+    if line.hasPrefix("# ") { return .system(size: 34, weight: .bold, design: typeface.design) }
+    if line.hasPrefix("## ") { return .system(.title2, design: typeface.design, weight: .semibold) }
+    if line.hasPrefix("###") { return .system(.headline, design: typeface.design) }
+    return .system(.body, design: typeface.design)
   }
 
   private func inline(_ value: String) -> Text {
@@ -270,16 +327,19 @@ struct MarkdownPage: View {
     return Text(value)
   }
 
-  private var slashPalette: some View {
+  private var slashMatches: [BlockKind] {
     let query = draft.dropFirst().trimmingCharacters(in: .whitespaces)
-    let matches = BlockKind.allCases.filter {
+    return BlockKind.allCases.filter {
       query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query)
+        || ($0 == .task && "checklist".localizedCaseInsensitiveContains(query))
     }
+  }
+
+  private var slashPalette: some View {
     return VStack(alignment: .leading, spacing: 1) {
-      ForEach(matches) { kind in
+      ForEach(slashMatches) { kind in
         Button {
-          updateDraft(kind.markdown)
-          if kind == .divider { active = nil } else { inputFocused = true }
+          insert(kind, replacingSlash: true)
         } label: {
           Label(kind.rawValue, systemImage: kind.symbol)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,7 +355,7 @@ struct MarkdownPage: View {
   private var addMenu: some View {
     Menu("Add block", systemImage: "plus") {
       ForEach(BlockKind.allCases) { kind in
-        Button(kind.rawValue, systemImage: kind.symbol) { append(kind) }
+        Button(kind.rawValue, systemImage: kind.symbol) { insert(kind) }
       }
     }
     .menuStyle(.borderlessButton)
@@ -305,22 +365,147 @@ struct MarkdownPage: View {
     .padding(.top, 10)
   }
 
-  private func append(_ kind: BlockKind) {
-    let existing = session.text
-    let ending =
-      existing.last?.isNewline == true || existing.isEmpty
-      ? "" : (existing.contains("\r\n") ? "\r\n" : "\n")
-    let index = existing.utf16.count + ending.utf16.count
-    session.changeText(existing + ending + kind.markdown)
-    draft = kind.markdown
-    active = kind == .divider ? nil : index
+  private var lineEnding: String {
+    session.text.first(where: \.isNewline).map { String($0) } ?? "\n"
   }
 
-  private func edit(_ block: MarkdownBlock) {
+  private func handle(_ action: StudioCommand) {
+    switch action {
+    case .insert(let kind): insert(kind)
+    case .markup(let value): put(value, editAfter: false)
+    case .format(let style):
+      guard active != nil else { return }
+      updateDraft(style.applying(to: draft))
+      setCaret(NSRange(location: draft.utf16.count, length: 0))
+    case .inline(let style):
+      guard active != nil else { return }
+      let original = draft as NSString
+      var range = selectedRange
+      if range.length == 0 { range = NSRange(location: 0, length: original.length) }
+      let selected = original.substring(with: range)
+      let marker = style.marker
+      let wrapped = selected.hasPrefix(marker) && selected.hasSuffix(marker)
+        && selected.count >= 2 * marker.count
+      let value = wrapped ? String(selected.dropFirst(marker.count).dropLast(marker.count))
+        : marker + selected + marker
+      updateDraft(original.replacingCharacters(in: range, with: value))
+      setCaret(NSRange(location: range.location + (wrapped ? 0 : marker.utf16.count),
+                      length: wrapped ? value.utf16.count : selected.utf16.count))
+    case .attach, .linkBoard:
+      guard let vault = session.vault else { return }
+      let panel = NSOpenPanel()
+      panel.canChooseDirectories = false
+      if case .linkBoard = action {
+        panel.allowedContentTypes = ["engboard", "kadboard", "excalidraw"].compactMap { UTType(filenameExtension: $0) }
+        panel.message = "Choose a Velin board or an Excalidraw drawing. External boards are copied into this vault. Excalidraw drawings open as new Velin boards."
+      }
+      guard panel.runModal() == .OK, let picked = panel.url else { return }
+      do {
+        let markup: String
+        if case .linkBoard = action {
+          markup = try VelinBoardLink.importBoard(from: picked, in: vault, beside: note)
+        } else {
+          markup = try NoteFiles.attach(picked, to: note, in: vault)
+        }
+        put(markup, editAfter: false)
+      } catch { session.error = error.localizedDescription }
+    }
+  }
+
+  private func insert(_ kind: BlockKind, replacingSlash: Bool = false) {
+    var value = kind.markdown.replacingOccurrences(of: "\n", with: lineEnding)
+    if kind == .whiteboard {
+      guard let vault = session.vault else { return }
+      do { value = try VelinBoardLink.create(in: vault, beside: note) }
+      catch { session.error = error.localizedDescription; return }
+    }
+    put(value, editAfter: ![.whiteboard, .table, .code, .divider].contains(kind), replacingSlash: replacingSlash)
+  }
+
+  private func put(_ value: String, editAfter: Bool, replacingSlash: Bool = false) {
+    let source = session.text as NSString
+    let rows = MarkdownBlock.parse(session.text)
+    let row = rows.first { $0.id == active }
+    let ending = lineEnding
+    let range: NSRange
+    let prefix: String
+    if let row, replacingSlash || row.source.isEmpty {
+      range = row.range
+      prefix = ""
+    } else if let row {
+      // Insert outside a whole checklist, code fence, table or wrapped paragraph.
+      let group = PageArrangement(source: session.text).summaries().first {
+        Int($0.firstLineOffset) <= row.id && row.id <= Int($0.lastLineOffset)
+      }
+      let last = group.flatMap { group in rows.first { $0.id == Int(group.lastLineOffset) } } ?? row
+      range = NSRange(location: NSMaxRange(last.range), length: 0)
+      prefix = ending
+    } else {
+      range = NSRange(location: source.length, length: 0)
+      prefix = session.text.isEmpty || session.text.last?.isNewline == true ? "" : ending
+    }
+    session.changeText(source.replacingCharacters(in: range, with: prefix + value))
+    draft = editAfter ? value : ""
+    active = editAfter ? range.location + prefix.utf16.count : nil
+    if editAfter { setCaret(NSRange(location: value.utf16.count, length: 0)) }
+  }
+
+  private var selectedRange: NSRange {
+    if let selection, case .selection(let range) = selection.indices,
+      range.lowerBound >= draft.startIndex, range.upperBound <= draft.endIndex {
+      return NSRange(range, in: draft)
+    }
+    return NSRange(location: draft.utf16.count, length: 0)
+  }
+
+  private func splitParagraph(_ block: MarkdownBlock, at caret: NSRange? = nil) {
+    let range = caret ?? selectedRange
+    let line = draft as NSString
+    let left = line.substring(to: range.location)
+    let right = line.substring(from: NSMaxRange(range))
+    let next = block.isCode ? "" : WritingContinuation.prefix(for: left)
+    if !next.isEmpty, left.trimmingCharacters(in: .whitespaces) == draft.trimmingCharacters(in: .whitespaces),
+      left.firstMatch(of: /^\s*(?:[-*+]\s+(?:\[[ xX]\])?|\d+[.)])\s*$/) != nil {
+      updateDraft("")
+      return
+    }
+    let ending = block.separator.isEmpty ? lineEnding : block.separator
+    // A blank Markdown line separates independent prose blocks in other vault editors too.
+    let keepTogether = block.isCode || !next.isEmpty || left.isEmpty
+      || left.firstMatch(of: /^\s*(?:#{1,6}\s|>|\|)/) != nil
+    let separator = keepTogether ? ending : ending + ending
+    let updated = (session.text as NSString).replacingCharacters(in: block.range, with: left + separator + next + right)
+    session.changeText(updated)
+    active = block.id + left.utf16.count + separator.utf16.count
+    draft = next + right
+    setCaret(NSRange(location: next.utf16.count, length: 0))
+  }
+
+  private func edit(_ block: MarkdownBlock, mouse: NSPoint? = nil, selected: NSRange? = nil) {
     draft = block.source
     hideSuggestions = false
-    selection = nil
     active = block.id
+    setCaret(selected ?? NSRange(location: block.length, length: 0), mouse: mouse)
+  }
+
+  private func setCaret(_ range: NSRange, mouse: NSPoint? = nil) {
+    guard let id = active else { return }
+    focusedBlock = active
+    Task { @MainActor in
+      await Task.yield()
+      guard active == id, NSMaxRange(range) <= draft.utf16.count else { return }
+      var actual = range
+      if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.string == draft {
+        if let mouse, let window = view.window {
+          let point = view.convert(window.convertPoint(fromScreen: mouse), from: nil)
+          actual = NSRange(location: min(view.characterIndexForInsertion(at: point), draft.utf16.count), length: 0)
+        }
+        view.setSelectedRange(actual)
+      }
+      if let selected = Range(actual, in: draft) {
+        selection = selected.isEmpty ? TextSelection(insertionPoint: selected.lowerBound) : TextSelection(range: selected)
+      }
+    }
   }
 
   private var completion: WikiCompletion? {
@@ -346,7 +531,7 @@ struct MarkdownPage: View {
     let offset = prefix.utf16.count + link.utf16.count
     updateDraft(value)
     selection = TextSelection(insertionPoint: String.Index(utf16Offset: offset, in: value))
-    inputFocused = true
+    focusedBlock = active
   }
 
   private func updateDraft(_ value: String, continueOnNextLine: Bool = false) {

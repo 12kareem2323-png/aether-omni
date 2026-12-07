@@ -10,7 +10,7 @@ struct NoteRowAnchors: PreferenceKey {
 
 enum BlockDragAppearance: Equatable {
   case idle
-  case carrying(source: ClosedRange<Int>, splitAt: Int?)
+  case carrying(source: ClosedRange<Int>, above: ClosedRange<Int>?, below: ClosedRange<Int>?)
   case landed(ClosedRange<Int>)
 }
 
@@ -25,9 +25,12 @@ struct BlockDragRow: ViewModifier {
     var shift: CGFloat = 0
     switch appearance {
     case .idle: break
-    case let .carrying(source, splitAt):
+    case let .carrying(source, above, below):
       dimmed = source.contains(offset)
-      if let splitAt, !reduceMotion { shift = offset < splitAt ? -6 : 6 }
+      if !reduceMotion && !dimmed {
+        if above?.contains(offset) == true { shift = -5 }
+        if below?.contains(offset) == true { shift = 5 }
+      }
     case .landed(let range):
       landed = range.contains(offset)
     }
@@ -98,13 +101,15 @@ struct InlineBlockMoves: ViewModifier {
 
   func body(content: Content) -> some View {
     let revision = session.textRevision
+    // A newly indexed page must redraw its gutter even when its row anchors did not move.
+    let indexedPage = map
     content
       .scrollPosition($position)
       .onScrollGeometryChange(for: ScrollLimits.self, of: { ScrollLimits($0) }) { _, new in
         limits = new
       }
       .overlayPreferenceValue(NoteRowAnchors.self) { anchors in
-        if let map, map.revision == revision, map.rows.count > 1, !applying {
+        if let map = indexedPage, map.revision == revision, map.rows.count > 1, !applying {
           GeometryReader { geometry in
             let frames = anchors.compactMapValues { anchor -> CGRect? in
               let rect = geometry[anchor]
@@ -237,9 +242,10 @@ private struct PageMoveGutter: View {
       return edge
     }
     let feedback = dragged.map { id in
-      BlockDragAppearance.carrying(source: map.rows[id].lineOffsets, splitAt: insertion.map {
-        $0.slot == map.rows.count ? Int.max : Int(map.rows[$0.slot].firstLineOffset)
-      })
+      let slot = insertion?.slot
+      let above = slot.flatMap { $0 > 0 ? map.rows[$0 - 1].lineOffsets : nil }
+      let below = slot.flatMap { $0 < map.rows.count ? map.rows[$0].lineOffsets : nil }
+      return BlockDragAppearance.carrying(source: map.rows[id].lineOffsets, above: above, below: below)
     }
     let direction = edgeDirection(in: bounds)
     return ZStack(alignment: .topLeading) {

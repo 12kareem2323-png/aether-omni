@@ -1,31 +1,32 @@
 import SwiftUI
 
-/// The colour behind the glass comes from the workspace, independent of note contents.
+/// AppKit samples the windows behind the workspace as the user moves it.
+private struct DesktopMaterial: NSViewRepresentable {
+  let frosted: Bool
+  func makeNSView(context: Context) -> NSVisualEffectView {
+    let view = NSVisualEffectView()
+    view.blendingMode = .behindWindow
+    view.state = .followsWindowActiveState
+    return view
+  }
+  func updateNSView(_ view: NSVisualEffectView, context: Context) {
+    view.material = frosted ? .sidebar : .underWindowBackground
+  }
+}
+
 struct WorkspaceBackdrop: View {
   var frosted = false
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    ZStack {
-      Color(nsColor: .windowBackgroundColor)
-      if !reduceTransparency && contrast == .standard {
-        LinearGradient(
-          colors: [
-            Color.indigo.opacity(scheme == .dark ? 0.30 : 0.22),
-            Color.blue.opacity(0.09),
-            Color.teal.opacity(scheme == .dark ? 0.20 : 0.14),
-          ],
-          startPoint: .topLeading, endPoint: .bottomTrailing)
-        RadialGradient(
-          colors: [.purple.opacity(scheme == .dark ? 0.20 : 0.12), .clear],
-          center: .topTrailing, startRadius: 0, endRadius: 430)
+    Group {
+      if reduceTransparency || contrast == .increased {
+        Color(nsColor: .windowBackgroundColor)
+      } else {
+        DesktopMaterial(frosted: frosted)
       }
-      if frosted { Color.clear.workspaceGlass(radius: 0) }
-    }
-    .accessibilityHidden(true)
-    .allowsHitTesting(false)
+    }.accessibilityHidden(true).allowsHitTesting(false)
   }
 }
 
