@@ -7,17 +7,25 @@ struct MarkdownPage: View {
   let note: URL
   @State private var active: Int?
   @State private var draft = ""
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var selection: TextSelection?
+  @State private var hovered: Int?
+  @State private var suggestion = 0
+  @State private var hideSuggestions = false
   @State private var showBacklinks = false
   @FocusState private var inputFocused: Bool
 
   var body: some View {
     let blocks = MarkdownBlock.parse(session.text)
+    let headings = blocks.filter { !$0.isCode && $0.source.firstMatch(of: /^#{1,6}\s+\S/) != nil }
+    let firstEmpty =
+      blocks.allSatisfy { $0.source.trimmingCharacters(in: .whitespaces).isEmpty }
+      ? blocks.first?.id : nil
     ScrollViewReader { scroll in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 8) {
-          pageHeader
+        LazyVStack(alignment: .leading, spacing: 6) {
           ForEach(blocks) { block in
-            blockRow(block)
+            blockRow(block, showPrompt: block.id == firstEmpty)
               .id(block.id)
           }
           addMenu
@@ -31,6 +39,28 @@ struct MarkdownPage: View {
         .padding(.horizontal, 34)
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
+      }
+      .safeAreaInset(edge: .top, spacing: 0) {
+        HStack {
+          pageHeader
+          Spacer(minLength: 12)
+          if !headings.isEmpty {
+            Menu("Outline", systemImage: "list.bullet.indent") {
+              ForEach(headings) { heading in
+                Button(
+                  String(
+                    heading.source.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces))
+                ) {
+                  withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                    scroll.scrollTo(heading.id, anchor: .top)
+                  }
+                }
+              }
+            }
+            .menuStyle(.borderlessButton).fixedSize().help("Jump to a heading")
+          }
+          DocumentStatus(session: session, note: note)
+        }.padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
       }
       .defaultScrollAnchor(.top)
       .environment(\.openURL, OpenURLAction { url in open(url) })
@@ -61,16 +91,15 @@ struct MarkdownPage: View {
     }
     .font(.caption.weight(.medium))
     .foregroundStyle(.secondary)
-    .padding(.bottom, 12)
   }
 
-  @ViewBuilder private func blockRow(_ block: MarkdownBlock) -> some View {
+  @ViewBuilder private func blockRow(_ block: MarkdownBlock, showPrompt: Bool) -> some View {
     if active == block.id {
       VStack(alignment: .leading, spacing: 4) {
         TextField(
           "Type / for blocks",
           text: Binding(get: { draft }, set: { updateDraft($0) }),
-          axis: .vertical
+          selection: $selection, axis: .vertical
         )
         .textFieldStyle(.plain)
         .font(font(block.source))
@@ -79,11 +108,25 @@ struct MarkdownPage: View {
         .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
         .accessibilityLabel("Edit block")
         .onKeyPress(.escape) {
-          active = nil
+          if completion != nil { hideSuggestions = true } else { active = nil }
+          return .handled
+        }
+        .onKeyPress(.downArrow) {
+          guard completion != nil && !block.isCode else { return .ignored }
+          suggestion += 1
+          return .handled
+        }
+        .onKeyPress(.upArrow) {
+          guard completion != nil && !block.isCode else { return .ignored }
+          suggestion -= 1
           return .handled
         }
         .onKeyPress(keys: [.return]) { press in
           guard !press.modifiers.contains(.shift) else { return .ignored }
+          if completion != nil, !block.isCode {
+            session.pickPage.send(.link)
+            return .handled
+          }
           if block.source.isEmpty {
             active = nil
           } else {
@@ -96,21 +139,36 @@ struct MarkdownPage: View {
         }
         if block.source.hasPrefix("/"), !block.isCode {
           slashPalette
+        } else if let completion, !block.isCode {
+          PageFinder(
+            session: session, query: completion.query, compact: true, selected: $suggestion
+          ) { page in
+            insertLink(page)
+          }
+          .padding(6)
+          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+          .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
         }
       }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
     } else if block.source.isEmpty {
       Button {
-        active = block.id
+        edit(block)
       } label: {
-        Text("Type / for blocks")
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        if showPrompt {
+          Text("Start writing, or type / for blocks")
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          Color.clear.frame(maxWidth: .infinity).frame(height: 5).contentShape(Rectangle())
+        }
       }
       .buttonStyle(.plain)
+      .accessibilityLabel("Edit blank line")
     } else {
       HStack(alignment: .top, spacing: 7) {
         Button {
-          active = block.id
+          edit(block)
         } label: {
           Image(systemName: "pencil").font(.caption2).frame(width: 14, height: 19)
         }
@@ -118,10 +176,14 @@ struct MarkdownPage: View {
         .foregroundStyle(.secondary)
         .help("Edit block")
         .accessibilityLabel("Edit block")
+        .opacity(hovered == block.id ? 1 : 0.25)
         display(block)
           .frame(maxWidth: .infinity, alignment: .leading)
           .contentShape(Rectangle())
           .onTapGesture(count: 2) { edit(block) }
+      }
+      .onHover { inside in
+        if inside { hovered = block.id } else if hovered == block.id { hovered = nil }
       }
     }
   }
@@ -241,7 +303,35 @@ struct MarkdownPage: View {
 
   private func edit(_ block: MarkdownBlock) {
     draft = block.source
+    hideSuggestions = false
+    selection = nil
     active = block.id
+  }
+
+  private var completion: WikiCompletion? {
+    guard active != nil, !hideSuggestions else { return nil }
+    let caret: String.Index
+    if let selection {
+      guard case .selection(let range) = selection.indices, range.isEmpty,
+        range.lowerBound >= draft.startIndex, range.lowerBound <= draft.endIndex
+      else { return nil }
+      caret = range.lowerBound
+    } else {
+      caret = draft.endIndex
+    }
+    return WikiCompletion.at(caret, in: draft)
+  }
+
+  private func insertLink(_ page: NoteFile) {
+    guard let vault = session.vault, let completion else { return }
+    let index = WikiLinkIndex(vault: vault, notes: session.catalog.notes)
+    let link = WikiCompletion.link(to: page, from: note, in: index)
+    let prefix = draft[..<completion.range.lowerBound]
+    let value = String(prefix) + link + draft[completion.range.upperBound...]
+    let offset = prefix.utf16.count + link.utf16.count
+    updateDraft(value)
+    selection = TextSelection(insertionPoint: String.Index(utf16Offset: offset, in: value))
+    inputFocused = true
   }
 
   private func updateDraft(_ value: String, continueOnNextLine: Bool = false) {
@@ -249,6 +339,7 @@ struct MarkdownPage: View {
     let source = session.text as NSString
     let range = NSRange(location: active, length: draft.utf16.count)
     guard NSMaxRange(range) <= source.length, source.substring(with: range) == draft else { return }
+    hideSuggestions = false
     draft = value
     session.changeText(source.replacingCharacters(in: range, with: value))
     if continueOnNextLine {

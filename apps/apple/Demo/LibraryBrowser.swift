@@ -19,6 +19,7 @@ struct LibraryFolderBranch: Identifiable {
 
 struct LibraryBrowser: View {
   @ObservedObject var session: NotesSession
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("AetherNotes.libraryCards") private var useCards = true
 
   var body: some View {
@@ -35,7 +36,10 @@ struct LibraryBrowser: View {
             Text("\(session.libraryNotes.count) documents").foregroundStyle(.secondary)
           }
           Spacer(minLength: 0)
-          Picker("Library layout", selection: $useCards) {
+          Picker(
+            "Library layout",
+            selection: $useCards.animation(reduceMotion ? nil : .easeInOut(duration: 0.18))
+          ) {
             Label("Cards", systemImage: "square.grid.2x2").tag(true)
             Label("List", systemImage: "list.bullet").tag(false)
           }
@@ -147,13 +151,32 @@ struct LibraryBrowser: View {
 
 private struct LibraryCardStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .background(
-        configuration.isPressed ? Color.indigo.opacity(0.12) : Color.primary.opacity(0.035),
-        in: RoundedRectangle(cornerRadius: 11)
-      )
-      .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.primary.opacity(0.12)) }
-      .contentShape(RoundedRectangle(cornerRadius: 11))
+    CardSurface(configuration: configuration)
+  }
+
+  private struct CardSurface: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+      configuration.label
+        .background(
+          hovered || configuration.isPressed
+            ? Color.accentColor.opacity(0.085) : Color.primary.opacity(0.035),
+          in: RoundedRectangle(cornerRadius: 12)
+        )
+        .overlay {
+          RoundedRectangle(cornerRadius: 12)
+            .strokeBorder(hovered ? Color.accentColor.opacity(0.46) : Color.primary.opacity(0.12))
+        }
+        .scaleEffect(configuration.isPressed && !reduceMotion ? 0.982 : 1)
+        .offset(y: hovered && !configuration.isPressed && !reduceMotion ? -2 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onHover { hovered = $0 }
+    }
   }
 }
 

@@ -5,6 +5,7 @@ pub mod capture_pipeline;
 pub mod import_pipeline;
 pub mod index;
 pub mod markdown_ast;
+mod page_search;
 
 pub(crate) const MAX_FILE: u64 = 64 * 1024 * 1024;
 

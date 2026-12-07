@@ -8,9 +8,11 @@ Import is a toolbar action. It brings files or a web page into the selected fold
 
 Build this workspace with scripts/build_mac_demo.sh from the repository root. The app is named Aether Omni.app. Version 0.4 adds a folder library with document cards, a list view and Starred documents. Open a folder from the sidebar or directly from the library. A Markdown export copied into a vault preserves its nested directories and relative attachment paths. The first GitHub release contains the earlier import preview.
 
+Version 0.5 adds Quick Open (⌘O). Type part of a title or folder, use the arrows to select a page, and press Return. Each match shows its vault-relative path. In the page editor, typing `[[` opens the same finder inline. Select a page to insert a Markdown-compatible link. Outline jumps to headings in the current page. Folder-card hover and press feedback, page arrival and inline suggestions respect the system Reduce Motion preference.
+
 Study Studio, Whiteboard, and collaboration are future tools within the notes workspace.
 
-Run the disk smoke check with `swiftc -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.
+Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.
 
 ## Obsidian vaults
 
@@ -18,4 +20,4 @@ Choose the existing Obsidian vault directory with Open Vault. Aether reads and w
 
 Aether includes a focused page editor and a source editor for the same Markdown. Obsidian plugins, themes, attachment transclusion and graph view are outside this preview.
 
-Run the wiki-link smoke check with `swiftc -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/VaultMarkdownCheck.swift -o /tmp/aether-vault-check && /tmp/aether-vault-check`.
+Run the wiki-link smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/VaultMarkdownCheck.swift -o /tmp/aether-vault-check && /tmp/aether-vault-check`.

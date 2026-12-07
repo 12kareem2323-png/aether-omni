@@ -24,6 +24,11 @@ struct AetherNotesApp: App {
           .keyboardShortcut("n")
           .disabled(session.vault == nil)
       }
+      CommandGroup(after: .newItem) {
+        Button("Quick Open…", systemImage: "magnifyingglass") { session.showingSwitcher = true }
+          .keyboardShortcut("o")
+          .disabled(session.vault == nil)
+      }
       CommandGroup(after: .saveItem) {
         Button("Save Note", systemImage: "checkmark") { _ = session.save() }
           .keyboardShortcut("s")
@@ -63,6 +68,7 @@ private struct NotesWorkspace: View {
     } detail: {
       if session.note == nil {
         LibraryBrowser(session: session)
+          .modifier(PageArrival()).id(session.folder ?? session.vault)
           .searchable(text: $session.search, placement: .toolbar, prompt: "Find a document")
           .dropDestination(for: URL.self) { urls, _ in
             guard !urls.isEmpty, !importing, session.vault != nil else { return false }
@@ -77,8 +83,14 @@ private struct NotesWorkspace: View {
       }
     }
     .navigationSplitViewStyle(.balanced)
+    .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
     .toolbar {
       ToolbarItemGroup {
+        Button("Quick Open", systemImage: "doc.text.magnifyingglass") {
+          session.showingSwitcher = true
+        }
+        .help("Find a page anywhere in this vault (⌘O)")
+        .disabled(session.vault == nil)
         Button("New Note", systemImage: "square.and.pencil") { session.newNote() }
           .help("New Note (⌘N)")
           .disabled(session.vault == nil)
@@ -259,22 +271,14 @@ private struct NotesWorkspace: View {
   @ViewBuilder private var detail: some View {
     if let note = session.note {
       VStack(spacing: 0) {
-        HStack {
-          Text(session.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-          Spacer()
-          Text(session.isDirty ? "Unsaved edits" : "Saved locally")
-            .font(.caption).foregroundStyle(.secondary)
-          Button("Show in Finder", systemImage: "arrow.up.forward.app") {
-            NSWorkspace.shared.activateFileViewerSelecting([note])
-          }
-          .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
-          .help("Show note in Finder")
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 11)
-        Divider()
         if session.isEditing {
+          HStack {
+            Text(session.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Spacer()
+            DocumentStatus(session: session, note: note)
+          }
+          .padding(.horizontal, 20).padding(.vertical, 10)
+          Divider()
           TextEditor(text: Binding(get: { session.text }, set: { session.changeText($0) }))
             .font(.system(.body, design: .monospaced))
             .padding(20)
@@ -283,7 +287,7 @@ private struct NotesWorkspace: View {
             .onAppear { editorFocused = true }
             .id(note)
         } else {
-          MarkdownPage(session: session, note: note).id(note)
+          MarkdownPage(session: session, note: note).modifier(PageArrival()).id(note)
         }
       }
     } else {
@@ -315,5 +319,19 @@ private struct NotesWorkspace: View {
       if !messages.isEmpty { session.error = messages.joined(separator: "\n") }
       importing = false
     }
+  }
+}
+
+struct DocumentStatus: View {
+  @ObservedObject var session: NotesSession
+  let note: URL
+
+  var body: some View {
+    Text(session.isDirty ? "Unsaved edits" : "Saved locally")
+      .font(.caption).foregroundStyle(.secondary)
+    Button("Show in Finder", systemImage: "arrow.up.forward.app") {
+      NSWorkspace.shared.activateFileViewerSelecting([note])
+    }
+    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Show note in Finder")
   }
 }

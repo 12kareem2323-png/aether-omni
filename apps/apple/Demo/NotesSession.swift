@@ -1,11 +1,39 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
 final class NotesSession: ObservableObject {
   @Published private(set) var vault: URL?
   @Published private(set) var folder: URL?
-  @Published private(set) var catalog = VaultCatalog()
+  @Published private(set) var catalog = VaultCatalog() {
+    didSet { catalogRevision &+= 1 }
+  }
+  private(set) var catalogRevision: UInt64 = 0
+  enum Picker { case switcher, link }
+  let pickPage = PassthroughSubject<Picker, Never>()
+  @Published var showingSwitcher = false
+
+  func relativePath(_ page: NoteFile) -> String {
+    page.url.pathComponents.dropFirst(vault?.pathComponents.count ?? 0).joined(separator: "/")
+  }
+
+  func matchPages(_ query: String, limit: UInt32) async -> [NoteFile] {
+    guard let vault else { return [] }
+    let notes = catalog.notes
+    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      return Array(notes.prefix(Int(limit)))
+    }
+    return await Task.detached(priority: .userInitiated) {
+      let depth = vault.pathComponents.count
+      let candidates = notes.map {
+        PageCandidate(
+          title: $0.title,
+          relativePath: $0.url.pathComponents.dropFirst(depth).joined(separator: "/"))
+      }
+      return rankVaultPages(query: query, pages: candidates, limit: limit).map { notes[Int($0)] }
+    }.value
+  }
   @Published private(set) var note: URL?
   @Published private(set) var pins: Set<String> = []
   @Published private(set) var text = ""

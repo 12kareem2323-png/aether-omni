@@ -25,6 +25,28 @@ struct VaultMarkdownCheck {
     precondition(index.resolve("Torque", from: rootNote) == nil)
     precondition(index.resolve("../../Outside", from: intro) == nil)
 
+    let current = "🪶 Earlier [[To]] later"
+    let caret = current.range(of: "To")!.upperBound
+    let context = try require(WikiCompletion.at(caret, in: current))
+    precondition(context.query == "To" && current[context.range] == "[[To]]")
+    for literal in ["done [[Actual]]", "\\[[Escaped", "`code [[x", "[[A|label", "[[A#heading"] {
+      precondition(WikiCompletion.at(literal.endIndex, in: literal) == nil)
+    }
+    let local = try require(catalog.notes.first { $0.url == torque })
+    let archived = try require(catalog.notes.first { $0.url == oldTorque })
+    precondition(WikiCompletion.link(to: local, from: intro, in: index) == "[[Torque]]")
+    let qualified = WikiCompletion.link(to: archived, from: intro, in: index)
+    let target = try require(WikiLink.references(in: qualified).first)
+    precondition(
+      target.target == "Archive/Torque" && index.resolve(target.target, from: intro) == oldTorque)
+    precondition(target.label == "Archived")
+    let weird = try NoteFiles.create(root, in: work, name: "A#B", text: "# Hash")
+    let weirdCatalog = try NoteFiles.catalog(root)
+    let weirdPage = try require(weirdCatalog.notes.first { $0.url == weird })
+    let fallback = WikiCompletion.link(
+      to: weirdPage, from: rootNote,
+      in: WikiLinkIndex(vault: root, notes: weirdCatalog.notes))
+    precondition(fallback == "[Hash](<./Mechanics/A%23B.md>)")
     let blocks = MarkdownBlock.parse(text)
     precondition(blocks[0].source == "# Intro" && blocks[0].separator == "\r\n")
     precondition((text as NSString).substring(with: blocks[1].range) == blocks[1].source)

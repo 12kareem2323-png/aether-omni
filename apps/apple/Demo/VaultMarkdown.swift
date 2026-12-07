@@ -183,3 +183,59 @@ enum BlockKind: String, CaseIterable, Identifiable {
     }
   }
 }
+
+/// The replacement covers the unfinished token at the caret, in the original Markdown line.
+struct WikiCompletion {
+  let query: String
+  let range: Range<String.Index>
+
+  static func at(_ caret: String.Index, in text: String) -> Self? {
+    guard let position = caret.samePosition(in: text) else { return nil }
+    let prefix = text[..<position]
+    guard let opening = prefix.range(of: "[[", options: .backwards) else { return nil }
+    let before = prefix[..<opening.lowerBound]
+    guard before.reversed().prefix(while: { $0 == "\\" }).count.isMultiple(of: 2) else {
+      return nil
+    }
+    // A Markdown code span closes with a backtick run of the same length.
+    var fence: Int?
+    for token in before.matches(of: /`+/) {
+      let count = token.output.count
+      if fence == count { fence = nil } else if fence == nil { fence = count }
+    }
+    let query = prefix[opening.upperBound...]
+    guard fence == nil, !query.contains(where: { "[]|#".contains($0) || $0.isNewline }) else {
+      return nil
+    }
+    let end = text[caret...].hasPrefix("]]") ? text.index(caret, offsetBy: 2) : caret
+    return Self(query: String(query), range: opening.lowerBound..<end)
+  }
+
+  static func link(to page: NoteFile, from source: URL, in index: WikiLinkIndex) -> String {
+    let stem = page.url.deletingPathExtension().lastPathComponent
+    let path = page.url.pathComponents.dropFirst(index.vault.pathComponents.count).joined(
+      separator: "/")
+    let reference = index.resolve(stem, from: source) == page.url ? stem : String(path.dropLast(3))
+    if reference.contains(where: { "#|[]".contains($0) || $0.isNewline })
+      || index.resolve(reference, from: source) != page.url
+    {
+      let base = source.deletingLastPathComponent().pathComponents
+      let target = page.url.pathComponents
+      let common = zip(base, target).prefix { $0.0 == $0.1 }.count
+      let components =
+        Array(repeating: "..", count: base.count - common) + Array(target.dropFirst(common))
+      let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+      let href = components.map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0 }
+        .joined(separator: "/")
+      let label = page.title.reduce(into: "") { value, ch in
+        if "\\[]".contains(ch) { value.append("\\") }
+        value.append(ch)
+      }
+      return "[\(label)](<./\(href)>)"
+    }
+    let alias =
+      page.title == reference || page.title.contains(where: { "|[]".contains($0) || $0.isNewline })
+      ? "" : "|" + page.title
+    return "[[\(reference)\(alias)]]"
+  }
+}

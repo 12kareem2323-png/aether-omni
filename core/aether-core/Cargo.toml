@@ -17,6 +17,7 @@ reasoning = ["dep:llama-cpp-2"]
 
 [dependencies]
 anyhow.workspace = true
+nucleo-matcher.workspace = true
 comrak.workspace = true
 serde_yml.workspace = true
 serde.workspace = true
