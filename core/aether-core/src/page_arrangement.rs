@@ -21,6 +21,9 @@ pub struct PageBlockSummary {
     pub kind: PageBlockKind,
     pub preview: String,
     pub line_count: u32,
+    /// Absolute UTF-16 offsets of the first and last editable lines in the source.
+    pub first_line_offset: u64,
+    pub last_line_offset: u64,
 }
 
 struct Block {
@@ -40,10 +43,14 @@ impl PageArrangement {
         let body = Document::from_source(&source).body();
         let prefix_len = source.len() - body.len();
         let mut offset = prefix_len;
+        let mut utf16 = source[..prefix_len].encode_utf16().count() as u64;
+        let mut line_offsets = Vec::new();
         let lines: Vec<_> = source_lines(body)
             .map(|line| {
                 let start = offset;
                 offset += line.len();
+                line_offsets.push(utf16);
+                utf16 += line.encode_utf16().count() as u64;
                 start..start + line.trim_end_matches(['\r', '\n']).len()
             })
             .collect();
@@ -101,6 +108,8 @@ impl PageArrangement {
                     kind,
                     preview,
                     line_count: (end - first) as u32,
+                    first_line_offset: line_offsets[first],
+                    last_line_offset: line_offsets[end - 1],
                 },
             });
         }
@@ -206,6 +215,29 @@ mod tests {
             ))
         );
         assert_eq!(arrangement.applying(vec![0, 1, 2, 3, 4]), Some(source));
+    }
+
+    #[test]
+    fn inline_handles_use_absolute_utf16_offsets_for_whole_blocks() {
+        let header = "\u{feff}---\r\ntitle: 🎓\r\n---\r\n";
+        let source = format!(
+            "{header}# 📓\r\n\r\nA 😀 paragraph\r\ncontinues\r\n\r\n- [ ] One\r\n  - Nested\r\n- [x] Two"
+        );
+        let rows = PageArrangement::new(source.clone()).summaries();
+        let offset =
+            |line: &str| source[..source.find(line).unwrap()].encode_utf16().count() as u64;
+        assert_eq!(rows.len(), 3);
+        for (row, (first, last)) in rows.iter().zip([
+            ("# 📓", "# 📓"),
+            ("A 😀", "continues"),
+            ("- [ ] One", "- [x] Two"),
+        ]) {
+            assert_eq!(
+                (row.first_line_offset, row.last_line_offset),
+                (offset(first), offset(last))
+            );
+        }
+        assert_eq!(rows[2].kind, PageBlockKind::Checklist);
     }
 
     #[test]

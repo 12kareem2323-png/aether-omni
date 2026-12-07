@@ -12,6 +12,8 @@ Version 0.5 adds Quick Open (⌘O). Type part of a title or folder, use the arro
 
 Version 0.6 adds Arrange blocks (⇧⌘R) in page view. Drag a row’s right-hand handle, or select a row and use ⌥↑ or ⌥↓. Apply saves the new order, Cancel discards the proposed moves, and ⌘Z undoes an applied move. A paragraph, list with nested items, quote, fenced code sample or Markdown table moves as a unit. Headings move on their own. The editor preserves the original block text and checks the new order for Markdown structures that would merge or change meaning.
 
+Version 0.7 adds six-dot handles in the left margin of the note page. Drag the handle beside a paragraph or the first item of a checklist. The coloured line marks the insertion point. Release to move the whole block and save the note. Drop outside the note to cancel, or press ⌘Z to undo a move. Each handle also has Move up and Move down accessibility actions.
+
 Study Studio, Whiteboard, and collaboration are future tools within the notes workspace.
 
 Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.

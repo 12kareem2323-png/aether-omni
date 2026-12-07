@@ -178,19 +178,11 @@ struct ArrangeBlocks: View {
     applying = true
     let ids = order.map(UInt32.init)
     applyTask = Task {
-      let text = await Task.detached(priority: .userInitiated) { model.applying(order: ids) }.value
+      let result = await model.reorderedText(order: ids, original: original)
       guard !Task.isCancelled else { return }
       applying = false
-      guard let text else {
-        message = "This order would change how Markdown reads a block. Try a different position."
-        return
-      }
-      // The existing Swift reader also accepts older, indented frontmatter delimiters.
-      // Protect the metadata it displays even when a legacy note differs from CommonMark.
-      let oldHeader = original.utf8.dropLast(NoteFiles.body(original).utf8.count)
-      let newHeader = text.utf8.dropLast(NoteFiles.body(text).utf8.count)
-      guard oldHeader.elementsEqual(newHeader) else {
-        message = "This move would change the page metadata. Try a different position."
+      guard case .success(let text) = result else {
+        if case .failure(let error) = result { message = error.localizedDescription }
         return
       }
       guard
@@ -206,7 +198,7 @@ struct ArrangeBlocks: View {
 }
 
 extension PageBlockKind {
-  fileprivate var label: String {
+  var label: String {
     switch self {
     case .heading: "Heading"
     case .paragraph: "Paragraph"
@@ -236,7 +228,7 @@ extension PageBlockKind {
 }
 
 extension PageBlockSummary {
-  fileprivate var displayTitle: String {
+  var displayTitle: String {
     if kind == .checklist, let task = preview.firstMatch(of: /^[-+*]\s+\[[ xX]\]\s+(.+)$/) {
       return String(task.output.1)
     }
@@ -252,5 +244,29 @@ private struct RowCenters: PreferenceKey {
   static let defaultValue: [Int: CGFloat] = [:]
   static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
     value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+  }
+}
+
+enum BlockMoveError: LocalizedError {
+  case syntax, metadata
+
+  var errorDescription: String? {
+    switch self {
+    case .syntax: "This order would change how Markdown reads a block. Try a different position."
+    case .metadata: "This move would change the page metadata. Try a different position."
+    }
+  }
+}
+
+extension PageArrangement {
+  func reorderedText(order: [UInt32], original: String) async -> Result<String, BlockMoveError> {
+    await Task.detached(priority: .userInitiated) {
+      guard let text = self.applying(order: order) else { return .failure(.syntax) }
+      // The Swift reader also accepts older, indented metadata delimiters.
+      let before = original.utf8.dropLast(NoteFiles.body(original).utf8.count)
+      let after = text.utf8.dropLast(NoteFiles.body(text).utf8.count)
+      guard before.elementsEqual(after) else { return .failure(.metadata) }
+      return .success(text)
+    }.value
   }
 }

@@ -26,6 +26,7 @@ struct MarkdownPage: View {
         LazyVStack(alignment: .leading, spacing: 6) {
           ForEach(blocks) { block in
             blockRow(block, showPrompt: block.id == firstEmpty)
+              .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
               .id(block.id)
           }
           addMenu
@@ -40,6 +41,7 @@ struct MarkdownPage: View {
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
       }
+      .modifier(InlineBlockMoves(session: session, note: note))
       .safeAreaInset(edge: .top, spacing: 0) {
         HStack {
           pageHeader

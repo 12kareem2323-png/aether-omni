@@ -36,7 +36,8 @@ final class NotesSession: ObservableObject {
   }
   @Published private(set) var note: URL?
   @Published private(set) var pins: Set<String> = []
-  @Published private(set) var text = ""
+  private(set) var textRevision: UInt64 = 0
+  @Published private(set) var text = "" { didSet { textRevision &+= 1 } }
   @Published private(set) var isDirty = false
   @Published var isEditing = false
   @Published var search = ""

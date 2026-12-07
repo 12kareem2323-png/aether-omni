@@ -47,6 +47,10 @@ struct VaultMarkdownCheck {
       to: weirdPage, from: rootNote,
       in: WikiLinkIndex(vault: root, notes: weirdCatalog.notes))
     precondition(fallback == "[Hash](<./Mechanics/A%23B.md>)")
+    let bomWithoutHeader = "\u{feff}First 📓 line\r\n- [ ] Task"
+    let bomRows = MarkdownBlock.parse(bomWithoutHeader)
+    precondition(bomRows.map(\.id) == [1, "\u{feff}First 📓 line\r\n".utf16.count])
+    precondition((bomWithoutHeader as NSString).substring(with: bomRows[0].range) == "First 📓 line")
     let blocks = MarkdownBlock.parse(text)
     precondition(blocks[0].source == "# Intro" && blocks[0].separator == "\r\n")
     precondition((text as NSString).substring(with: blocks[1].range) == blocks[1].source)

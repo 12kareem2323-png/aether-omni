@@ -118,7 +118,10 @@ struct MarkdownBlock: Identifiable {
   }
 
   static func parse(_ document: String) -> [MarkdownBlock] {
-    let text = NoteFiles.body(document)
+    let body = NoteFiles.body(document)
+    let text =
+      body.hasPrefix("\u{feff}") && body.utf8.count == document.utf8.count
+      ? String(body.dropFirst()) : body
     var offset = document.utf16.count - text.utf16.count
     var lines: [MarkdownBlock] = []
     var fence: (character: Character, count: Int)?
