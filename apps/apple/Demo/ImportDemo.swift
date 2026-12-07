@@ -39,6 +39,13 @@ struct AetherNotesApp: App {
         .keyboardShortcut("e")
         .disabled(session.note == nil)
       }
+      CommandGroup(after: .toolbar) {
+        Button(session.writingFocus ? "Exit Writing Focus" : "Enter Writing Focus") {
+          session.toggleWritingFocus()
+        }
+        .keyboardShortcut(.return, modifiers: [.command, .option])
+        .disabled(session.note == nil)
+      }
     }
   }
 }
@@ -62,10 +69,20 @@ private struct NotesWorkspace: View {
   @State private var address = ""
   @State private var folderName = ""
   @State private var importing = false
+  @State private var navigationColumns: NavigationSplitViewVisibility = .automatic
   @FocusState private var editorFocused: Bool
 
   var body: some View {
-    NavigationSplitView {
+    NavigationSplitView(columnVisibility: Binding(
+      get: { session.writingFocus ? .detailOnly : navigationColumns },
+      set: { requested in
+        if session.writingFocus {
+          guard requested != .detailOnly else { return }
+          session.toggleWritingFocus()
+        }
+        navigationColumns = requested
+      }
+    )) {
       sidebar.navigationSplitViewColumnWidth(min: 185, ideal: 240, max: 330)
     } detail: {
       if session.note == nil {
@@ -79,7 +96,15 @@ private struct NotesWorkspace: View {
           }
       } else {
         HSplitView {
-          noteList.frame(minWidth: 172, idealWidth: 213, maxWidth: 325)
+          // Keep both split items mounted so AppKit keeps the text responder and its selection.
+          noteList
+            .frame(minWidth: session.writingFocus ? 0 : 172,
+                   idealWidth: session.writingFocus ? 0 : 213,
+                   maxWidth: session.writingFocus ? 0 : 325)
+            .clipped()
+            .opacity(session.writingFocus ? 0 : 1)
+            .disabled(session.writingFocus)
+            .accessibilityHidden(session.writingFocus)
           detail.frame(minWidth: 345, maxWidth: .infinity)
         }
       }
@@ -111,6 +136,14 @@ private struct NotesWorkspace: View {
         .help("Import into the selected folder")
         .disabled(session.vault == nil || importing)
         if let note = session.note {
+          Button {
+            session.toggleWritingFocus()
+          } label: {
+            Label(session.writingFocus ? "Exit Focus" : "Focus",
+                  systemImage: session.writingFocus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+              .labelStyle(.titleAndIcon)
+          }
+          .help(session.writingFocus ? "Restore navigation (⌥⌘Return)" : "Give this note the full window (⌥⌘Return)")
           if !session.isEditing {
             Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
               .keyboardShortcut("r", modifiers: [.command, .shift])

@@ -40,6 +40,13 @@ final class NotesSession: ObservableObject {
   @Published private(set) var text = "" { didSet { textRevision &+= 1 } }
   @Published private(set) var isDirty = false
   @Published var isEditing = false
+  @Published private(set) var writingFocus = false
+
+  func toggleWritingFocus() {
+    guard note != nil else { return }
+    writingFocus.toggle()
+  }
+
   @Published var search = ""
   @Published var error: String?
   @Published var anchor: String?
@@ -196,6 +203,7 @@ final class NotesSession: ObservableObject {
 
   private func clearSelection() {
     forgetArrangementUndo()
+    writingFocus = false
     note = nil
     anchor = nil
     text = ""
