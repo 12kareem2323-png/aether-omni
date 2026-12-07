@@ -212,7 +212,7 @@ extension PageBlockKind {
     }
   }
 
-  fileprivate var symbol: String {
+  var symbol: String {
     switch self {
     case .heading: "textformat.size"
     case .paragraph: "text.alignleft"

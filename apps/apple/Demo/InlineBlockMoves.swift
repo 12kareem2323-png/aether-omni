@@ -188,6 +188,11 @@ private struct PageMoveGutter: View {
           .position(x: column.midX, y: min(max(edge.y, 1), size.height - 1))
           .allowsHitTesting(false).accessibilityHidden(true)
       }
+      if let dragged, let pointer, bounds.contains(pointer), bounds.width >= 96, bounds.height >= 64 {
+        dragPreview(map.rows[dragged], at: pointer, in: bounds)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
       // A persistent gutter keeps tracking even if the original row scrolls out of the lazy stack.
       Color.clear.frame(width: width, height: size.height)
         .contentShape(Rectangle())
@@ -227,6 +232,29 @@ private struct PageMoveGutter: View {
         do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
       }
     }
+  }
+
+  private func dragPreview(_ block: PageBlockSummary, at point: CGPoint, in bounds: CGRect) -> some View {
+    let width = min(224, bounds.width - 16)
+    let height: CGFloat = 48
+    let left = min(max(8, point.x + 14), bounds.maxX - width - 8)
+    // Keep the insertion line visible, including when dragging along the bottom edge.
+    let top = point.y + 14 + height <= bounds.maxY - 8
+      ? point.y + 14 : max(8, point.y - height - 14)
+    return HStack(spacing: 8) {
+      Image(systemName: block.kind.symbol).foregroundStyle(Color.accentColor)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(block.kind.label).font(.caption).foregroundStyle(.secondary)
+        Text(verbatim: block.displayTitle).font(.callout).lineLimit(1)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 10)
+    .frame(width: width, height: height)
+    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator) }
+    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+    .position(x: left + width / 2, y: top + height / 2)
   }
 
   private func target(_ point: CGPoint, _ bounds: CGRect, _ edges: [Boundary]) -> Boundary? {
