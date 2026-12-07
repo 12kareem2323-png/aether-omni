@@ -70,7 +70,7 @@ private struct NotesWorkspace: View {
     } detail: {
       if session.note == nil {
         LibraryBrowser(session: session)
-          .modifier(PageArrival()).id(session.folder ?? session.vault)
+          .modifier(PageArrival(folder: true)).id(session.folder ?? session.vault)
           .searchable(text: $session.search, placement: .toolbar, prompt: "Find a document")
           .dropDestination(for: URL.self) { urls, _ in
             guard !urls.isEmpty, !importing, session.vault != nil else { return false }
@@ -176,7 +176,7 @@ private struct NotesWorkspace: View {
           } else {
             Button("Dismiss") { session.error = nil }
           }
-        }.padding(12).background(.regularMaterial)
+        }.padding(12).workspaceGlass(radius: 14).padding(8)
       }
     }
   }
@@ -219,6 +219,7 @@ private struct NotesWorkspace: View {
       }
     }
     .listStyle(.sidebar)
+    .scrollContentBackground(.hidden)
     .navigationTitle(session.vault?.lastPathComponent ?? "Aether Omni")
     .safeAreaInset(edge: .bottom, spacing: 0) {
       HStack {
@@ -233,9 +234,11 @@ private struct NotesWorkspace: View {
         .disabled(session.vault == nil)
       }
       .buttonStyle(.borderless)
-      .padding(12)
-      .background(.bar)
+      .padding(.horizontal, 12).padding(.vertical, 9)
+      .workspaceGlass(radius: 14)
+      .padding(9)
     }
+    .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
   }
 
   private var noteList: some View {
@@ -244,14 +247,17 @@ private struct NotesWorkspace: View {
       set: { if let url = $0 { session.openNote(url) } })
     return VStack(spacing: 0) {
       HStack {
+        Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
         TextField("Find a note", text: $session.search)
-          .textFieldStyle(.roundedBorder)
+          .textFieldStyle(.plain)
           .accessibilityLabel("Find a note")
         Button("Refresh", systemImage: "arrow.clockwise") { session.refresh() }
           .labelStyle(.iconOnly)
           .help("Refresh notes from disk")
           .buttonStyle(.borderless)
       }
+      .padding(.horizontal, 11).padding(.vertical, 8)
+      .workspaceGlass(radius: 11)
       .padding(9)
       List(session.visibleNotes, selection: selection) { note in
         VStack(alignment: .leading, spacing: 4) {
@@ -264,6 +270,7 @@ private struct NotesWorkspace: View {
         .tag(note.url)
       }
       .listStyle(.inset(alternatesRowBackgrounds: false))
+      .scrollContentBackground(.hidden)
       .overlay {
         if session.visibleNotes.isEmpty {
           ContentUnavailableView(
@@ -272,6 +279,7 @@ private struct NotesWorkspace: View {
       }
 
     }
+    .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
     .navigationTitle(session.folder?.lastPathComponent ?? "All Notes")
     .dropDestination(for: URL.self) { urls, _ in
       guard !urls.isEmpty, !importing, session.vault != nil else { return false }
@@ -290,7 +298,8 @@ private struct NotesWorkspace: View {
             DocumentStatus(session: session, note: note)
           }
           .padding(.horizontal, 20).padding(.vertical, 10)
-          Divider()
+          .workspaceGlass(radius: 14)
+          .padding(.horizontal, 10).padding(.vertical, 5)
           TextEditor(text: Binding(get: { session.text }, set: { session.changeText($0) }))
             .font(.system(.body, design: .monospaced))
             .padding(20)
@@ -302,6 +311,7 @@ private struct NotesWorkspace: View {
           MarkdownPage(session: session, note: note).modifier(PageArrival()).id(note)
         }
       }
+      .background(Color(nsColor: .textBackgroundColor))
     } else {
       ContentUnavailableView {
         Label("Open a note", systemImage: "doc.text")
@@ -336,11 +346,16 @@ private struct NotesWorkspace: View {
 
 struct DocumentStatus: View {
   @ObservedObject var session: NotesSession
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let note: URL
 
   var body: some View {
-    Text(session.isDirty ? "Unsaved edits" : "Saved locally")
+    Label(session.isDirty ? "Unsaved edits" : "Saved locally",
+          systemImage: session.isDirty ? "pencil.circle" : "checkmark.circle")
       .font(.caption).foregroundStyle(.secondary)
+      .contentTransition(reduceMotion ? .identity : .opacity)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: session.isDirty)
+      .lineLimit(1)
     Button("Show in Finder", systemImage: "arrow.up.forward.app") {
       NSWorkspace.shared.activateFileViewerSelecting([note])
     }

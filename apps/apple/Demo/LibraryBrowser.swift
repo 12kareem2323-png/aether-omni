@@ -33,7 +33,8 @@ struct LibraryBrowser: View {
           VStack(alignment: .leading, spacing: 4) {
             Text(session.folder?.lastPathComponent ?? session.vault?.lastPathComponent ?? "Library")
               .font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("\(session.libraryNotes.count) documents").foregroundStyle(.secondary)
+            Text(session.libraryNotes.count == 1 ? "1 document" : "\(session.libraryNotes.count) documents")
+              .foregroundStyle(.secondary)
           }
           Spacer(minLength: 0)
           Picker(
@@ -46,6 +47,8 @@ struct LibraryBrowser: View {
           .labelsHidden().pickerStyle(.segmented).frame(width: 93)
           .accessibilityLabel("Library layout")
         }
+        .padding(16)
+        .workspaceGlass(radius: 20)
 
         if session.search.isEmpty && !session.libraryFolders.isEmpty {
           VStack(alignment: .leading, spacing: 10) {
@@ -78,11 +81,12 @@ struct LibraryBrowser: View {
           }
         }
       }
+      .groupWorkspaceGlass()
       .padding(27)
       .frame(maxWidth: 1040, alignment: .leading)
       .frame(maxWidth: .infinity)
     }
-    .background(.background)
+    .background { WorkspaceBackdrop().ignoresSafeArea() }
   }
 
   private func folderButton(_ folder: NoteFolder) -> some View {
@@ -92,6 +96,7 @@ struct LibraryBrowser: View {
     } label: {
       HStack(alignment: .center, spacing: 10) {
         Image(systemName: "folder.fill").foregroundStyle(tint)
+          .symbolRenderingMode(.hierarchical)
           .frame(width: 33, height: 33)
           .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
         Text(folder.title).font(.subheadline.weight(.semibold))
@@ -104,7 +109,7 @@ struct LibraryBrowser: View {
       .padding(11)
       .frame(maxWidth: .infinity, minHeight: useCards ? 67 : 47, alignment: .leading)
     }
-    .buttonStyle(LibraryCardStyle())
+    .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09)))
   }
 
   private func noteButton(_ note: NoteFile) -> some View {
@@ -150,25 +155,24 @@ struct LibraryBrowser: View {
 }
 
 private struct LibraryCardStyle: ButtonStyle {
+  var tint: Color?
   func makeBody(configuration: Configuration) -> some View {
-    CardSurface(configuration: configuration)
+    CardSurface(configuration: configuration, tint: tint)
   }
 
   private struct CardSurface: View {
     let configuration: ButtonStyle.Configuration
+    let tint: Color?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     var body: some View {
       configuration.label
-        .background(
-          hovered || configuration.isPressed
-            ? Color.accentColor.opacity(0.085) : Color.primary.opacity(0.035),
-          in: RoundedRectangle(cornerRadius: 12)
-        )
+        .workspaceGlass(radius: 13, tint: tint, interactive: !reduceMotion)
         .overlay {
-          RoundedRectangle(cornerRadius: 12)
-            .strokeBorder(hovered ? Color.accentColor.opacity(0.46) : Color.primary.opacity(0.12))
+          RoundedRectangle(cornerRadius: 13)
+            .strokeBorder(hovered ? Color.accentColor.opacity(0.55) : .clear)
+            .allowsHitTesting(false)
         }
         .scaleEffect(configuration.isPressed && !reduceMotion ? 0.982 : 1)
         .offset(y: hovered && !configuration.isPressed && !reduceMotion ? -2 : 0)

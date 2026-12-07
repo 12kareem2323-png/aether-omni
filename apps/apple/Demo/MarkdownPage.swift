@@ -62,7 +62,10 @@ struct MarkdownPage: View {
             .menuStyle(.borderlessButton).fixedSize().help("Jump to a heading")
           }
           DocumentStatus(session: session, note: note)
-        }.padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .workspaceGlass(radius: 14)
+        .padding(.horizontal, 10).padding(.vertical, 5)
       }
       .defaultScrollAnchor(.top)
       .environment(\.openURL, OpenURLAction { url in open(url) })
@@ -153,7 +156,7 @@ struct MarkdownPage: View {
             insertLink(page)
           }
           .padding(6)
-          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+          .workspaceGlass(radius: 11)
           .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
         }
       }
@@ -284,6 +287,7 @@ struct MarkdownPage: View {
       }
     }
     .padding(6)
+    .workspaceGlass(radius: 11)
   }
 
   private var addMenu: some View {
@@ -294,6 +298,8 @@ struct MarkdownPage: View {
     }
     .menuStyle(.borderlessButton)
     .fixedSize()
+    .padding(.horizontal, 9).padding(.vertical, 4)
+    .workspaceGlass(radius: 10)
     .padding(.top, 10)
   }
 

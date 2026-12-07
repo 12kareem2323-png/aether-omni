@@ -7,6 +7,8 @@ private struct PageSearchKey: Equatable {
 }
 
 struct PageFinder: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Namespace private var selectionHighlight
   @ObservedObject var session: NotesSession
   let query: String
   let compact: Bool
@@ -40,15 +42,20 @@ struct PageFinder: View {
             }
           }
           .padding(.horizontal, 10).padding(.vertical, 5)
-          .background(
-            offset == selected ? Color.accentColor.opacity(0.13) : .clear,
-            in: RoundedRectangle(cornerRadius: 7)
-          )
+          .background {
+            if offset == selected {
+              RoundedRectangle(cornerRadius: 8)
+                .fill(Color.accentColor.opacity(0.16))
+                .matchedGeometryEffect(id: "selectedPage", in: selectionHighlight)
+                .allowsHitTesting(false)
+            }
+          }
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
       }
     }
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
     .task(id: key) {
       let request = key
       let results = await session.matchPages(query, limit: compact ? 4 : 7)
@@ -94,8 +101,8 @@ struct QuickSwitcher: View {
         Button("Close", systemImage: "xmark.circle.fill") { dismiss() }
           .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
       }
-      .padding(.horizontal, 9).padding(.vertical, 5)
-      Divider()
+      .padding(.horizontal, 12).padding(.vertical, 9)
+      .workspaceGlass(radius: 13)
       PageFinder(session: session, query: query, compact: false, selected: $selected) { page in
         session.openLinkedPage(page.url)
         dismiss()
@@ -103,20 +110,22 @@ struct QuickSwitcher: View {
       Spacer(minLength: 0)
     }
     .padding(15).frame(width: 500, height: 394, alignment: .topLeading)
+    .background { WorkspaceBackdrop() }
     .onAppear { focused = true }
     .onExitCommand { dismiss() }
   }
 }
 
-/// Animate only the arrival of a document or folder. Layout and text input stay still afterwards.
 struct PageArrival: ViewModifier {
+  var folder = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var arrived = false
 
   func body(content: Content) -> some View {
     content
       .opacity(arrived || reduceMotion ? 1 : 0.65)
-      .offset(y: arrived || reduceMotion ? 0 : 6)
-      .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { arrived = true } }
+      .offset(x: folder && !arrived && !reduceMotion ? 12 : 0,
+              y: !folder && !arrived && !reduceMotion ? 6 : 0)
+      .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.23)) { arrived = true } }
   }
 }

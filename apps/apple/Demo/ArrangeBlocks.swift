@@ -84,6 +84,7 @@ struct ArrangeBlocks: View {
         .coordinateSpace(name: "blockList")
         .onPreferenceChange(RowCenters.self) { rowCenters = $0 }
         .listStyle(.inset).accessibilityLabel("Page blocks in reading order")
+        .scrollContentBackground(.hidden)
         .disabled(applying)
       }
       if let message {
@@ -108,9 +109,12 @@ struct ArrangeBlocks: View {
         Button("Apply") { apply() }.keyboardShortcut(.defaultAction)
           .disabled(applying || order.elementsEqual(summaries.indices))
       }
-      .padding(14)
+      .padding(10)
+      .workspaceGlass(radius: 14)
+      .padding(8)
     }
     .frame(width: 480, height: 425)
+    .background { WorkspaceBackdrop() }
     .onDisappear { applyTask?.cancel() }
     .task {
       let source = original

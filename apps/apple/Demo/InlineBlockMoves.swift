@@ -122,6 +122,7 @@ struct InlineBlockMoves: ViewModifier {
 }
 
 private struct PageMoveGutter: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let map: BlockMap
   let frames: [Int: CGRect]
   let size: CGSize
@@ -167,6 +168,8 @@ private struct PageMoveGutter: View {
     return ZStack(alignment: .topLeading) {
       ForEach(handles) { grip in
         GripDots()
+          .scaleEffect(!reduceMotion && hover == grip.id ? 1.18 : 1)
+          .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: hover == grip.id)
           .foregroundStyle(
             hover == grip.id || dragged == grip.id
               ? Color.accentColor : Color.secondary.opacity(0.58)
@@ -186,6 +189,7 @@ private struct PageMoveGutter: View {
       {
         Capsule().fill(Color.accentColor).frame(width: column.width, height: 2)
           .position(x: column.midX, y: min(max(edge.y, 1), size.height - 1))
+          .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: edge.slot)
           .allowsHitTesting(false).accessibilityHidden(true)
       }
       if let dragged, let pointer, bounds.contains(pointer), bounds.width >= 96, bounds.height >= 64 {
@@ -251,8 +255,7 @@ private struct PageMoveGutter: View {
     }
     .padding(.horizontal, 10)
     .frame(width: width, height: height)
-    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator) }
+    .workspaceGlass(radius: 11)
     .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
     .position(x: left + width / 2, y: top + height / 2)
   }
