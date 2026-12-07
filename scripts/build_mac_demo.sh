@@ -37,7 +37,7 @@ swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$(uname -m)-ap
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
   apps/apple/Sources/AetherWorkspace/ImageText.swift apps/apple/Demo/NoteFiles.swift \
   apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/MarkdownPage.swift \
-  apps/apple/Demo/PageFinder.swift apps/apple/Demo/LibraryBrowser.swift apps/apple/Demo/NotesSession.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherOmni"
+  apps/apple/Demo/ArrangeBlocks.swift apps/apple/Demo/PageFinder.swift apps/apple/Demo/LibraryBrowser.swift apps/apple/Demo/NotesSession.swift apps/apple/Demo/ImportDemo.swift -o "$bundle/Contents/MacOS/AetherOmni"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -46,8 +46,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.5</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.6</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

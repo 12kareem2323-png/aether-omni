@@ -10,41 +10,48 @@ pub struct Document<'a> {
 
 impl<'a> Document<'a> {
     pub fn parse(source: &'a str) -> Result<Self> {
+        Ok(Self::from_source(source))
+    }
+
+    pub(crate) fn from_source(source: &'a str) -> Self {
         let text = source.strip_prefix('\u{feff}').unwrap_or(source);
         let bom = source.len() - text.len();
-        let mut lines = text.split_inclusive('\n');
+        let mut lines = source_lines(text);
         let first = lines.next().unwrap_or("");
-        if first.trim_end_matches(['\r', '\n']) != "---" {
-            return Ok(Self {
+        if first.trim_end_matches(['\r', '\n', ' ', '\t']) != "---" {
+            return Self {
                 source,
                 body_offset: bom,
                 frontmatter: None,
-            });
+            };
         }
         let start = bom + first.len();
         let mut end = start;
         for line in lines {
-            if matches!(line.trim_end_matches(['\r', '\n']), "---" | "...") {
-                return Ok(Self {
+            if matches!(
+                line.trim_end_matches(['\r', '\n', ' ', '\t']),
+                "---" | "..."
+            ) {
+                return Self {
                     source,
                     body_offset: end + line.len(),
                     frontmatter: Some(&source[start..end]),
-                });
+                };
             }
             end += line.len();
         }
         // A leading horizontal rule may also be ordinary Markdown. Preserve it.
-        Ok(Self {
+        Self {
             source,
             body_offset: bom,
             frontmatter: None,
-        })
+        }
     }
 
     pub fn serialize(&self) -> &str {
         self.source
     }
-    pub fn body(&self) -> &str {
+    pub fn body(&self) -> &'a str {
         &self.source[self.body_offset..]
     }
     pub fn replace_body(&self, body: &str) -> String {
@@ -85,4 +92,19 @@ impl<'a> Document<'a> {
             .and_then(|value| value.as_str())
             .map(str::to_owned))
     }
+}
+
+/// Yield the original bytes of each physical line, including its own line ending.
+pub(crate) fn source_lines(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        if text.is_empty() {
+            return None;
+        }
+        let end = text.find(['\r', '\n']).map_or(text.len(), |i| {
+            i + if text[i..].starts_with("\r\n") { 2 } else { 1 }
+        });
+        let (line, remaining) = text.split_at(end);
+        text = remaining;
+        Some(line)
+    })
 }

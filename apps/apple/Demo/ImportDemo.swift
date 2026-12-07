@@ -56,6 +56,8 @@ private struct NotesWorkspace: View {
   @ObservedObject var session: NotesSession
   @State private var showFilePicker = false
   @State private var requestURL = false
+  @Environment(\.undoManager) private var documentUndo
+  @State private var arranging = false
   @State private var requestFolder = false
   @State private var address = ""
   @State private var folderName = ""
@@ -84,6 +86,11 @@ private struct NotesWorkspace: View {
     }
     .navigationSplitViewStyle(.balanced)
     .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
+    .sheet(isPresented: $arranging) {
+      if let note = session.note {
+        ArrangeBlocks(session: session, note: note, documentUndo: documentUndo)
+      }
+    }
     .toolbar {
       ToolbarItemGroup {
         Button("Quick Open", systemImage: "doc.text.magnifyingglass") {
@@ -104,6 +111,11 @@ private struct NotesWorkspace: View {
         .help("Import into the selected folder")
         .disabled(session.vault == nil || importing)
         if let note = session.note {
+          if !session.isEditing {
+            Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
+              .keyboardShortcut("r", modifiers: [.command, .shift])
+              .help("Reorder the blocks on this page (⇧⌘R)")
+          }
           Button("Folder Library", systemImage: "square.grid.2x2") {
             session.showFolder(session.folder)
           }

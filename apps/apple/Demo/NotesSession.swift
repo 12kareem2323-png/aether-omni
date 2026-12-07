@@ -43,6 +43,29 @@ final class NotesSession: ObservableObject {
   @Published var error: String?
   @Published var anchor: String?
 
+  @Published private(set) var arrangementRevision: UInt64 = 0
+  private weak var arrangementUndo: UndoManager?
+
+  private func forgetArrangementUndo() {
+    arrangementUndo?.removeAllActions(withTarget: self)
+    arrangementUndo = nil
+  }
+
+  @discardableResult
+  func applyArrangement(note: URL, expected: String, replacement: String, undo: UndoManager?)
+    -> Bool
+  {
+    guard self.note == note, text.utf8.elementsEqual(expected.utf8) else { return false }
+    updateText(replacement)
+    arrangementRevision &+= 1
+    arrangementUndo = undo
+    undo?.registerUndo(withTarget: self) { [weak undo] session in
+      session.applyArrangement(note: note, expected: replacement, replacement: expected, undo: undo)
+    }
+    undo?.setActionName("Arrange Blocks")
+    return true
+  }
+
   private var base = Data()
   private var savedText = ""
   private var delayedSave: Task<Void, Never>?
@@ -158,6 +181,7 @@ final class NotesSession: ObservableObject {
     }
     do {
       let (source, bytes) = try NoteFiles.read(url, in: vault)
+      forgetArrangementUndo()
       text = source
       savedText = source
       base = bytes
@@ -170,6 +194,7 @@ final class NotesSession: ObservableObject {
   }
 
   private func clearSelection() {
+    forgetArrangementUndo()
     note = nil
     anchor = nil
     text = ""
@@ -218,8 +243,14 @@ final class NotesSession: ObservableObject {
   }
 
   func changeText(_ newValue: String) {
+    guard !text.utf8.elementsEqual(newValue.utf8) else { return }
+    forgetArrangementUndo()
+    updateText(newValue)
+  }
+
+  private func updateText(_ newValue: String) {
     text = newValue
-    isDirty = newValue != savedText
+    isDirty = !newValue.utf8.elementsEqual(savedText.utf8)
     delayedSave?.cancel()
     if !isDirty {
       error = nil

@@ -73,6 +73,11 @@ struct MarkdownPage: View {
         }
         session.anchor = nil
       }
+      .onChange(of: session.arrangementRevision) { _, _ in
+        active = nil
+        selection = nil
+        draft = ""
+      }
       .onChange(of: active) { _, id in
         if let id {
           scroll.scrollTo(id, anchor: nil)

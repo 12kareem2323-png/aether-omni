@@ -1,0 +1,232 @@
+//! Move original Markdown slices. The syntax tree supplies boundaries only.
+use crate::markdown_ast::{Document, source_lines};
+use comrak::{Arena, Options, nodes::NodeValue, parse_document};
+use std::{ops::Range, sync::Arc};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Enum)]
+pub enum PageBlockKind {
+    Heading,
+    Paragraph,
+    List,
+    Checklist,
+    Quote,
+    Code,
+    Table,
+    Divider,
+    Other,
+}
+
+#[derive(Clone, uniffi::Record)]
+pub struct PageBlockSummary {
+    pub kind: PageBlockKind,
+    pub preview: String,
+    pub line_count: u32,
+}
+
+struct Block {
+    bytes: Range<usize>,
+    summary: PageBlockSummary,
+}
+
+#[derive(uniffi::Object)]
+pub struct PageArrangement {
+    source: String,
+    prefix_len: usize,
+    blocks: Vec<Block>,
+}
+
+impl PageArrangement {
+    fn parse(source: String) -> Self {
+        let body = Document::from_source(&source).body();
+        let prefix_len = source.len() - body.len();
+        let mut offset = prefix_len;
+        let lines: Vec<_> = source_lines(body)
+            .map(|line| {
+                let start = offset;
+                offset += line.len();
+                start..start + line.trim_end_matches(['\r', '\n']).len()
+            })
+            .collect();
+        let arena = Arena::new();
+        let mut options = Options::default();
+        options.extension.table = true;
+        options.extension.tasklist = true;
+        let ast = parse_document(&arena, body, &options);
+        let mut blocks = Vec::new();
+        for node in ast.children() {
+            let data = node.data.borrow();
+            let pos = data.sourcepos;
+            let Some(first) = pos.start.line.checked_sub(1) else {
+                continue;
+            };
+            let mut end = pos.end.line.min(lines.len());
+            // A list or code block can own trailing blank lines in CommonMark.
+            // Keep those separators in their original positions between blocks.
+            while end > first
+                && source[lines[end - 1].clone()]
+                    .trim_matches([' ', '\t'])
+                    .is_empty()
+            {
+                end -= 1;
+            }
+            if first >= end {
+                continue;
+            }
+            let bytes = lines[first].start..lines[end - 1].end;
+            let kind = match data.value {
+                NodeValue::Heading(_) => PageBlockKind::Heading,
+                NodeValue::Paragraph => PageBlockKind::Paragraph,
+                NodeValue::List(_)
+                    if node
+                        .children()
+                        .any(|item| matches!(item.data.borrow().value, NodeValue::TaskItem(_))) =>
+                {
+                    PageBlockKind::Checklist
+                }
+                NodeValue::List(_) => PageBlockKind::List,
+                NodeValue::BlockQuote | NodeValue::Alert(_) => PageBlockKind::Quote,
+                NodeValue::CodeBlock(_) => PageBlockKind::Code,
+                NodeValue::Table(_) => PageBlockKind::Table,
+                NodeValue::ThematicBreak(_) => PageBlockKind::Divider,
+                _ => PageBlockKind::Other,
+            };
+            let preview = source[lines[first].clone()]
+                .trim()
+                .chars()
+                .take(110)
+                .collect();
+            blocks.push(Block {
+                bytes,
+                summary: PageBlockSummary {
+                    kind,
+                    preview,
+                    line_count: (end - first) as u32,
+                },
+            });
+        }
+        Self {
+            source,
+            prefix_len,
+            blocks,
+        }
+    }
+
+    fn assemble(&self, order: &[usize], separate: bool) -> String {
+        let mut output = String::with_capacity(self.source.len());
+        let mut end = 0;
+        for (slot, &id) in order.iter().enumerate() {
+            let gap = &self.source[end..self.blocks[slot].bytes.start];
+            output.push_str(gap);
+            if separate
+                && slot > 0
+                && order[slot - 1] + 1 != id
+                && matches!(gap, "\n" | "\r\n" | "\r")
+            {
+                output.push_str(gap);
+            }
+            output.push_str(&self.source[self.blocks[id].bytes.clone()]);
+            end = self.blocks[slot].bytes.end;
+        }
+        output.push_str(&self.source[end..]);
+        output
+    }
+
+    fn preserves_blocks(&self, candidate: &Self, order: &[usize]) -> bool {
+        self.source[..self.prefix_len] == candidate.source[..candidate.prefix_len]
+            && candidate.blocks.len() == order.len()
+            && candidate.blocks.iter().zip(order).all(|(after, &id)| {
+                let before = &self.blocks[id];
+                before.summary.kind == after.summary.kind
+                    && self.source[before.bytes.clone()] == candidate.source[after.bytes.clone()]
+            })
+    }
+}
+
+#[uniffi::export]
+impl PageArrangement {
+    #[uniffi::constructor]
+    pub fn new(source: String) -> Arc<Self> {
+        Arc::new(Self::parse(source))
+    }
+
+    pub fn summaries(&self) -> Vec<PageBlockSummary> {
+        self.blocks.iter().map(|b| b.summary.clone()).collect()
+    }
+
+    /// Accept a complete permutation. If adjacency would reinterpret a block,
+    /// retry with a blank separator at new boundaries, then decline unsafe moves.
+    pub fn applying(&self, order: Vec<u32>) -> Option<String> {
+        if order.len() != self.blocks.len() {
+            return None;
+        }
+        let order: Vec<usize> = order.into_iter().map(|n| n as usize).collect();
+        let mut seen = vec![false; self.blocks.len()];
+        for &i in &order {
+            if std::mem::replace(seen.get_mut(i)?, true) {
+                return None;
+            }
+        }
+        for separate in [false, true] {
+            let candidate = Self::parse(self.assemble(&order, separate));
+            if self.preserves_blocks(&candidate, &order) {
+                return Some(candidate.source);
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moves_complete_lists_paragraphs_fences_and_tables_losslessly() {
+        let prefix = "\u{feff}---\r\n# comment\r\ntitle: 'Énergie'\r\n...\r\n";
+        let blocks = [
+            "# 🪶",
+            "Two lines  \r\nof text.",
+            "- [ ] Torque\r\n  - Pivot\r\n- [x] Force",
+            "~~~rs\r\nfn demo() {}\r\n~~~",
+            "| A | B |\r\n|---|---|\r\n| x | y |",
+        ];
+        let source = format!("{prefix}{}", blocks.join("\r\n\r\n"));
+        let arrangement = PageArrangement::new(source.clone());
+        let order = vec![0, 2, 3, 4, 1];
+        assert_eq!(arrangement.blocks.len(), blocks.len());
+        assert_eq!(
+            arrangement.applying(order.clone()),
+            Some(format!(
+                "{prefix}{}",
+                order
+                    .iter()
+                    .map(|&i| blocks[i as usize])
+                    .collect::<Vec<_>>()
+                    .join("\r\n\r\n")
+            ))
+        );
+        assert_eq!(arrangement.applying(vec![0, 1, 2, 3, 4]), Some(source));
+    }
+
+    #[test]
+    fn refuses_invalid_permutations_and_unclosed_fences_swallowing_a_neighbor() {
+        let p = PageArrangement::new("First\n\n~~~\ncode".into());
+        for order in [vec![1, 0], vec![1, 1], vec![9, 0], vec![0]] {
+            assert!(p.applying(order).is_none());
+        }
+    }
+
+    #[test]
+    fn separates_paragraphs_and_preserves_cr_and_definitions() {
+        let p = PageArrangement::new("One\r# Split\rTwo\r".into());
+        assert_eq!(
+            p.applying(vec![1, 0, 2]).as_deref(),
+            Some("# Split\r\rOne\r\rTwo\r")
+        );
+        let p = PageArrangement::new("[topic]: https://example.org\n\nFirst\n\nLast\n".into());
+        assert_eq!(
+            p.applying(vec![1, 0]).as_deref(),
+            Some("[topic]: https://example.org\n\nLast\n\nFirst\n")
+        );
+    }
+}
