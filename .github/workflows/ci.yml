@@ -58,6 +58,12 @@ jobs:
           uniffi-bindgen-cs --library target/debug/aether_core.dll --out-dir target/bindings/csharp --no-format
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build apps/windows/BindingCheck.csproj
+      - name: Use the binding project's Java toolchain
+        if: runner.os == 'Linux'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         if: runner.os == 'Linux'
         with:
