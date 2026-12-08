@@ -1,10 +1,12 @@
 # Aether Omni
 
-Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.8 local build. It opens Obsidian Markdown vaults in place and includes wiki-links, backlinks and a page editor with block controls.
+Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.9.0 Mac preview. It opens Obsidian Markdown vaults in place and includes wiki-links, backlinks and a page editor with block controls.
 
-[Project website](https://12kareem2323-png.github.io/aether-omni/) · [Download the Mac preview](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.1.0-preview.1)
+[Project website](https://12kareem2323-png.github.io/aether-omni/) · [Download the Mac preview](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0)
 
-Choose a vault in the Mac import demo, choose a destination inside it, then drop a PDF, image, Craft Markdown export or web URL. Open the resulting Markdown file in any editor. The demo and command-line client use the same Rust entry point. The local Mac build includes an inline Velin whiteboard and a microphone lecture companion. The [writing studio guide](apps/apple/Demo/README.md) gives the click paths.
+In an open paragraph, type `10 plus 5` and press **Tab** to add ` = 15`. Type `/today` and press **Tab** to insert the date. After a few words, type a space and pause for a short continuation from the bundled Qwen model. You can keep typing, dismiss the suggestion with Escape or turn it off under **Text style → Writing Suggestions**. The model runs on your Mac.
+
+The Apple Silicon developer preview targets macOS 15 or later. Its ad-hoc signature has no Apple notarization ticket, so Gatekeeper may block a downloaded copy. The release includes a SHA-256 checksum. The [writing studio guide](apps/apple/Demo/README.md) covers linked whiteboards, local class briefs, vault tools and importing files.
 
 ## Build and run
 

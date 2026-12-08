@@ -18,7 +18,7 @@ struct WritingBoundaryKeys: NSViewRepresentable {
     let coordinator = context.coordinator
     coordinator.token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak host, weak coordinator] event in
       guard let host, let window = host.window, window.isKeyWindow, event.window === window,
-            let action = coordinator?.current, [51, 123, 124].contains(event.keyCode),
+            let action = coordinator?.current, [48, 51, 123, 124].contains(event.keyCode),
             event.modifierFlags.intersection([.shift, .command, .control, .option]).isEmpty,
             let field = window.firstResponder as? NSTextView, !field.hasMarkedText(),
             field.string == action.visibleText,
@@ -26,7 +26,7 @@ struct WritingBoundaryKeys: NSViewRepresentable {
       else { return event }
       let range = field.selectedRange()
       guard range.length == 0, range.location != NSNotFound,
-            range.location == (event.keyCode == 124 ? field.string.utf16.count : 0) else { return event }
+            range.location == ((event.keyCode == 124 || event.keyCode == 48) ? field.string.utf16.count : 0) else { return event }
       return action.handle(event.keyCode) ? nil : event
     }
     return host

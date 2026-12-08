@@ -110,6 +110,26 @@ actor AssistantEngine {
   }
 
   func answer(_ context: AssistantContext) async throws -> AssistantReply {
+    try await generate(prompt: context.prompt, contextSize: 2048, tokens: 120)
+  }
+
+  func nextWords(before: String, paragraph: String) async throws -> String {
+    func literal(_ value: String) -> String { value.replacingOccurrences(of: "<|", with: "< |") }
+    let prompt = """
+      <|im_start|>system
+      Finish the paragraph in the author's language and voice. Continue naturally with a short phrase.
+      <|im_end|>
+      <|im_start|>user
+      Context: \(literal(String(before.suffix(180))))
+      Continue the unfinished paragraph.
+      <|im_end|>
+      <|im_start|>assistant
+      \(literal(String(paragraph.suffix(240))).trimmingCharacters(in: .whitespaces))
+      """
+    return try await generate(prompt: prompt, contextSize: 1024, tokens: 14).text
+  }
+
+  private func generate(prompt: String, contextSize: Int, tokens: Int) async throws -> AssistantReply {
     guard !busy else { throw AssistantFailure.busy }
     guard let package else { throw AssistantFailure.unavailable }
     let runner = package.appendingPathComponent("runtime/llama-completion")
@@ -129,7 +149,7 @@ actor AssistantEngine {
     let input = try Self.temporaryFile()
     let output = try Self.temporaryFile()
     defer { try? input.close(); try? output.close() }
-    try input.write(contentsOf: Data(context.prompt.utf8))
+    try input.write(contentsOf: Data(prompt.utf8))
     try input.seek(toOffset: 0)
 
     let child = Process()
@@ -142,7 +162,7 @@ actor AssistantEngine {
     child.standardError = FileHandle.nullDevice
     child.arguments = [
       "--offline", "-m", model.path, "-f", "/dev/stdin", "--load-mode", "none", "--device", "none",
-      "-ngl", "0", "-t", "2", "-tb", "2", "-c", "2048", "-b", "64", "-ub", "32", "-n", "120",
+      "-ngl", "0", "-t", "2", "-tb", "2", "-c", String(contextSize), "-b", "64", "-ub", "32", "-n", String(tokens),
       "--temp", "0", "--no-warmup", "--no-context-shift", "--no-repack", "--no-conversation",
       "--no-display-prompt", "--no-escape", "--simple-io", "--color", "off"
     ]

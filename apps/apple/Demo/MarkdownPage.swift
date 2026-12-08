@@ -18,6 +18,14 @@ struct MarkdownPage: View {
   @State private var hovered: Int?
   @State private var suggestion = 0
   @State private var hideSuggestions = false
+  @AppStorage("AetherNotes.writingSuggestions") private var writingSuggestions = true
+  private struct WordRequest: Equatable {
+    let note: URL
+    let block: Int
+    let paragraph: String
+  }
+  @State private var wordRequest: WordRequest?
+  @State private var words: WritingSuggestion?
   @State private var showBacklinks = false
   @State private var blockMotion: BlockDragAppearance = .idle
   @FocusState private var focusedBlock: Int?
@@ -149,6 +157,8 @@ struct MarkdownPage: View {
         ForEach(InlineStyle.allCases, id: \.self) { style in
           Button(style.rawValue, systemImage: style.symbol) { handle(.inline(style)) }
         }.disabled(active == nil || activeCode)
+        Divider()
+        Toggle("Writing Suggestions", isOn: $writingSuggestions)
       } label: { Label("Text style", systemImage: "textformat").labelStyle(.iconOnly) }
       .accessibilityLabel("Text style").help("Choose a paragraph or text style")
       Button {
@@ -221,7 +231,7 @@ struct MarkdownPage: View {
           }
           .accessibilityLabel("Edit block")
           .onKeyPress(.escape) {
-            if completion != nil || showsSlash { hideSuggestions = true } else { active = nil }
+            if completion != nil || showsSlash || preview != nil { hideSuggestions = true } else { active = nil }
             return .handled
           }
           .onKeyPress(.downArrow) {
@@ -237,6 +247,13 @@ struct MarkdownPage: View {
           .background {
             WritingBoundaryKeys(visibleText: visibleDraft) { key in
               guard active == block.id, !showsSlash, completion == nil else { return false }
+              if key == 48 {
+                guard let preview, let value = preview.accepting(in: visibleDraft) else { return false }
+                let source = line.prefix + value
+                updateDraft(source)
+                setCaret(NSRange(location: source.utf16.count, length: 0))
+                return true
+              }
               if key != 51 { return moveCaret(from: block, forward: key == 124) }
               guard !line.prefix.isEmpty else { return false }
               updateDraft(visibleDraft)
@@ -258,7 +275,17 @@ struct MarkdownPage: View {
             return .handled
           }
         }.padding(.leading, 21).padding(.vertical, 2)
-        if showsSlash {
+        if let preview {
+          HStack(spacing: 7) {
+            Image(systemName: "arrow.right.to.line")
+            Text(preview.insertion.trimmingCharacters(in: .whitespaces)).lineLimit(2)
+            Text("Tab").font(.caption2.monospaced()).padding(.horizontal, 4)
+              .overlay(RoundedRectangle(cornerRadius: 3).stroke(.secondary.opacity(0.45)))
+          }
+          .font(.callout).foregroundStyle(.secondary).padding(.leading, 22)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("Suggestion: \(preview.insertion). Press Tab to insert.")
+        } else if showsSlash {
           slashPalette
         } else if let completion, !block.isCode {
           PageFinder(
@@ -270,6 +297,25 @@ struct MarkdownPage: View {
           .workspaceGlass(radius: 11)
           .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
         }
+      }
+      .task(id: pendingWords) {
+        let request = pendingWords
+        wordRequest = nil
+        words = nil
+        guard let request else { return }
+        do {
+          try await Task.sleep(for: .milliseconds(850))
+          let preceding = session.text as NSString
+          let end = min(request.block, preceding.length)
+          let start = max(0, end - 160)
+          let context = note.deletingPathExtension().lastPathComponent + "\n" +
+            preceding.substring(with: NSRange(location: start, length: end - start))
+          let answer = try await AssistantEngine.shared.nextWords(before: context, paragraph: request.paragraph)
+          try Task.checkCancellation()
+          guard pendingWords == request else { return }
+          words = WritingSuggestion.proposedWords(answer, after: request.paragraph)
+          wordRequest = request
+        } catch { /* A busy assistant or a new keystroke simply leaves the field clear. */ }
       }
       .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
     } else if !block.isCode, let vault = session.vault,
@@ -414,7 +460,29 @@ struct MarkdownPage: View {
     return Text(value)
   }
 
-  private var showsSlash: Bool { !activeCode && !hideSuggestions && draft.hasPrefix("/") }
+  private var canSuggest: Bool {
+    writingSuggestions && !activeCode && !hideSuggestions && active != nil &&
+      focusedBlock == active && namingTitle != active && completion == nil &&
+      selectedRange == NSRange(location: draft.utf16.count, length: 0)
+  }
+
+  private var preview: WritingSuggestion? {
+    guard canSuggest else { return nil }
+    if let instant = WritingSuggestion.instant(visibleDraft) { return instant }
+    guard let wordRequest, wordRequest == pendingWords else { return nil }
+    return words
+  }
+
+  private var pendingWords: WordRequest? {
+    guard let active, canSuggest, WritingSuggestion.wantsWords(visibleDraft),
+          WritingSuggestion.instant(visibleDraft) == nil else { return nil }
+    return WordRequest(note: note, block: active, paragraph: visibleDraft)
+  }
+
+  private var showsSlash: Bool {
+    !activeCode && !hideSuggestions && draft.hasPrefix("/") &&
+      !(writingSuggestions && ["/date", "/today"].contains(draft.lowercased()))
+  }
   private var selectedSlash: BlockKind? {
     let options = slashMatches
     guard !options.isEmpty else { return nil }

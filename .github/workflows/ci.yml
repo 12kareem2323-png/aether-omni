@@ -21,6 +21,11 @@ jobs:
         run: |
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --locked --all-targets --features collaboration -- -D warnings
+      - name: Test Mac writing suggestions
+        if: runner.os == 'macOS'
+        run: |
+          swiftc -swift-version 6 -parse-as-library apps/apple/Demo/{WritingSuggestion,AssistantEngine}.swift apps/apple/Demo/Tests/WritingSuggestionCheck.swift -o "$RUNNER_TEMP/writing-check"
+          "$RUNNER_TEMP/writing-check"
       - name: Test core
         run: cargo +stable test --workspace --locked
       - name: Build core and binding generator
