@@ -26,16 +26,17 @@ enum InlineStyle: String, CaseIterable {
 }
 
 enum PageTypeface: String, CaseIterable {
-  case system = "System", serif = "Serif", mono = "Mono", round = "Round"
+  case vault = "Vault", system = "System", serif = "Serif", mono = "Mono", round = "Round"
+  func resolved(in theme: NoteTheme?) -> Self { self == .vault ? theme?.typeface ?? .system : self }
   var design: Font.Design {
-    switch self { case .system: .default; case .serif: .serif; case .mono: .monospaced; case .round: .rounded }
+    switch self { case .vault, .system: .default; case .serif: .serif; case .mono: .monospaced; case .round: .rounded }
   }
 }
 enum PagePaper: String, CaseIterable {
   case automatic = "System", warm = "Paper", midnight = "Ink"
-  func appearance(dark: Bool) -> (paper: Color, ink: Color) {
+  func appearance(dark: Bool, theme: NoteTheme? = nil) -> (paper: Color, ink: Color) {
     switch self {
-    case .automatic: (Color(nsColor: .textBackgroundColor), .primary)
+    case .automatic: (theme?.paper ?? Color(nsColor: .textBackgroundColor), theme?.ink ?? .primary)
     case .warm: dark ? (Color(red: 0.16, green: 0.14, blue: 0.12), Color(red: 0.96, green: 0.89, blue: 0.78))
       : (Color(red: 0.98, green: 0.96, blue: 0.91), Color(red: 0.21, green: 0.17, blue: 0.13))
     case .midnight: (Color(red: 0.09, green: 0.12, blue: 0.17), Color(red: 0.90, green: 0.93, blue: 0.96))
@@ -156,10 +157,10 @@ struct WritingInspector: View {
 
   private var styleTools: some View {
     VStack(alignment: .leading, spacing: 15) {
-      let colors = paper.appearance(dark: scheme == .dark)
+      let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
       VStack(alignment: .leading, spacing: 7) {
         Image(systemName: "text.document").foregroundStyle(.secondary)
-        Text(session.title).font(.system(.title3, design: typeface.design, weight: .semibold)).lineLimit(2)
+        Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold)).lineLimit(2)
         ForEach([0.82, 0.58, 0.70], id: \.self) { w in
           Capsule().fill(colors.ink.opacity(0.15)).frame(width: 155 * w, height: 3)
         }

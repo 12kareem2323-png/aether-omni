@@ -14,7 +14,7 @@ struct WritingDesk: View {
     self.session = session
     self.note = note
     let prefix = "AetherNotes.page." + note.standardizedFileURL.path
-    _typeface = AppStorage(wrappedValue: .system, prefix + ".typeface")
+    _typeface = AppStorage(wrappedValue: .vault, prefix + ".typeface")
     _paper = AppStorage(wrappedValue: .automatic, prefix + ".paper")
     _wide = AppStorage(wrappedValue: false, prefix + ".wide")
   }
@@ -34,7 +34,7 @@ struct WritingDesk: View {
   }
 
   private var writingPage: some View {
-    let colors = paper.appearance(dark: scheme == .dark)
+    let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
     return VStack(spacing: 0) {
       if session.openPages.count > 1 && !session.writingFocus {
         ScrollViewReader { proxy in
@@ -65,10 +65,11 @@ struct WritingDesk: View {
             .onAppear { proxy.scrollTo(note) }
         }.background { WorkspaceBackdrop(frosted: true) }
       }
-      MarkdownPage(session: session, note: note, typeface: typeface, wide: wide)
+      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle.theme), wide: wide)
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)
+        .background { if paper == .automatic, let theme = session.vaultStyle.theme { PaperRuling(preset: theme) } }
         .background(colors.paper)
     }
   }

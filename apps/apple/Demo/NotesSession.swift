@@ -24,6 +24,7 @@ final class NotesSession: ObservableObject {
   @Published private(set) var openPages: [URL] = []
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
+  @Published var previewNote: NoteFile?
   @Published var vaultTool: VaultTool?
   @Published private(set) var vaultStyle = VaultStyle()
 
@@ -131,6 +132,7 @@ final class NotesSession: ObservableObject {
     guard save() else { return }
     let root = NoteFiles.canonical(url)
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
+    previewNote = nil
     vault = root
     vaultStyle = VaultStyle.load(for: root)
     openPages = []

@@ -81,7 +81,7 @@ def main():
                 'calendar': ('DailyNotesCalendarCheck', ['DailyNotesCalendar']),
                 'tasknotes': ('TaskNotesCheck', ['TaskNotes']),
                 'realclaudian': ('ClaudianCheck', ['AssistantEngine', 'ClaudianScope']),
-                'obsidian-style-settings': ('StyleSettingsCheck', ['StyleSettings']),
+                'obsidian-style-settings': ('StyleSettingsCheck', ['StyleSettings','NoteTheme']),
                 'obsidian-kanban': ('KanbanCheck', ['Kanban']),
             }
             basic = sorted(set(implemented) - queries - {drawing, mindmap} - features.keys())

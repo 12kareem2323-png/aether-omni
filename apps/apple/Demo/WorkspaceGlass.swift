@@ -16,6 +16,7 @@ private struct DesktopMaterial: NSViewRepresentable {
 
 struct WorkspaceBackdrop: View {
   var frosted = false
+  @Environment(\.noteTheme) private var theme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -26,7 +27,8 @@ struct WorkspaceBackdrop: View {
       } else {
         DesktopMaterial(frosted: frosted)
       }
-    }.accessibilityHidden(true).allowsHitTesting(false)
+    }.overlay { if let theme, contrast != .increased { theme.accent.opacity(frosted ? 0.09 : 0.13) } }
+      .accessibilityHidden(true).allowsHitTesting(false)
   }
 }
 

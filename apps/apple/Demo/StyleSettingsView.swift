@@ -30,6 +30,32 @@ struct StyleSettingsView: View {
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }
       Text(session.vault?.lastPathComponent ?? "Vault").foregroundStyle(.secondary)
+      ScrollView {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+          ForEach(NoteTheme.allCases) { preset in
+            let selected = session.vaultStyle.theme == preset
+            Button {
+              var next = session.vaultStyle
+              next.choose(preset)
+              session.setVaultStyle(next)
+            } label: {
+              VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                  Text("Aa").font(.system(.title2, design: preset.typeface.design, weight: .medium))
+                  Spacer()
+                  if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(preset.accent) }
+                }
+                Text(preset.rawValue).font(.caption.weight(.medium)).lineLimit(1)
+              }
+              .padding(9).foregroundStyle(preset.ink).background { PaperRuling(preset: preset) }
+              .background(preset.paper).clipShape(RoundedRectangle(cornerRadius: 9))
+              .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? preset.accent : preset.ink.opacity(0.19), lineWidth: selected ? 2 : 1) }
+              .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Apply \(preset.rawValue) theme")
+              .accessibilityAddTraits(selected ? .isSelected : [])
+          }
+        }.padding(2)
+      }.frame(height: 310)
       Picker("Accent", selection: setting(\.accent)) {
         ForEach(VaultStyle.Accent.allCases, id: \.self) { Text($0.rawValue).tag($0) }
       }.pickerStyle(.segmented)
@@ -39,17 +65,11 @@ struct StyleSettingsView: View {
       Picker("Block spacing", selection: setting(\.spacing)) {
         ForEach(VaultStyle.Spacing.allCases, id: \.self) { Text($0.rawValue).tag($0) }
       }.pickerStyle(.segmented)
-      VStack(alignment: .leading, spacing: session.vaultStyle.spacing.points) {
-        Label("Page preview", systemImage: "doc.text").font(.headline).foregroundStyle(session.vaultStyle.accent.color)
-        ForEach([0.76, 0.90, 0.51], id: \.self) { fraction in
-          Capsule().fill(.secondary.opacity(0.26)).frame(width: session.vaultStyle.measure.points * 0.38 * fraction, height: 4)
-        }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
       HStack {
         Text("Saved for this vault on this Mac. Wide pages keep their full width.").font(.caption).foregroundStyle(.secondary)
         Spacer()
         Button("Reset") { session.setVaultStyle(VaultStyle()) }.disabled(session.vaultStyle == VaultStyle())
       }
-    }.padding(22).frame(width: 465).tint(session.vaultStyle.accent.color)
+    }.padding(22).frame(width: 510).tint(session.vaultStyle.effectiveAccent)
   }
 }

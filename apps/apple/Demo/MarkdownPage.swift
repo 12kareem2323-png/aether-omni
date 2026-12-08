@@ -117,7 +117,7 @@ struct MarkdownPage: View {
 
   private var pageHeader: some View {
     HStack(spacing: 7) {
-      Image(systemName: "doc.text").foregroundStyle(session.vaultStyle.accent.color)
+      Image(systemName: "doc.text").foregroundStyle(session.vaultStyle.effectiveAccent)
       Text(note.deletingLastPathComponent().lastPathComponent).lineLimit(1)
       Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
       Text(session.title).lineLimit(1)

@@ -7,6 +7,7 @@ struct NoteFile: Identifiable, Sendable {
   let summary: String
   let modified: Date
   let wikiLinks: [WikiLink]
+  var topics: Set<String> = []
 
   var id: URL { url }
 }
@@ -173,10 +174,47 @@ enum NoteFiles {
       .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
     let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
     let summary = lines.first { !$0.hasPrefix("#") && !$0.hasPrefix("![") } ?? ""
+    let blocks = MarkdownBlock.parse(source)
     return NoteFile(
       url: url, title: title.map(displayText) ?? url.deletingPathExtension().lastPathComponent,
       summary: displayText(summary), modified: modified,
-      wikiLinks: MarkdownBlock.wikiLinks(in: source))
+      wikiLinks: blocks.filter { !$0.isCode }.flatMap { WikiLink.references(in: $0.source) },
+      topics: topics(in: source, blocks: blocks))
+  }
+
+  // Recognize ordinary Obsidian tags and simple scalar/list topic fields.
+  // This reader never serializes frontmatter back to the document.
+  static func topics(in source: String, blocks: [MarkdownBlock]) -> Set<String> {
+    var tags: Set<String> = []
+    func insert(_ value: String) {
+      let trim = CharacterSet(charactersIn: " \t\"'#")
+      let clean = value.trimmingCharacters(in: trim).lowercased()
+      if !clean.isEmpty, clean.count <= 80, tags.count < 96 { tags.insert(clean) }
+    }
+    let lines = source.prefix(16_384).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    if lines.first?.trimmingCharacters(in: .whitespaces) == "---",
+       let end = lines.dropFirst().firstIndex(where: { ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces)) }) {
+      var list = false
+      for raw in lines[1..<end] {
+        let line = raw.trimmingCharacters(in: .whitespaces)
+        if line.isEmpty || line.hasPrefix("#") { continue }
+        if list && line.hasPrefix("- ") { insert(String(line.dropFirst(2))); continue }
+        list = false
+        let pair = raw.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        guard pair.count == 2, ["tags", "topics", "topic"].contains(pair[0].lowercased()) else { continue }
+        let value = pair[1].trimmingCharacters(in: .whitespaces)
+        if value.isEmpty { list = true }
+        else if value.hasPrefix("["), value.hasSuffix("]") {
+          for item in value.dropFirst().dropLast().split(separator: ",") { insert(String(item)) }
+        } else { insert(value) }
+      }
+    }
+    for block in blocks where !block.isCode && block.source.contains("#") {
+      for match in block.source.matches(of: /(?:\x60+[^\x60]*\x60+|(?:^|\s)#([\p{L}\p{N}_][\p{L}\p{N}_\/-]*))/) {
+        if let tag = match.output.1 { insert(String(tag)) }
+      }
+    }
+    return tags
   }
 
   private static func displayText(_ markdown: String) -> String {

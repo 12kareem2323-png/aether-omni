@@ -60,7 +60,7 @@ struct MindMapPortView: View {
               var edge = Path()
               edge.move(to: left)
               edge.addCurve(to: right, control1: CGPoint(x: midX, y: left.y), control2: CGPoint(x: midX, y: right.y))
-              context.stroke(edge, with: .color(.accentColor.opacity(0.65)), lineWidth: 1.5)
+              context.stroke(edge, with: .color(session.vaultStyle.effectiveAccent.opacity(0.65)), lineWidth: 1.5)
             }
           }.accessibilityHidden(true)
           ForEach(visible) { placement in
@@ -85,9 +85,9 @@ struct MindMapPortView: View {
       Text(verbatim: node.title).lineLimit(2).multilineTextAlignment(.leading)
     }
     .padding(.horizontal, 10).frame(width: nodeWidth, height: 42, alignment: .leading)
-    .font(depth == 0 ? .headline : .callout)
+    .font(.system(depth == 0 ? .headline : .callout, design: session.vaultStyle.theme?.typeface.design ?? .default))
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(depth == 0 ? Color.accentColor : .secondary.opacity(0.3)) }
+    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(depth == 0 ? session.vaultStyle.effectiveAccent : .secondary.opacity(0.3)) }
     .help(node.title)
 
     if hasChildren {

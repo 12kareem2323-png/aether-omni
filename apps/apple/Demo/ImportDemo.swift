@@ -11,7 +11,8 @@ struct AetherNotesApp: App {
   var body: some Scene {
     Window("Aether Omni", id: "notes") {
       NotesWorkspace(session: session)
-        .tint(session.vaultStyle.accent.color)
+        .tint(session.vaultStyle.effectiveAccent)
+        .environment(\.noteTheme, session.vaultStyle.theme)
         .preferredColorScheme(theme.scheme)
         .onAppear {
           appDelegate.session = session
@@ -133,6 +134,7 @@ private struct NotesWorkspace: View {
     .navigationSplitViewStyle(.balanced)
     .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
     .sheet(isPresented: $showTasks) { VaultTasks(session: session) }
+    .sheet(item: $session.previewNote) { NotePreview(session: session, first: $0) }
     .sheet(item: $session.vaultTool) { tool in
       switch tool {
       case .copilot: VaultCopilotPanel(session: session)
@@ -347,6 +349,7 @@ private struct NotesWorkspace: View {
         }
         .padding(.vertical, 5)
         .tag(note.url)
+        .contextMenu { Button("Preview note", systemImage: "eye") { session.previewNote = note } }
       }
       .listStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
@@ -381,7 +384,10 @@ private struct NotesWorkspace: View {
           .padding(.horizontal, 10).padding(.vertical, 5)
           TextEditor(text: Binding(get: { session.text }, set: { session.changeText($0) }))
             .font(.system(.body, design: .monospaced))
+            .scrollContentBackground(.hidden)
+            .foregroundStyle(session.vaultStyle.theme?.ink ?? .primary)
             .padding(20)
+            .background { if let theme = session.vaultStyle.theme { PaperRuling(preset: theme).background(theme.paper) } }
             .accessibilityLabel("Markdown note editor")
             .focused($editorFocused)
             .onAppear { editorFocused = true }

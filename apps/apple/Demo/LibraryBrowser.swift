@@ -27,9 +27,9 @@ struct LibraryBrowser: View {
       VStack(alignment: .leading, spacing: 25) {
         HStack(alignment: .center, spacing: 14) {
           Image(systemName: session.folder == nil ? "books.vertical" : "folder")
-            .font(.title2.weight(.medium)).foregroundStyle(.indigo)
+            .font(.title2.weight(.medium)).foregroundStyle(session.vaultStyle.effectiveAccent)
             .frame(width: 52, height: 52)
-            .background(.indigo.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
+            .background(session.vaultStyle.effectiveAccent.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
           VStack(alignment: .leading, spacing: 4) {
             Text(session.folder?.lastPathComponent ?? session.vault?.lastPathComponent ?? "Library")
               .font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -37,6 +37,8 @@ struct LibraryBrowser: View {
               .foregroundStyle(.secondary)
           }
           Spacer(minLength: 0)
+          Button("Themes", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
+            .help("Choose a theme for this vault")
           Picker(
             "Library layout",
             selection: $useCards.animation(reduceMotion ? nil : .easeInOut(duration: 0.18))
@@ -119,8 +121,8 @@ struct LibraryBrowser: View {
       if useCards {
         VStack(alignment: .leading, spacing: 8) {
           Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : "doc.text")
-            .foregroundStyle(.indigo)
-          Text(note.title).font(.headline).lineLimit(2)
+            .foregroundStyle(session.vaultStyle.effectiveAccent)
+          Text(note.title).font(.system(.headline, design: session.vaultStyle.theme?.typeface.design ?? .default)).lineLimit(2)
           if !note.summary.isEmpty {
             Text(note.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
           }
@@ -139,11 +141,18 @@ struct LibraryBrowser: View {
           Text(note.modified.formatted(date: .abbreviated, time: .omitted))
             .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(10)
+        .padding(10).padding(.trailing, 34)
       }
     }
-    .buttonStyle(LibraryCardStyle())
+    .buttonStyle(LibraryCardStyle(tint: session.vaultStyle.theme?.paper.opacity(0.26)))
+    .overlay(alignment: useCards ? .topTrailing : .trailing) {
+      Button { session.previewNote = note } label: {
+        Image(systemName: "eye").frame(width: 28, height: 25)
+      }.buttonStyle(.borderless).padding(useCards ? 6 : 5)
+        .accessibilityLabel("Preview \(note.title)").help("Preview \(note.title)")
+    }
     .contextMenu {
+      Button("Preview note", systemImage: "eye") { session.previewNote = note }
       Button(
         session.pins.contains(note.url.path) ? "Unstar Document" : "Star Document",
         systemImage: "star"

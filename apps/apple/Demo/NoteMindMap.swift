@@ -39,23 +39,23 @@ struct NoteMindMap: View {
                 var path = Path()
                 path.move(to: center); path.addLine(to: points[i])
                 let saved = branch[i].linked || branch[i].reason == "Links to this page"
-                context.stroke(path, with: .color(saved ? .accentColor : .secondary.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: saved ? [] : [4, 5]))
+                context.stroke(path, with: .color(saved ? session.vaultStyle.effectiveAccent : .secondary.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: saved ? [] : [4, 5]))
               }
             }.accessibilityHidden(true)
             Text(session.title).font(.headline).lineLimit(2).multilineTextAlignment(.center)
               .padding(10).frame(maxWidth: 150).background(.regularMaterial, in: Capsule())
-              .overlay { Capsule().strokeBorder(Color.accentColor.opacity(0.7)) }.position(center)
+              .overlay { Capsule().strokeBorder(session.vaultStyle.effectiveAccent.opacity(0.7)) }.position(center)
             ForEach(branch.indices, id: \.self) { i in
               let result = branch[i]
               Button {
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) { selection = result.id }
               } label: {
                 VStack(spacing: 2) {
-                  Text(result.page.title).font(.callout.weight(.medium)).lineLimit(2)
+                  Text(result.page.title).font(.system(.callout, design: session.vaultStyle.theme?.typeface.design ?? .default, weight: .medium)).lineLimit(2)
                   Text(result.id.deletingLastPathComponent().lastPathComponent).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }.padding(.horizontal, 8).padding(.vertical, 5).frame(width: 145)
                   .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-                  .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(selection == result.id ? Color.accentColor : .secondary.opacity(0.25)) }
+                  .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(selection == result.id ? session.vaultStyle.effectiveAccent : .secondary.opacity(0.25)) }
               }.buttonStyle(.plain).position(points[i])
             }
           }
@@ -74,6 +74,7 @@ struct NoteMindMap: View {
         }
       }
     }.padding(20).frame(width: 610, height: 415)
+    .background { if let theme = session.vaultStyle.theme { ZStack { theme.paper; PaperRuling(preset: theme) } } }
   }
 }
 

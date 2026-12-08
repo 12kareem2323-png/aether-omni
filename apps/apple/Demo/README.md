@@ -24,6 +24,12 @@ Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open t
 
 For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
 
+### Themes and previews in 0.8.4
+
+Click **Themes** in the library to choose one of 20 vault presets. Each has light and dark colors, a typeface, paper texture, reading width and block spacing. The editor, library, preview and mind map use the preset. An explicit page paper or typeface takes precedence in the writing studio. The vault’s Style Settings also let you adjust the accent, width and spacing separately.
+
+Click the **eye** on a card or list row to read a preview. **Next related** follows the highest-ranked page you haven’t visited in that preview. Use **Back** to retrace your steps, **Done** to return to the library or **Open note** to open the current page. Aether checks saved wiki-links and backlinks first, then shared tags and words. Previewing never adds links to your files. Long notes show their first 12,000 characters in the preview.
+
 ### Study tools in 0.8.3
 
 Open **Vault Tools → TaskNotes** to choose a due date and create a task. Aether writes it as a Markdown file in the vault’s **Tasks** folder. **Start timer** and **Stop timer** write timestamps to its frontmatter. Time continues to accrue while the app is closed until you stop the timer.

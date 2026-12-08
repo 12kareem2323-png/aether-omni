@@ -13,6 +13,14 @@ struct VaultStyle: Codable, Equatable, Sendable {
   var accent: Accent = .system
   var measure: Measure = .normal
   var spacing: Spacing = .normal
+  var theme: NoteTheme?
+
+  mutating func choose(_ preset: NoteTheme) {
+    theme = preset
+    accent = .system
+    measure = preset.design.measure
+    spacing = preset.design.spacing
+  }
 
   private static func key(_ vault: URL) -> String { "AetherNotes.vaultStyle." + vault.standardizedFileURL.path }
   init() {}
