@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AssistantPanel: View {
   let text: String
+  var showsTitle = true
   @State private var question = ""
   @State private var request: Task<Void, Never>?
   @State private var response = ""
@@ -12,7 +13,7 @@ struct AssistantPanel: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Label("Note Assistant", systemImage: "sparkles").font(.headline)
+      if showsTitle { Label("Note Assistant", systemImage: "sparkles").font(.headline) }
       TextField("Ask about this note", text: $question, axis: .vertical)
         .textFieldStyle(.roundedBorder).lineLimit(1...4)
         .onSubmit { if !question.isEmpty { run(question) } }

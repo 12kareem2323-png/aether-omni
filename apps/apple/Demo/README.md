@@ -24,6 +24,14 @@ Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open t
 
 For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
 
+### Study tools in 0.8.3
+
+Open **Vault Tools → TaskNotes** to choose a due date and create a task. Aether writes it as a Markdown file in the vault’s **Tasks** folder. **Start timer** and **Stop timer** write timestamps to its frontmatter. Time continues to accrue while the app is closed until you stop the timer.
+
+**Claudian · Ask This Note** uses the local Qwen model and your open draft. Use **Source** to ask about one heading and its subsections. **Style Settings** changes the current vault’s accent, reading width and block spacing. **Reset** restores the defaults. The page inspector’s **Wide page** switch overrides the vault’s reading width.
+
+Open a Markdown board and choose **Kanban Board**. Drop a card onto another column or use its ellipsis menu to move it. If a regular page or the library is open, **Create Kanban board** creates a separate Markdown file.
+
 ### Vault Tools in 0.8.2
 
 The Mac menu bar has a **Vault Tools** menu. **Ask Vault Copilot** quotes passages from your Markdown notes, including edits to the open note. Click a source to open its page. **Git History** takes a named snapshot of the vault’s Markdown files and lets you preview and restore versions of the current note. History stays on this Mac, with a separate history for each vault path.

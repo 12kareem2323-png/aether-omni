@@ -11,6 +11,7 @@ struct AetherNotesApp: App {
   var body: some Scene {
     Window("Aether Omni", id: "notes") {
       NotesWorkspace(session: session)
+        .tint(session.vaultStyle.accent.color)
         .preferredColorScheme(theme.scheme)
         .onAppear {
           appDelegate.session = session
@@ -29,7 +30,7 @@ struct AetherNotesApp: App {
       CommandMenu("Vault Tools") {
         ForEach(VaultTool.allCases) { tool in
           Button(tool.label, systemImage: tool.symbol) { session.vaultTool = tool }
-            .disabled(session.vault == nil || (tool == .tables && session.note == nil))
+            .disabled(session.vault == nil || ((tool == .tables || tool == .claudian) && session.note == nil))
         }
       }
       CommandGroup(after: .newItem) {
@@ -141,6 +142,11 @@ private struct NotesWorkspace: View {
           AdvancedTablesView(session: session, note: note, documentUndo: documentUndo)
         }
       case .calendar: DailyNotesCalendarView(session: session)
+      case .taskNotes: TaskNotesView(session: session)
+      case .claudian:
+        if let note = session.note { ClaudianView(session: session, note: note) }
+      case .styleSettings: StyleSettingsView(session: session)
+      case .kanban: KanbanView(session: session, undo: documentUndo)
       }
     }
     .sheet(isPresented: $arranging) {

@@ -79,6 +79,10 @@ def main():
                 'obsidian-git': ('VaultGitHistoryCheck', ['VaultGitHistory']),
                 'table-editor-obsidian': ('AdvancedTablesCheck', ['AdvancedTables']),
                 'calendar': ('DailyNotesCalendarCheck', ['DailyNotesCalendar']),
+                'tasknotes': ('TaskNotesCheck', ['TaskNotes']),
+                'realclaudian': ('ClaudianCheck', ['AssistantEngine', 'ClaudianScope']),
+                'obsidian-style-settings': ('StyleSettingsCheck', ['StyleSettings']),
+                'obsidian-kanban': ('KanbanCheck', ['Kanban']),
             }
             basic = sorted(set(implemented) - queries - {drawing, mindmap} - features.keys())
             if basic:
@@ -112,7 +116,7 @@ def main():
                     continue
                 binary = build(harness, [*shared, *(demo/f'{name}.swift' for name in modules),
                                          SUBPROJECT/'tests'/f'{harness}.swift'])
-                model_folder = os.environ.get('AETHER_TEST_MODEL_DIR') if plugin == 'copilot' else None
+                model_folder = os.environ.get('AETHER_TEST_MODEL_DIR') if plugin in ('copilot','realclaudian') else None
                 subprocess.run([str(binary), *([model_folder] if model_folder else [])], check=True)
             if mindmap in implemented:
                 binary = build('MindMapPortCheck', [*shared, demo/'PluginNoteInsights.swift',

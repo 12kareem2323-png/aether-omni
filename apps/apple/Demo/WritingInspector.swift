@@ -168,6 +168,7 @@ struct WritingInspector: View {
       .foregroundStyle(colors.ink).background(colors.paper, in: RoundedRectangle(cornerRadius: 10))
       .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
       label("Workspace appearance")
+      Button("Vault Style Settings…", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
       Picker("Workspace appearance", selection: $theme) {
         ForEach(WorkspaceTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
       }.pickerStyle(.segmented).labelsHidden()

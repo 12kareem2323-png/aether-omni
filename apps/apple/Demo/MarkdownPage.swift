@@ -28,7 +28,7 @@ struct MarkdownPage: View {
       ? blocks.first?.id : nil
     ScrollViewReader { scroll in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 6) {
+        LazyVStack(alignment: .leading, spacing: session.vaultStyle.spacing.points) {
           ForEach(blocks) { block in
             if let query = queries[block.id] {
               VaultQueryResults(session: session, query: query)
@@ -46,7 +46,7 @@ struct MarkdownPage: View {
           .font(.subheadline.weight(.medium))
           .padding(.top, 24)
         }
-        .frame(maxWidth: wide ? .infinity : 690, alignment: .leading)
+        .frame(maxWidth: wide ? .infinity : session.vaultStyle.measure.points, alignment: .leading)
         .padding(.horizontal, 34)
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
@@ -117,7 +117,7 @@ struct MarkdownPage: View {
 
   private var pageHeader: some View {
     HStack(spacing: 7) {
-      Image(systemName: "doc.text").foregroundStyle(Color.accentColor)
+      Image(systemName: "doc.text").foregroundStyle(session.vaultStyle.accent.color)
       Text(note.deletingLastPathComponent().lastPathComponent).lineLimit(1)
       Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
       Text(session.title).lineLimit(1)

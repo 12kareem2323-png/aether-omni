@@ -1,5 +1,5 @@
 enum VaultTool: String, Identifiable, CaseIterable {
-  case copilot, history, tables, calendar
+  case copilot, history, tables, calendar, taskNotes, claudian, styleSettings, kanban
   var id: Self { self }
 
   var label: String {
@@ -8,6 +8,10 @@ enum VaultTool: String, Identifiable, CaseIterable {
     case .history: "Git History…"
     case .tables: "Edit Markdown Tables…"
     case .calendar: "Daily Notes Calendar…"
+    case .taskNotes: "TaskNotes…"
+    case .claudian: "Claudian · Ask This Note…"
+    case .styleSettings: "Style Settings…"
+    case .kanban: "Kanban Board…"
     }
   }
 
@@ -17,6 +21,10 @@ enum VaultTool: String, Identifiable, CaseIterable {
     case .history: "clock.arrow.circlepath"
     case .tables: "tablecells"
     case .calendar: "calendar"
+    case .taskNotes: "timer"
+    case .claudian: "text.bubble"
+    case .styleSettings: "paintpalette"
+    case .kanban: "rectangle.split.3x1"
     }
   }
 }

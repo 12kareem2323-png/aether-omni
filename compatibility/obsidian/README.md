@@ -2,7 +2,7 @@
 
 The project tracks 200 individual ports. Each row in [the editable CSV](top-200.csv) gives one plugin's scope, proposed acceptance action, expected outcome, licensing evidence and current status. [The machine-readable records](ports.json) also record declared direct dependencies, peer dependencies, Obsidian SDK ranges and minimum host versions where available.
 
-Sixteen plugins have tested native features in the note inspector, workspace or **Vault Tools** menu. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
+Twenty plugins have tested native features in the note inspector, workspace or **Vault Tools** menu. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
 
 | Rank | Native capability | Remaining upstream features |
 |---|---|---|
@@ -14,6 +14,10 @@ Sixteen plugins have tested native features in the note inspector, workspace or 
 | 6 · Git | Named local snapshots of Markdown notes, per-note version previews and restore with a recovery snapshot | Remote sync, scheduled commits and branch management |
 | 7 · Advanced Tables | Edits table cells, inserts rows or columns, adjusts alignment and applies changes with document undo | Formulas, sorting and CSV export |
 | 8 · Calendar | Opens or creates the local day's ISO-dated note and follows the Obsidian daily-note folder setting | Weekly notes, custom date formats and templates |
+| 9 · TaskNotes | Creates a Markdown task with a due date, lists tasks by day and saves timer intervals in frontmatter | Recurrence, custom field names and complex timer metadata |
+| 10 · Claudian | Read-only questions and summaries for the open note or a selected heading, using the bundled offline model and current draft | Claude Code, external agents and vault-wide edits |
+| 11 · Style Settings | Sets vault accent, reading width and paragraph spacing. Preferences survive reopening on the same Mac | Custom CSS declarations and imported Obsidian theme definitions |
+| 12 · Kanban | Creates boards, adds cards and moves or reorders them by drag or menu. Moves preserve checked state and directly indented descriptions | Archive management, column configuration and advanced card fields |
 | 32 · Mind Map | Displays nested Markdown headings as a scrollable tree with collapsible branches inside Info → Connections → Mind map → This note | List and paragraph nodes, pinned previews and SVG export |
 | 44 · Spaced Repetition | Reveals one answer at a time for basic and reversed inline cards, ignores fenced examples and strips review comments | Scheduling, decks, cloze and multiline cards |
 | 102 · Table of Contents | Copies a nested Markdown contents list from headings | Other upstream rendering and configuration options |

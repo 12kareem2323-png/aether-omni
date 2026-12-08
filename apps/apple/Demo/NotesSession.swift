@@ -25,6 +25,13 @@ final class NotesSession: ObservableObject {
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
   @Published var vaultTool: VaultTool?
+  @Published private(set) var vaultStyle = VaultStyle()
+
+  func setVaultStyle(_ style: VaultStyle) {
+    guard let vault else { return }
+    style.save(for: vault)
+    vaultStyle = style
+  }
 
   func relativePath(_ page: NoteFile) -> String {
     page.url.pathComponents.dropFirst(vault?.pathComponents.count ?? 0).joined(separator: "/")
@@ -125,6 +132,7 @@ final class NotesSession: ObservableObject {
     let root = NoteFiles.canonical(url)
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     vault = root
+    vaultStyle = VaultStyle.load(for: root)
     openPages = []
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
     folder = nil
