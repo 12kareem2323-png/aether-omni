@@ -205,11 +205,27 @@ enum NoteFiles {
   }
 
   static func validate(_ url: URL, in vault: URL) throws {
-    let path = url.standardizedFileURL.path
-    let root = vault.resolvingSymlinksInPath().standardizedFileURL.path
-    guard path == url.resolvingSymlinksInPath().standardizedFileURL.path,
-      root == "/" || path == root || path.hasPrefix(root + "/")
-    else { throw NoteFileError.outsideVault }
+    guard url.isFileURL, vault.isFileURL else { throw NoteFileError.outsideVault }
+    let root = canonical(vault)
+    let components = url.pathComponents
+    // Foundation spells the same macOS temporary directory /var or /private/var
+    // depending on whether its last component exists. Compare the selected root,
+    // then inspect each descendant including dangling symlinks.
+    let aliases = [vault.pathComponents, root.pathComponents, vault.standardizedFileURL.pathComponents]
+    guard let prefix = aliases.first(where: { components.starts(with: $0) }) else {
+      throw NoteFileError.outsideVault
+    }
+    var current = root
+    for part in components.dropFirst(prefix.count) {
+      guard part != "..", part != "." else { throw NoteFileError.outsideVault }
+      current.appendPathComponent(part)
+      var info = stat()
+      if lstat(current.path, &info) == 0 {
+        guard (info.st_mode & S_IFMT) != S_IFLNK else { throw NoteFileError.outsideVault }
+      } else if errno != ENOENT {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+    }
   }
 
   static func localAttachment(_ path: String, beside note: URL, in vault: URL) -> URL? {
@@ -259,6 +275,11 @@ enum NoteFiles {
 
   @discardableResult
   static func create(_ vault: URL, in folder: URL, name: String, text: String) throws -> URL {
+    try create(vault, in: folder, name: name, text: text, useExisting: false)
+  }
+
+  /// For identity-bearing filenames such as daily notes, concurrent callers share the first file.
+  static func create(_ vault: URL, in folder: URL, name: String, text: String, useExisting: Bool) throws -> URL {
     try validate(folder, in: vault)
     let bytes = Data(text.utf8)
     guard bytes.count <= limit else { throw NoteFileError.tooLarge }
@@ -272,6 +293,12 @@ enum NoteFiles {
       if Darwin.link(temporary.path, url.path) == 0 { return url }
       if errno != EEXIST {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+      if useExisting {
+        try validate(url, in: vault)
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw NoteFileError.outsideVault }
+        return url
       }
     }
     throw CocoaError(.fileWriteFileExists)

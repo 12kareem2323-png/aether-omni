@@ -74,7 +74,13 @@ def main():
             queries = {'templater-obsidian','dataview'}
             drawing = 'obsidian-excalidraw-plugin'
             mindmap = 'obsidian-mind-map'
-            basic = sorted(set(implemented) - queries - {drawing, mindmap})
+            features = {
+                'copilot': ('VaultCopilotCheck', ['AssistantEngine','VaultCopilot']),
+                'obsidian-git': ('VaultGitHistoryCheck', ['VaultGitHistory']),
+                'table-editor-obsidian': ('AdvancedTablesCheck', ['AdvancedTables']),
+                'calendar': ('DailyNotesCalendarCheck', ['DailyNotesCalendar']),
+            }
+            basic = sorted(set(implemented) - queries - {drawing, mindmap} - features.keys())
             if basic:
                 binary = build('NativePortChecks',[demo/'PluginNoteInsights.swift',
                                demo/'PluginWritingActions.swift',SUBPROJECT/'tests/NativePortChecks.swift'])
@@ -101,6 +107,13 @@ def main():
                 subprocess.run([str(binary)],check=True)
                 print(f'PASS {drawing}',flush=True)
             shared = [demo/'NoteFiles.swift',demo/'VaultMarkdown.swift']
+            for plugin, (harness, modules) in features.items():
+                if plugin not in implemented:
+                    continue
+                binary = build(harness, [*shared, *(demo/f'{name}.swift' for name in modules),
+                                         SUBPROJECT/'tests'/f'{harness}.swift'])
+                model_folder = os.environ.get('AETHER_TEST_MODEL_DIR') if plugin == 'copilot' else None
+                subprocess.run([str(binary), *([model_folder] if model_folder else [])], check=True)
             if mindmap in implemented:
                 binary = build('MindMapPortCheck', [*shared, demo/'PluginNoteInsights.swift',
                                demo/'MindMapPort.swift', SUBPROJECT/'tests/MindMapPortCheck.swift'])

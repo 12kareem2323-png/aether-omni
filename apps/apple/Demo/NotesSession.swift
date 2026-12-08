@@ -24,6 +24,7 @@ final class NotesSession: ObservableObject {
   @Published private(set) var openPages: [URL] = []
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
+  @Published var vaultTool: VaultTool?
 
   func relativePath(_ page: NoteFile) -> String {
     page.url.pathComponents.dropFirst(vault?.pathComponents.count ?? 0).joined(separator: "/")
@@ -112,17 +113,17 @@ final class NotesSession: ObservableObject {
       if let path = UserDefaults.standard.string(forKey: "AetherNotes.lastVault"),
         FileManager.default.fileExists(atPath: path)
       {
-        openVault(URL(fileURLWithPath: path, isDirectory: true))
+        openVault(URL(fileURLWithPath: path, isDirectory: true), remember: false)
       } else {
         openVault(try NoteFiles.sampleVault(), preferWelcome: true)
       }
     } catch { self.error = error.localizedDescription }
   }
 
-  func openVault(_ url: URL, preferWelcome: Bool = false) {
+  func openVault(_ url: URL, preferWelcome: Bool = false, remember: Bool = true) {
     guard save() else { return }
     let root = NoteFiles.canonical(url)
-    UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault")
+    if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     vault = root
     openPages = []
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])

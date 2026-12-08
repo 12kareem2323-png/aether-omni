@@ -2,7 +2,7 @@
 
 The project tracks 200 individual ports. Each row in [the editable CSV](top-200.csv) gives one plugin's scope, proposed acceptance action, expected outcome, licensing evidence and current status. [The machine-readable records](ports.json) also record declared direct dependencies, peer dependencies, Obsidian SDK ranges and minimum host versions where available.
 
-Twelve working native capabilities are accessible in the note inspector and workspace. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. Aether does not run its third-party extension code. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
+Sixteen plugins have tested native features in the note inspector, workspace or **Vault Tools** menu. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
 
 | Rank | Native capability | Remaining upstream features |
 |---|---|---|
@@ -10,6 +10,10 @@ Twelve working native capabilities are accessible in the note inspector and work
 | 2 · Templater | Inserts a vault template at the caret, including title/date/time tokens | JavaScript, custom modules and other template expressions |
 | 3 · Dataview | Live LIST and TABLE, folder/tag source, scalar projections and LIMIT | WHERE, SORT, TASK, inline DQL and DataviewJS |
 | 4 · Tasks | Finds tasks across notes, filters by title/path, toggles status and displays per-page progress | Full Tasks query syntax, custom statuses and recurring dates |
+| 5 · Copilot | Answers vault questions with exact passages, note links and line numbers. Includes the active draft and works offline | External agents, autonomous edits and chat history |
+| 6 · Git | Named local snapshots of Markdown notes, per-note version previews and restore with a recovery snapshot | Remote sync, scheduled commits and branch management |
+| 7 · Advanced Tables | Edits table cells, inserts rows or columns, adjusts alignment and applies changes with document undo | Formulas, sorting and CSV export |
+| 8 · Calendar | Opens or creates the local day's ISO-dated note and follows the Obsidian daily-note folder setting | Weekly notes, custom date formats and templates |
 | 32 · Mind Map | Displays nested Markdown headings as a scrollable tree with collapsible branches inside Info → Connections → Mind map → This note | List and paragraph nodes, pinned previews and SVG export |
 | 44 · Spaced Repetition | Reveals one answer at a time for basic and reversed inline cards, ignores fenced examples and strips review comments | Scheduling, decks, cloze and multiline cards |
 | 102 · Table of Contents | Copies a nested Markdown contents list from headings | Other upstream rendering and configuration options |
@@ -51,7 +55,7 @@ python3 compatibility/obsidian/verify.py obsidian-excel-to-markdown-table
 python3 compatibility/obsidian/verify.py dataview
 ```
 
-The first command verifies all 200 provenance records against the bundled directory and runs the twelve supported capabilities with synthetic notes. Each row has its own runnable acceptance command. For a pending port the command prints the concrete fixture action and expected result and exits with code 2. A pending port needs implementation and a functional test before it can pass. The fixture descriptions are initial acceptance slices. A completed slice is not an assertion of parity with the full upstream plugin.
+The first command verifies all 200 provenance records against the bundled directory and runs the supported capabilities with synthetic notes. To include inference with a packaged local model, set `AETHER_TEST_MODEL_DIR` to the app’s `Contents/Resources/LocalAssistant` folder. Each row has its own runnable acceptance command. A pending port prints its fixture and expected result and exits with code 2. Each passing check covers the native features described in its row.
 
 ## Continue one port
 

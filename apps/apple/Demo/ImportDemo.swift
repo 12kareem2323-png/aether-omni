@@ -26,6 +26,12 @@ struct AetherNotesApp: App {
           .keyboardShortcut("n")
           .disabled(session.vault == nil)
       }
+      CommandMenu("Vault Tools") {
+        ForEach(VaultTool.allCases) { tool in
+          Button(tool.label, systemImage: tool.symbol) { session.vaultTool = tool }
+            .disabled(session.vault == nil || (tool == .tables && session.note == nil))
+        }
+      }
       CommandGroup(after: .newItem) {
         Button("Quick Open…", systemImage: "magnifyingglass") { session.showingSwitcher = true }
           .keyboardShortcut("o")
@@ -126,6 +132,17 @@ private struct NotesWorkspace: View {
     .navigationSplitViewStyle(.balanced)
     .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
     .sheet(isPresented: $showTasks) { VaultTasks(session: session) }
+    .sheet(item: $session.vaultTool) { tool in
+      switch tool {
+      case .copilot: VaultCopilotPanel(session: session)
+      case .history: VaultGitHistoryView(session: session)
+      case .tables:
+        if let note = session.note {
+          AdvancedTablesView(session: session, note: note, documentUndo: documentUndo)
+        }
+      case .calendar: DailyNotesCalendarView(session: session)
+      }
+    }
     .sheet(isPresented: $arranging) {
       if let note = session.note {
         ArrangeBlocks(session: session, note: note, documentUndo: documentUndo)
@@ -167,6 +184,7 @@ private struct NotesWorkspace: View {
           }
           Button("Folder Library", systemImage: "square.grid.2x2") { session.showFolder(session.folder) }
           Menu("Page actions", systemImage: "ellipsis.circle") {
+            Button(VaultTool.tables.label, systemImage: VaultTool.tables.symbol) { session.vaultTool = .tables }
             if !session.isEditing {
               Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -237,7 +255,10 @@ private struct NotesWorkspace: View {
           Label("All Documents", systemImage: "books.vertical").tag(vault)
         }
       }
-      Section { Button("Tasks", systemImage: "checklist") { showTasks = true }.disabled(session.vault == nil) }
+      Section {
+        Button("Tasks", systemImage: "checklist") { showTasks = true }
+        Button("Calendar", systemImage: VaultTool.calendar.symbol) { session.vaultTool = .calendar }
+      }.disabled(session.vault == nil)
       if !session.pinnedNotes.isEmpty {
         Section("Starred") {
           ForEach(session.pinnedNotes) { page in

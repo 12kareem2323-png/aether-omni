@@ -24,6 +24,12 @@ Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open t
 
 For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
 
+### Vault Tools in 0.8.2
+
+The Mac menu bar has a **Vault Tools** menu. **Ask Vault Copilot** quotes passages from your Markdown notes, including edits to the open note. Click a source to open its page. **Git History** takes a named snapshot of the vault’s Markdown files and lets you preview and restore versions of the current note. History stays on this Mac, with a separate history for each vault path.
+
+With a page open, choose **Edit Markdown Tables** to edit cells or add a row or column. Click **Apply to note** to save the edit through the editor. **Daily Notes Calendar** opens or creates the page for the selected day. An Aether vault uses `Daily Notes/YYYY-MM-DD.md`. In an Obsidian vault the calendar follows the daily-note folder setting, defaulting to the vault root.
+
 ### Writing studio update 0.8.1
 
 Create a page with ⌘N, enter its title, then press Return and keep writing. Each new paragraph gets its own six-dot handle. Drag the first handle of a checklist to move it with its checked states. ⌘Z restores the previous order.
