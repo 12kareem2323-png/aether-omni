@@ -24,6 +24,12 @@ Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open t
 
 For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
 
+### Writing and navigation in 0.8.5
+
+Press **⌘N**, type a title and press **Return** to keep writing. The **Aa** menu changes a paragraph’s style. Click **Checklist** for round, clickable tasks. Return continues a list and Return on an empty item ends it. Headings, bullets and checklists keep their Markdown markers on disk while you edit their text. Use **⌘E** for the complete Markdown source.
+
+Type **/** and use the arrow keys and Return to insert a block. **Continue writing** places the caret at the end of the page. In a paragraph, the left arrow at the beginning and the right arrow at the end move to the neighbouring text block. Six-dot handles still move paragraphs and checklists within the page.
+
 ### Themes and previews in 0.8.4
 
 Click **Themes** in the library to choose one of 20 vault presets. Each has light and dark colors, a typeface, paper texture, reading width and block spacing. The editor, library, preview and mind map use the preset. An explicit page paper or typeface takes precedence in the writing studio. The vault’s Style Settings also let you adjust the accent, width and spacing separately.

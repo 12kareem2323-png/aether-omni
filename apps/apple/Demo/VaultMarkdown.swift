@@ -173,13 +173,13 @@ enum BlockKind: String, CaseIterable, Identifiable {
     case .text: "text.alignleft"
     case .heading: "textformat.size"
     case .bullet: "list.bullet"
-    case .task: "checkmark.square"
+    case .task: "checklist"
     case .quote: "quote.opening"
     case .divider: "minus"
     case .table: "tablecells"
     case .code: "chevron.left.forwardslash.chevron.right"
     case .numbered: "list.number"
-    case .whiteboard: "scribble.variable"
+    case .whiteboard: "pencil.and.scribble"
     }
   }
 

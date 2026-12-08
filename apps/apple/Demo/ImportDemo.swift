@@ -257,15 +257,21 @@ private struct NotesWorkspace: View {
     let folderCounts = session.folderCounts
     return List(selection: selection) {
       Section(session.vault?.lastPathComponent ?? "Workspace") {
-        Button("New Document", systemImage: "square.and.pencil") { session.newNote() }
+        Button { session.newNote() } label: {
+          Label("New note", systemImage: "square.and.pencil").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
           .disabled(session.vault == nil)
         if let vault = session.vault {
           Label("All Documents", systemImage: "books.vertical").tag(vault)
         }
       }
       Section {
-        Button("Tasks", systemImage: "checklist") { showTasks = true }
-        Button("Calendar", systemImage: VaultTool.calendar.symbol) { session.vaultTool = .calendar }
+        Button { showTasks = true } label: {
+          Label("Tasks", systemImage: "checklist").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        Button { session.vaultTool = .calendar } label: {
+          Label("Calendar", systemImage: VaultTool.calendar.symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
       }.disabled(session.vault == nil)
       if !session.pinnedNotes.isEmpty {
         Section("Starred") {

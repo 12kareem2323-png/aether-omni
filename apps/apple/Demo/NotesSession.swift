@@ -335,7 +335,7 @@ final class NotesSession: ObservableObject {
     guard let vault, save() else { return }
     do {
       let url = try NoteFiles.create(
-        vault, in: folder ?? vault, name: "Untitled", text: "# Untitled\n\n")
+        vault, in: folder ?? vault, name: "Untitled", text: "# \n\n")
       firstTypingNote = url
       search = ""
       reload(selecting: url)

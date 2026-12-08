@@ -83,7 +83,6 @@ struct LibraryBrowser: View {
           }
         }
       }
-      .groupWorkspaceGlass()
       .padding(27)
       .frame(maxWidth: 1040, alignment: .leading)
       .frame(maxWidth: .infinity)
@@ -120,13 +119,20 @@ struct LibraryBrowser: View {
     } label: {
       if useCards {
         VStack(alignment: .leading, spacing: 8) {
-          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : "doc.text")
-            .foregroundStyle(session.vaultStyle.effectiveAccent)
+          HStack(spacing: 7) {
+            WritingSymbol(symbol: note.wikiLinks.isEmpty ? "note.text" : "link",
+                          tint: session.vaultStyle.effectiveAccent, size: 28)
+            if session.pins.contains(note.url.path) {
+              Image(systemName: "star.fill").font(.caption2).foregroundStyle(.orange).accessibilityLabel("Starred")
+            }
+          }
           Text(note.title).font(.system(.headline, design: session.vaultStyle.theme?.typeface.design ?? .default)).lineLimit(2)
           if !note.summary.isEmpty {
             Text(note.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
           }
-          Spacer(minLength: 0)
+          Spacer(minLength: 4)
+          Text(note.modified.formatted(date: .abbreviated, time: .omitted))
+            .font(.caption2).foregroundStyle(.secondary)
         }
         .padding(13)
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
@@ -147,8 +153,11 @@ struct LibraryBrowser: View {
     .buttonStyle(LibraryCardStyle(tint: session.vaultStyle.theme?.paper.opacity(0.26)))
     .overlay(alignment: useCards ? .topTrailing : .trailing) {
       Button { session.previewNote = note } label: {
-        Image(systemName: "eye").frame(width: 28, height: 25)
-      }.buttonStyle(.borderless).padding(useCards ? 6 : 5)
+        Image(systemName: "eye").font(.system(size: 12, weight: .medium))
+          .foregroundStyle(.primary).frame(width: 27, height: 27)
+          .background(.regularMaterial, in: Circle())
+          .overlay { Circle().strokeBorder(.separator.opacity(0.55)) }
+      }.buttonStyle(.plain).padding(useCards ? 8 : 5)
         .accessibilityLabel("Preview \(note.title)").help("Preview \(note.title)")
     }
     .contextMenu {

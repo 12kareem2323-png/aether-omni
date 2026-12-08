@@ -107,8 +107,8 @@ struct WritingInspector: View {
     VStack(alignment: .leading, spacing: 15) {
       TextField("Find a block", text: $filter).textFieldStyle(.roundedBorder)
       let groups: [(String, [BlockKind])] = [
-        ("Drawing & media", [.whiteboard]), ("Structure", [.heading, .table, .code, .divider]),
-        ("Writing", [.text, .task, .bullet, .numbered, .quote])
+        ("Writing", [.text, .heading, .task, .bullet, .numbered, .quote]),
+        ("Drawing & media", [.whiteboard]), ("Structure", [.table, .code, .divider])
       ]
       ForEach(groups, id: \.0) { name, kinds in
         let matches = kinds.filter { filter.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(filter) }
@@ -116,10 +116,10 @@ struct WritingInspector: View {
           label(name)
           LazyVGrid(columns: columns, spacing: 8) {
             ForEach(matches) { kind in
-              tile(kind.rawValue, symbol: kind.symbol) { session.pageCommands.send(.insert(kind)) }
+              tile(kind.rawValue, symbol: kind.symbol, tint: kind.tint) { session.pageCommands.send(.insert(kind)) }
             }
             if name == "Drawing & media" && showAttachments {
-              tile("File", symbol: "paperclip") { session.pageCommands.send(.attach) }
+              tile("File", symbol: "paperclip", tint: .blue) { session.pageCommands.send(.attach) }
             }
           }
         }
@@ -179,8 +179,10 @@ struct WritingInspector: View {
       }.pickerStyle(.segmented).labelsHidden()
       label("Typeface")
       Picker("Typeface", selection: $typeface) {
-        ForEach(PageTypeface.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden()
+        ForEach(PageTypeface.allCases, id: \.self) { face in
+          Text(face.rawValue).font(.system(.body, design: face.resolved(in: session.vaultStyle.theme).design)).tag(face)
+        }
+      }.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
       Toggle("Wide page", isOn: $wide)
       Text("Appearance for this page on this Mac.").font(.caption).foregroundStyle(.secondary)
     }
@@ -217,16 +219,16 @@ struct WritingInspector: View {
     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
   }
 
-  private func tile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+  private func tile(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      VStack(spacing: 6) {
-        Image(systemName: symbol).font(.system(size: 19, weight: .medium))
-          .foregroundStyle(title == "Whiteboard" ? Color.teal : .accentColor)
-        Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.85)
-      }.frame(maxWidth: .infinity, minHeight: 54)
-        .background(.background.opacity(0.62), in: RoundedRectangle(cornerRadius: 9))
-        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator) }
-    }.buttonStyle(.plain)
+      VStack(spacing: 5) {
+        WritingSymbol(symbol: symbol, tint: tint, size: 29)
+        Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
+      }.frame(maxWidth: .infinity, minHeight: 58)
+        .background(.background.opacity(0.48), in: RoundedRectangle(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.5)) }
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+    }.buttonStyle(.plain).accessibilityLabel(title)
   }
 }
 

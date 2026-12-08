@@ -1,0 +1,59 @@
+import SwiftUI
+
+extension BlockKind {
+  var tint: Color {
+    switch self {
+    case .text, .heading: .indigo
+    case .task, .bullet, .numbered: .orange
+    case .whiteboard, .table: .teal
+    case .code, .divider: .blue
+    case .quote: .purple
+    }
+  }
+}
+
+struct WritingSymbol: View {
+  let symbol: String
+  let tint: Color
+  var size: CGFloat = 26
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(.system(size: size * 0.53, weight: .semibold))
+      .symbolRenderingMode(.hierarchical)
+      .foregroundStyle(tint)
+      .frame(width: size, height: size)
+      .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.29))
+      .accessibilityHidden(true)
+  }
+}
+
+struct NoteCheckStyle: ToggleStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.noteTheme) private var theme
+  func makeBody(configuration: Configuration) -> some View {
+    Button { configuration.isOn.toggle() } label: {
+      Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+        .font(.system(size: 16, weight: .medium))
+        .foregroundStyle(configuration.isOn ? theme?.accent ?? Color.accentColor : .secondary)
+        .frame(minWidth: 20, minHeight: 20)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isOn)
+    .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.checkbox) }
+  }
+}
+
+extension ParagraphStyle {
+  var symbol: String {
+    switch self {
+    case .body: "text.alignleft"
+    case .title, .subtitle, .heading: "textformat.size"
+    case .bullet: "list.bullet"
+    case .task: "checklist"
+    case .numbered: "list.number"
+    case .quote: "text.quote"
+    }
+  }
+}
