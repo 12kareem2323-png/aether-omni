@@ -73,7 +73,8 @@ def main():
 
             queries = {'templater-obsidian','dataview'}
             drawing = 'obsidian-excalidraw-plugin'
-            basic = sorted(set(implemented) - queries - {drawing})
+            mindmap = 'obsidian-mind-map'
+            basic = sorted(set(implemented) - queries - {drawing, mindmap})
             if basic:
                 binary = build('NativePortChecks',[demo/'PluginNoteInsights.swift',
                                demo/'PluginWritingActions.swift',SUBPROJECT/'tests/NativePortChecks.swift'])
@@ -100,6 +101,10 @@ def main():
                 subprocess.run([str(binary)],check=True)
                 print(f'PASS {drawing}',flush=True)
             shared = [demo/'NoteFiles.swift',demo/'VaultMarkdown.swift']
+            if mindmap in implemented:
+                binary = build('MindMapPortCheck', [*shared, demo/'PluginNoteInsights.swift',
+                               demo/'MindMapPort.swift', SUBPROJECT/'tests/MindMapPortCheck.swift'])
+                subprocess.run([str(binary)], check=True)
             if queries.intersection(implemented):
                 binary = build('VaultExtensionsCheck',[*shared, model_source('VaultExtensions'),
                                demo/'Tests/VaultExtensionsCheck.swift'])

@@ -24,6 +24,14 @@ Type `/whiteboard` in an empty paragraph and press Return to draw inline. Open t
 
 For a lecture, open **Class session**. Use **Add script** to paste a transcript or **Record microphone** to capture classroom audio. Close the panel with **Done** to keep writing. Stopping the recording starts local English transcription and creates the brief. During recording, **Last 5 minutes** gives a local recap with playable source times while the microphone keeps recording. The latest saved brief appears below the note. **Make brief** also works with a supplied script and notes. Summary, source passages, next actions and any recorded audio are stored beside the page under `<note>.assets/Lectures/`. Each action can be added to Apple Reminders. A submitted reminder is marked in the session so pressing the button again cannot create the same request.
 
+### Writing studio update 0.8.1
+
+Create a page with ⌘N, enter its title, then press Return and keep writing. Each new paragraph gets its own six-dot handle. Drag the first handle of a checklist to move it with its checked states. ⌘Z restores the previous order.
+
+Choose **Info → Connections → Mind map → This note** to explore the current page’s headings. Click a parent to fold or expand its branch. **Related notes** opens the map of connections to other pages.
+
+If Aether or the Mac stops during recording, reopen the same note and choose **Review unfinished recording → Recover recording**. Aether transcribes the complete audio samples saved to disk and keeps the original recording. Short class briefs identify each selected passage by recording time, script line or note line.
+
 The [Obsidian compatibility register](../../../compatibility/obsidian/README.md) lists individual features already available, their upstream projects and limitations.
 
 Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.

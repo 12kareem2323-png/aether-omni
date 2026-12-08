@@ -3,7 +3,7 @@ import EventKit
 import Foundation
 
 enum LectureError: LocalizedError {
-  case microphone, failedRecording, busy, unavailable, recognition, reminders, oversized
+  case microphone, failedRecording, busy, unavailable, recognition, reminders, oversized, noSavedAudio
 
   var errorDescription: String? {
     switch self {
@@ -13,6 +13,7 @@ enum LectureError: LocalizedError {
     case .unavailable: "Offline English transcription is unavailable in this build. You can still enter a transcript."
     case .recognition: "The recording is saved. Transcription could not finish. Retry or supply a transcript."
     case .reminders: "Choose a writable default Reminders list and allow Reminders access in System Settings."
+    case .noSavedAudio: "The recording stopped before any complete audio samples reached disk. Your class notes and saved script are still available."
     case .oversized: "The supplied text exceeds the limit for one lecture."
     }
   }
@@ -96,6 +97,28 @@ enum LectureTranscriber {
   }
 }
 
+/// The OS releases the lease on forced termination. Other app windows and processes can
+/// only finalize or transcribe this session once its microphone writer has stopped.
+private final class LectureSessionLease {
+  private let fd: Int32
+
+  init(files: LectureFiles, id: UUID) throws {
+    let url = try files.file(".capture.lock", for: id)
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let handle = open(url.path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+    guard handle >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    guard flock(handle, LOCK_EX | LOCK_NB) == 0 else {
+      let error = errno
+      close(handle)
+      if error == EWOULDBLOCK { throw LectureError.busy }
+      throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
+    }
+    fd = handle
+  }
+
+  deinit { close(fd) }
+}
+
 @MainActor protocol LectureRecording: AnyObject {
   var currentTime: TimeInterval { get }
   func record() -> Bool
@@ -116,6 +139,7 @@ extension AVAudioRecorder: LectureRecording {}
   private var recapTask: Task<Void, Never>?
   private var recapID: UUID?
   private var recorder: (any LectureRecording)?
+  private var lease: LectureSessionLease?
   private var current: UUID?
   private var preparing = false
   private var processingTask: Task<Void, Never>?
@@ -144,6 +168,7 @@ extension AVAudioRecorder: LectureRecording {}
     guard await microphoneAccess() else { throw LectureError.microphone }
     guard !shuttingDown else { throw CancellationError() }
     let files = LectureFiles(note: note)
+    let lease = try LectureSessionLease(files: files, id: document.id)
     let audio = try files.file("audio.wav", for: document.id)
     guard !FileManager.default.fileExists(atPath: audio.path) else { throw CocoaError(.fileWriteFileExists) }
     var pending = document
@@ -155,6 +180,7 @@ extension AVAudioRecorder: LectureRecording {}
       AVLinearPCMIsBigEndianKey: false]
     let newRecorder = try openRecorder(audio, config)
     guard newRecorder.record() else { throw LectureError.failedRecording }
+    self.lease = lease
     recorder = newRecorder
     liveNote = String(text.prefix(250_000))
     current = document.id
@@ -168,7 +194,7 @@ extension AVAudioRecorder: LectureRecording {}
     do {
       let document = try finishRecording(recorder, note: note, id: id)
       transcribe(document: document, note: note, text: liveNote, after: endingRecap)
-    } catch { issue = error.localizedDescription; revision += 1 }
+    } catch { lease = nil; issue = error.localizedDescription; revision += 1 }
   }
 
   private func finishRecording(_ recorder: any LectureRecording, note: URL, id: UUID) throws -> LectureDocument {
@@ -206,24 +232,40 @@ extension AVAudioRecorder: LectureRecording {}
     } catch { issue = error.localizedDescription; mayQuit = false }
     await activeRecap?.value
     await synthesis?.value
+    lease = nil
     if !mayQuit { shuttingDown = false }
     return mayQuit
   }
 
   func transcribe(document: LectureDocument, note: URL, text: String, after earlier: Task<Void, Never>? = nil) {
     guard !shuttingDown, recording == nil, processing == nil else { return }
+    let files = LectureFiles(note: note)
+    do {
+      if lease == nil { lease = try LectureSessionLease(files: files, id: document.id) }
+    } catch { issue = error.localizedDescription; revision += 1; return }
     current = document.id
     liveNote = String(text.prefix(250_000))
     issue = nil
     processing = note
     fraction = 0
-    let files = LectureFiles(note: note)
     processingTask = Task {
-      defer { processing = nil; revision += 1; processingTask = nil }
+      defer { lease = nil; processing = nil; revision += 1; processingTask = nil }
       do {
         await earlier?.value
         try Task.checkCancellation()
-        let audio = try files.file("audio.wav", for: document.id)
+        var pending = try files.load(document.id)
+        if pending.needsAudioRecovery {
+          let original = try files.file("audio.wav", for: pending.id)
+          let repaired = try files.file("Recovered audio.wav", for: pending.id)
+          let source = try await Task.detached(priority: .utility) {
+            try LectureWindow.recoverySource(from: original, recovered: repaired)
+          }.value
+          try Task.checkCancellation()
+          pending.audioSeconds = source.seconds
+          pending.usesRecoveredAudio = source.url == repaired
+          try files.save(pending)
+        }
+        let audio = try files.playableAudio(for: pending)
         let utterances = try await LectureTranscriber.read(audio, package: workerPackage) { value in
           await MainActor.run { self.fraction = value }
         }

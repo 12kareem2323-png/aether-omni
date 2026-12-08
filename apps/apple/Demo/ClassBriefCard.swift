@@ -4,6 +4,7 @@ import SwiftUI
 /// Show a brief beside the note that supplied it, including when its recorder panel is closed.
 struct ClassBriefCard: View {
   @ObservedObject var session: NotesSession
+  @ObservedObject private var capture = LectureCapture.shared
   let note: URL
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var revision = 0
@@ -12,10 +13,11 @@ struct ClassBriefCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if let latest {
+      if let latest, !latest.points.isEmpty || (capture.recording != note && capture.processing != note) {
+        let pending = latest.transcriptionPending == true && capture.recording != note && capture.processing != note
         VStack(alignment: .leading, spacing: 10) {
           HStack {
-            Label("Class brief", systemImage: "waveform").font(.headline)
+            Label(pending ? "Unfinished class recording" : "Class brief", systemImage: "waveform").font(.headline)
             Spacer()
             Text(latest.started, format: .dateTime.day().month()).font(.caption).foregroundStyle(.secondary)
           }
@@ -28,7 +30,7 @@ struct ClassBriefCard: View {
             Label { Text(verbatim: next.source.text).lineLimit(2) } icon: { Image(systemName: "checklist") }
               .font(.callout)
           }
-          Button("Review brief and sources", systemImage: "doc.text.magnifyingglass") { reviewing = true }
+          Button(pending ? "Review unfinished recording" : "Review brief and sources", systemImage: "doc.text.magnifyingglass") { reviewing = true }
             .buttonStyle(.link)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -46,7 +48,10 @@ struct ClassBriefCard: View {
       let worker = Task.detached(priority: .utility) { () -> LectureDocument? in
         for id in (try? files.list()) ?? [] {
           if Task.isCancelled { return nil }
-          if let doc = try? files.load(id), !doc.points.isEmpty { return doc }
+          guard let doc = try? files.load(id) else { continue }
+          if !doc.points.isEmpty { return doc }
+          if doc.transcriptionPending == true, let file = try? files.file("audio.wav", for: id),
+            FileManager.default.fileExists(atPath: file.path) { return doc }
         }
         return nil
       }

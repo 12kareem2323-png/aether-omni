@@ -93,6 +93,8 @@ struct InlineBlockMoves: ViewModifier {
   @Binding var appearance: BlockDragAppearance
   @Environment(\.undoManager) private var undo
   @State private var map: BlockMap?
+  @State private var indexTask: Task<Void, Never>?
+  @State private var requestedRevision: UInt64?
   @State private var applying = false
   @State private var applyTask: Task<Void, Never>?
   @State private var position = ScrollPosition(edge: .top)
@@ -126,30 +128,41 @@ struct InlineBlockMoves: ViewModifier {
           .clipped()
         }
       }
-      .task(id: revision) {
-        // Coalesce keystrokes while a block is being typed. A stale layout is never interactive.
-        appearance = .idle
-        let destination = landing.flatMap { $0.revision == revision ? $0.index : nil }
-        landing = nil
-        if map != nil, destination == nil {
-          do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
-        }
-        let text = session.text
-        let updated = await Task.detached(priority: .userInitiated) {
-          BlockMap(source: text, revision: revision)
-        }.value
-        guard !Task.isCancelled, session.note == note, session.textRevision == revision else {
-          return
-        }
-        map = updated
-        if let destination, updated.rows.indices.contains(destination) {
-          let marker = BlockDragAppearance.landed(updated.rows[destination].lineOffsets)
-          appearance = marker
-          do { try await Task.sleep(for: .milliseconds(530)) } catch { return }
-          if appearance == marker { appearance = .idle }
-        }
+      .onReceive(session.$textRevision) { revision in
+        guard requestedRevision != revision else { return }
+        requestedRevision = revision
+        indexTask?.cancel()
+        indexTask = Task { await refreshMap(revision) }
       }
-      .onDisappear { applyTask?.cancel() }
+      .onDisappear {
+        indexTask?.cancel()
+        requestedRevision = nil
+        applyTask?.cancel()
+      }
+  }
+
+  @MainActor
+  private func refreshMap(_ revision: UInt64) async {
+    guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
+    appearance = .idle
+    let destination = landing.flatMap { $0.revision == revision ? $0.index : nil }
+    landing = nil
+    if map != nil, destination == nil {
+      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+    }
+    guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
+    let source = session.text
+    let updated = await Task.detached(priority: .userInitiated) {
+      BlockMap(source: source, revision: revision)
+    }.value
+    guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
+    map = updated
+    if let destination, updated.rows.indices.contains(destination) {
+      let marker = BlockDragAppearance.landed(updated.rows[destination].lineOffsets)
+      appearance = marker
+      do { try await Task.sleep(for: .milliseconds(530)) } catch { return }
+      if appearance == marker { appearance = .idle }
+    }
   }
 
   private func scroll(_ distance: CGFloat) {

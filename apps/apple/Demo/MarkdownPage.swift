@@ -451,6 +451,10 @@ struct MarkdownPage: View {
   }
 
   private var selectedRange: NSRange {
+    if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.string == draft {
+      let range = view.selectedRange()
+      if range.location != NSNotFound && NSMaxRange(range) <= draft.utf16.count { return range }
+    }
     if let selection, case .selection(let range) = selection.indices,
       range.lowerBound >= draft.startIndex, range.upperBound <= draft.endIndex {
       return NSRange(range, in: draft)
@@ -459,6 +463,11 @@ struct MarkdownPage: View {
   }
 
   private func splitParagraph(_ block: MarkdownBlock, at caret: NSRange? = nil) {
+    let source = session.text as NSString
+    let current = NSRange(location: block.id, length: draft.utf16.count)
+    guard active == block.id, NSMaxRange(current) <= source.length,
+      source.substring(with: current).utf8.elementsEqual(draft.utf8)
+    else { return }
     let range = caret ?? selectedRange
     let line = draft as NSString
     let left = line.substring(to: range.location)
@@ -474,7 +483,8 @@ struct MarkdownPage: View {
     let keepTogether = block.isCode || !next.isEmpty || left.isEmpty
       || left.firstMatch(of: /^\s*(?:#{1,6}\s|>|\|)/) != nil
     let separator = keepTogether ? ending : ending + ending
-    let updated = (session.text as NSString).replacingCharacters(in: block.range, with: left + separator + next + right)
+    // The SwiftUI row captured by the Return key can predate the final keystroke.
+    let updated = source.replacingCharacters(in: current, with: left + separator + next + right)
     session.changeText(updated)
     active = block.id + left.utf16.count + separator.utf16.count
     draft = next + right
@@ -490,10 +500,11 @@ struct MarkdownPage: View {
 
   private func setCaret(_ range: NSRange, mouse: NSPoint? = nil) {
     guard let id = active else { return }
+    let expectedDraft = draft
     focusedBlock = active
     Task { @MainActor in
       await Task.yield()
-      guard active == id, NSMaxRange(range) <= draft.utf16.count else { return }
+      guard active == id, draft == expectedDraft, NSMaxRange(range) <= draft.utf16.count else { return }
       var actual = range
       if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.string == draft {
         if let mouse, let window = view.window {

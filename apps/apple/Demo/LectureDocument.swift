@@ -38,6 +38,8 @@ struct LectureDocument: Codable, Identifiable, Sendable {
   var reminderIDs: [String: String] = [:]
   var audioSeconds: Double = 0
   var transcriptionPending: Bool?
+  var usesRecoveredAudio: Bool?
+  var needsAudioRecovery: Bool { transcriptionPending == true && audioSeconds == 0 }
   var noteSnapshot = ""
   var synopsis: LectureSynopsis?
   var summaryIssue: String?
@@ -195,8 +197,12 @@ struct LectureFiles {
   }
 
   func file(_ name: String, for id: UUID) throws -> URL {
-    guard ["session.json", "audio.wav", "Brief.md"].contains(name) else { throw CocoaError(.fileWriteInvalidFileName) }
+    guard ["session.json", "audio.wav", "Recovered audio.wav", ".capture.lock", "Brief.md"].contains(name) else { throw CocoaError(.fileWriteInvalidFileName) }
     return try checked([id.uuidString, name])
+  }
+
+  func playableAudio(for doc: LectureDocument) throws -> URL {
+    try file(doc.usesRecoveredAudio == true ? "Recovered audio.wav" : "audio.wav", for: doc.id)
   }
 
   func save(_ doc: LectureDocument) throws {

@@ -39,6 +39,21 @@ struct LectureCheck {
     let summary = generated.synopsis!
     precondition(summary.sources.contains(where: { $0.id.hasPrefix("V") })
       && summary.sources.contains(where: { $0.id.hasPrefix("N") }) && summary.sources.contains(where: { $0.id.hasPrefix("S") }))
+    // Stone and steel, or water and its temperature, must never acquire each other's
+    // properties when a model suggests a plausible sentence or an unknown source ID.
+    func verifyAttribution(_ recap: LectureSynopsis) {
+      let bullets = recap.text.components(separatedBy: "\n")
+      precondition(bullets.count == recap.sources.count)
+      for (bullet, source) in zip(bullets, recap.sources) {
+        precondition(bullet == "• " + source.label + " — " + source.text)
+        precondition(session.points.contains { $0.source == source })
+      }
+    }
+    verifyAttribution(summary)
+    let misleading = LectureSynopsis.shortExcerpts(session.points.map(\.source),
+      ranking: "[V999.99] The steel was heated to 20 degrees. [N1.1]")
+    verifyAttribution(misleading)
+    precondition(!misleading.text.contains("steel was heated") && misleading.sources.contains { $0.text.contains("steel sample") })
     print("Generated lecture summary:", summary.text)
     let fallback = try await LectureSynopsis.update(session, in: files, engine: AssistantEngine(package: nil))
     precondition(fallback.synopsis == nil && fallback.summaryIssue != nil && !fallback.points.isEmpty)

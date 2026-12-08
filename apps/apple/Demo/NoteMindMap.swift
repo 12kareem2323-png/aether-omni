@@ -5,6 +5,7 @@ struct NoteMindMap: View {
   let matches: [RelatedPage]
   let open: (URL) -> Void
   @State private var selection: URL?
+  @State private var currentNote = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,7 +16,13 @@ struct NoteMindMap: View {
         Spacer()
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }
-      if matches.isEmpty {
+      Picker("Mind map", selection: $currentNote) {
+        Text("Related notes").tag(false)
+        Text("This note").tag(true)
+      }.pickerStyle(.segmented).labelsHidden()
+      if currentNote {
+        MindMapPortView(session: session)
+      } else if matches.isEmpty {
         ContentUnavailableView("No connections yet", systemImage: "link", description: Text("Create a [[page link]] or add another note about the same subject."))
       } else {
         let branch = Array(matches.prefix(6))

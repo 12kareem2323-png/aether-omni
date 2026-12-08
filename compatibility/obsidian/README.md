@@ -2,7 +2,7 @@
 
 The project tracks 200 individual ports. Each row in [the editable CSV](top-200.csv) gives one plugin's scope, proposed acceptance action, expected outcome, licensing evidence and current status. [The machine-readable records](ports.json) also record declared direct dependencies, peer dependencies, Obsidian SDK ranges and minimum host versions where available.
 
-Eleven working native capabilities are accessible in the note inspector and workspace. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. Aether does not run its third-party extension code. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
+Twelve working native capabilities are accessible in the note inspector and workspace. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. Aether does not run its third-party extension code. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
 
 | Rank | Native capability | Remaining upstream features |
 |---|---|---|
@@ -10,6 +10,7 @@ Eleven working native capabilities are accessible in the note inspector and work
 | 2 · Templater | Inserts a vault template at the caret, including title/date/time tokens | JavaScript, custom modules and other template expressions |
 | 3 · Dataview | Live LIST and TABLE, folder/tag source, scalar projections and LIMIT | WHERE, SORT, TASK, inline DQL and DataviewJS |
 | 4 · Tasks | Finds tasks across notes, filters by title/path, toggles status and displays per-page progress | Full Tasks query syntax, custom statuses and recurring dates |
+| 32 · Mind Map | Displays nested Markdown headings as a scrollable tree with collapsible branches inside Info → Connections → Mind map → This note | List and paragraph nodes, pinned previews and SVG export |
 | 44 · Spaced Repetition | Reveals one answer at a time for basic and reversed inline cards, ignores fenced examples and strips review comments | Scheduling, decks, cloze and multiline cards |
 | 102 · Table of Contents | Copies a nested Markdown contents list from headings | Other upstream rendering and configuration options |
 | 112 · Excel to Markdown Table | Converts copied spreadsheet cells with quoted tabs/newlines, alignment markers and pipe escaping to a Markdown table | Obsidian paste hooks and editor-specific preferences |
@@ -36,6 +37,8 @@ A license family describes the root text at a particular revision. A missing roo
 
 The Emoji Shortcodes adaptation uses the GitHub gemoji MIT dataset at commit `fadaeaf1f1a9be82b321316a6c5502e43138b2f6`, filtered to Unicode emoji and keyed by all published aliases. The whole dataset is loaded only after an explicit emoji action. [Pinned Unicode data](https://github.com/github/gemoji/blob/fadaeaf1f1a9be82b321316a6c5502e43138b2f6/db/emoji.json)
 
+The current-note Mind Map follows James Lynch’s MIT-licensed preview command. Aether lays out heading branches with SwiftUI using the current Markdown draft. [Upstream preview](https://github.com/lynchjames/obsidian-mind-map/blob/48c73460c82d3ca58131bedf26fcfea74c007487/README.md) · [Upstream license](https://github.com/lynchjames/obsidian-mind-map/blob/48c73460c82d3ca58131bedf26fcfea74c007487/LICENSE)
+
 Excalidraw imports from the public scene format through an independent Swift implementation. Tasks, Table of Contents, Number Headings and Smart Typography use independent implementations of portable Markdown behavior. License notices for the adapted code are bundled in [Resources/Obsidian](../../apps/apple/Demo/Resources/Obsidian).
 
 ## Run the acceptance checks
@@ -48,7 +51,7 @@ python3 compatibility/obsidian/verify.py obsidian-excel-to-markdown-table
 python3 compatibility/obsidian/verify.py dataview
 ```
 
-The first command verifies all 200 provenance records against the bundled directory and runs the eleven supported capabilities with synthetic notes. Each row has its own runnable acceptance command. For a pending port the command prints the concrete fixture action and expected result and exits with code 2. A pending port needs implementation and a functional test before it can pass. The fixture descriptions are initial acceptance slices. A completed slice is not an assertion of parity with the full upstream plugin.
+The first command verifies all 200 provenance records against the bundled directory and runs the twelve supported capabilities with synthetic notes. Each row has its own runnable acceptance command. For a pending port the command prints the concrete fixture action and expected result and exits with code 2. A pending port needs implementation and a functional test before it can pass. The fixture descriptions are initial acceptance slices. A completed slice is not an assertion of parity with the full upstream plugin.
 
 ## Continue one port
 

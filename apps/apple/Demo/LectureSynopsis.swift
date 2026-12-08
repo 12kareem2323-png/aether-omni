@@ -47,7 +47,7 @@ struct LectureSynopsis: Codable, Sendable {
       while !bytes.isEmpty, String(bytes: bytes, encoding: .utf8) == nil { bytes = bytes.dropLast() }
       guard let passage = String(bytes: bytes, encoding: .utf8), !passage.isEmpty else { continue }
       inputs.append("[\(evidence.id)] \(passage)")
-      sources.append(.init(id: evidence.id, label: evidence.label, text: passage, seconds: evidence.seconds))
+      sources.append(evidence)
     }
     let times = points.compactMap { $0.source.seconds }
     if let earliest = times.min(), let latest = times.max(), latest - earliest >= 20 * 60 {
@@ -63,8 +63,24 @@ struct LectureSynopsis: Codable, Sendable {
       }
       return LectureSynopsis(text: extracts.map(\.text).joined(separator: " "), sources: extracts)
     }
-    let request = "Summarize these class and student notes together in two short sentences. Use only the supplied facts. Keep stated numbers and units. Omit missing facts."
-    let result = try await engine.answer(AssistantContext(note: inputs.joined(separator: "\n"), question: request))
-    return LectureSynopsis(text: result.text, sources: sources)
+    let request = "Choose the main factual passages from the recording, script and personal note. Prefer passages that name what was measured. Return only their bracketed IDs, most useful first."
+    let ranking = try await engine.answer(AssistantContext(note: inputs.joined(separator: "\n"), question: request))
+    return shortExcerpts(sources, ranking: ranking.text)
+  }
+
+  /// Keep each claim attached to the speaker or writer who supplied it. Model-generated
+  /// wording cannot be reliably checked for swapped subjects, quantities or units.
+  static func shortExcerpts(_ candidates: [LectureEvidence], ranking: String) -> LectureSynopsis {
+    let ids = ranking.matches(of: /\[([VSN][0-9]+\.[0-9]+)\]/).map { String($0.output.1) }
+    let ranked = ids.compactMap { id in candidates.first { $0.id == id } } + candidates
+    var selected: [LectureEvidence] = []
+    for prefix in ["V", "S", "N"] {
+      if let source = ranked.first(where: { $0.id.hasPrefix(prefix) }) { selected.append(source) }
+    }
+    if selected.count == 1, let extra = ranked.first(where: { $0.id != selected[0].id }) {
+      selected.append(extra)
+    }
+    let text = selected.map { "• " + $0.label + " — " + $0.text }.joined(separator: "\n")
+    return LectureSynopsis(text: text, sources: selected)
   }
 }

@@ -73,20 +73,23 @@ struct LecturePanel: View {
           ProgressView(value: capture.fraction).frame(maxWidth: 96)
           Button("Stop transcription") { capture.cancelTranscription() }
         } else if hasAudio {
-          Button("Play", systemImage: "play.fill") { play(0) }
-          Button(document.transcriptionPending == true ? "Resume transcription" : "Transcribe") { capture.transcribe(document: document, note: noteURL, text: text) }
+          if !document.needsAudioRecovery { Button("Play", systemImage: "play.fill") { play(0) } }
+          Button(document.needsAudioRecovery ? "Recover recording" : (document.transcriptionPending == true ? "Resume transcription" : "Transcribe")) { capture.transcribe(document: document, note: noteURL, text: text) }
             .disabled(inUse)
         } else {
           Button("Record microphone", systemImage: "mic") {
             guard !isPreparing else { return }
             isPreparing = true
             Task {
-              do { try await capture.start(note: noteURL, document: document, text: text); refreshIDs(); message = nil }
+              do { try await capture.start(note: noteURL, document: document, text: text); load(document.id); refreshIDs() }
               catch { message = error.localizedDescription }
               isPreparing = false
             }
           }.disabled(inUse)
         }
+      }
+      if !inUse, hasAudio, document.needsAudioRecovery {
+        Text("Recording was interrupted. Recover the saved audio to transcribe it and finish your class brief.").font(.callout)
       }
       if recordingHere {
         Button(capture.recapping ? "Catching up…" : "Last 5 minutes", systemImage: "clock.arrow.circlepath") {
@@ -230,7 +233,7 @@ struct LecturePanel: View {
         audioURL = recap.playback
         seek = time - recap.window.start
       } else {
-        audioURL = try files.file("audio.wav", for: document.id)
+        audioURL = try files.playableAudio(for: document)
         seek = time
       }
       let sound = try AVAudioPlayer(contentsOf: audioURL)

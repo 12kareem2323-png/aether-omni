@@ -28,7 +28,10 @@ struct PluginNoteInsights: Sendable {
     body.enumerateLines { line, stop in
       if Task.isCancelled { stop = true; return }
       let trimmed = line.trimmingCharacters(in: .whitespaces)
-      if let delimiter = trimmed.first, delimiter == "`" || delimiter == "~" {
+      // At four columns Markdown treats these markers as indented code.
+      let indent = line.prefix(while: { $0 == " " || $0 == "\t" })
+      let indented = indent.prefix(4).count == 4 || indent.contains("\t")
+      if !indented, let delimiter = trimmed.first, delimiter == "`" || delimiter == "~" {
         let length = trimmed.prefix(while: { $0 == delimiter }).count
         if length >= 3 {
           if let open = fence {
@@ -46,7 +49,7 @@ struct PluginNoteInsights: Sendable {
         result.totalTasks += 1
         if item.output.1 != " " { result.checkedTasks += 1 }
       }
-      if let heading = visible.firstMatch(of: /^(#{1,6})\s+(.+)/) {
+      if !indented, let heading = visible.firstMatch(of: /^(#{1,6})\s+(.+)/) {
         let title = String(heading.output.2).replacingOccurrences(
           of: #"\s+#+\s*$"#, with: "", options: .regularExpression)
         result.headingCount += 1
