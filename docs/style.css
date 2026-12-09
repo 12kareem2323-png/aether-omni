@@ -521,3 +521,72 @@ h1 em { color: #afc1ff; font-style: normal; }
   .notebook .page-foot { gap: 2px 5px; }
   .inline-board button { min-height: 40px; }
 }
+
+/* The editor is the primary landing action; its pointer target stays still. */
+.demo-launch { display: inline-flex; border-radius: 9px; }
+.launch-face {
+  position: relative; overflow: hidden; color: #2a1d33; background: #ead9f4;
+  border-color: #f0e1f8; gap: 18px; box-shadow: 0 3px 20px #b38ec428;
+}
+.launch-face::after {
+  content: ""; position: absolute; inset: -40% 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 32%, #fffa 50%, transparent 68%);
+  transform: translateX(-125%); opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .launch-face { transition: transform .35s cubic-bezier(.2,1.35,.35,1); }
+  .demo-launch:hover .launch-face { transform: translate3d(var(--pull-x,0px),var(--pull-y,0px),0) scale(1.045); }
+  .demo-launch:hover .launch-face::after { animation: launch-sheen .58s ease-out; }
+  @keyframes launch-sheen {
+    0% { transform: translateX(-125%); opacity: 0; }
+    30% { opacity: .8; }
+    100% { transform: translateX(125%); opacity: 0; }
+  }
+}
+.demo-launch .button:hover { color: #251b2d; }
+@media (prefers-reduced-motion: reduce), (hover: none) { .demo-launch .launch-face:hover { transform: none; } }
+.keep-recap { margin-top: 10px; }
+.page-foot #return-to-workspace { color: var(--mark); font-size: .77rem; text-decoration: underline; text-underline-offset: 3px; padding: 6px; }
+
+#field-lab { scroll-margin-top: 18px; }
+.field-copy { align-self: center; }
+.field-copy h3 { font: 400 clamp(2.45rem,4.2vw,3.75rem)/1 "Instrument Serif",Georgia,serif; }
+.field-copy p { line-height: 1.55; }
+.field-control, .field-range { display: flex; align-items: center; justify-content: space-between; }
+.field-control { margin-top: 20px; font-size: .85rem; font-weight: 700; }
+.field-control output { color: #ebcfa4; font-variant-numeric: tabular-nums; }
+.field-range { color: var(--muted); font-size: .72rem; }
+#string-length { display: block; width: 100%; margin: 2px 0 0; height: 32px; accent-color: #ddbc8b; }
+#string-length:focus-visible { outline: 2px solid #f0ce9c; outline-offset: 2px; }
+.field-record { margin-top: 19px; gap: 13px; background: #e3c89c; color: #30261b; border-color: #ebd4b0; }
+.field-record:hover { background: #f3dfbf; }
+.field-figure {
+  display: flex; flex-direction: column; overflow: hidden; margin: 0; border-radius: 11px;
+  border: 1px solid #534654; background: #201c25;
+}
+.field-stage {
+  position: relative; isolation: isolate; flex: 1; min-height: clamp(216px,24vw,296px);
+  background: radial-gradient(#cbb4d322 .85px, transparent 1px) 0 0 / 17px 17px,
+    radial-gradient(ellipse at 67% 56%, #423241, transparent 68%), #211e28;
+}
+.field-readout { position: absolute; left: 5%; top: 9%; pointer-events: none; }
+.field-readout span { display: block; font-size: .74rem; color: #ccc0ce; }
+.field-readout output { color: #fae4c5; font: 400 clamp(2.5rem,4.4vw,4.5rem)/1.1 "Instrument Serif",Georgia,serif; font-variant-numeric: lining-nums tabular-nums; }
+.field-plumb, .swing-arm, .field-pivot { position: absolute; left: 68%; top: 15%; }
+.field-plumb { height: 72%; border-left: 1px dashed #cdbdc34d; }
+.swing-arm { width: 0; height: 35.2%; transform-origin: top center; transform: rotate(-10deg); }
+.swing-string { position: absolute; top: 0; left: -1px; bottom: 0; width: 2px; background: linear-gradient(90deg,#aea2b1,#eedec6); }
+.brass-bob { position: absolute; left: 0; top: 100%; width: clamp(32px,4.4vw,58px); height: auto; transform: translate(-50%,-50%);
+  border-radius: 50%; background: radial-gradient(at 32% 21%,#f5deb8,#a27f55 57%,#624c40); }
+.brass-bob.painted { background: none; }
+.field-pivot { width: 13px; height: 13px; transform: translate(-50%,-50%); border-radius: 50%; background: #c7b6ba; border: 4px solid #6e606f; box-shadow: 0 0 0 1px #c0adb870; }
+.swing-toggle { position: absolute; left: 5%; bottom: 6%; min-height: 34px; background: #211e27; color: #e6dae9;
+  border: 1px solid #615463; border-radius: 20px; padding: 5px 12px; font-size: .75rem; }
+.field-figure figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 15px; border-top: 1px solid #504451; color: #cfc1cf; font-size: .76rem; }
+.field-figure figcaption span:last-child { font-family: Georgia,serif; color: #eddbc6; font-size: .93rem; }
+@media (max-width: 600px) {
+  .tabs { flex-wrap: wrap; }
+  .field-stage { min-height: 212px; }
+  .field-record { width: 100%; }
+}

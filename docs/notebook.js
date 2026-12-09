@@ -10,6 +10,8 @@ const reset = notebook.querySelector("#reset-page");
 
 const pages = {
   lab: { title: heading.textContent, text: editor.defaultValue },
+  pendulum: { title: "Pendulum field notes", text: "Small-angle model · g = 9.81 m/s²", source: "#field-lab", back: "Back to field lab ↗" },
+  lecture: { title: "Mechanics class brief", text: "Sample lecture · Rotational motion", source: "#tab-study", back: "Back to Study Studio ↗" },
   journal: { title: "Field journal", text: "A clear morning at the field station.\n\nObservation date: /today" },
   study: { title: "Colour theory", text: "Mixing paint · revision card\n\nThe three primary colours are red, yellow and " },
 };
@@ -144,6 +146,12 @@ function showPage(key) {
   currentPage = key;
   dismissed = false;
   heading.textContent = pages[key].title;
+  const back = notebook.querySelector("#return-to-workspace");
+  back.hidden = !pages[key].source;
+  if (!back.hidden) {
+    back.href = pages[key].source;
+    back.textContent = pages[key].back;
+  }
   const draft = drafts.get(key);
   drafts.delete(key);
   blocks.replaceChildren(...(draft ?? [makeEditor(pages[key].text, true)]));
@@ -154,6 +162,28 @@ function showPage(key) {
   }
   updateLayout();
   renderHint();
+}
+
+function switchPage(key) {
+  if (currentPage === key) return;
+  drafts.set(currentPage, [...blocks.children]);
+  showPage(key);
+}
+
+function appendNotebookEntry(key, entry) {
+  notebook.querySelector('[data-page="' + key + '"]').hidden = false;
+  switchPage(key);
+  // Append after the last drawing or paragraph, preserving the visitor's work.
+  editor = blocks.lastElementChild;
+  const prefix = editor.value ? "\n\n" : "";
+  editor.setRangeText(prefix + entry + "\n", editor.value.length, editor.value.length, "end");
+  dismissed = false;
+  fitEditor(editor);
+  renderHint();
+  if (location.hash !== "#notebook") history.pushState(null, "", "#notebook");
+  editor.focus({preventScroll: true});
+  editor.scrollTop = editor.scrollHeight;
+  editor.scrollIntoView({block: "center", behavior: "instant"});
 }
 
 notebook.addEventListener("click", event => {
@@ -176,8 +206,7 @@ notebook.addEventListener("click", event => {
     renderHint();
   }
   if (button.dataset.page && button.dataset.page !== currentPage) {
-    drafts.set(currentPage, [...blocks.children]);
-    showPage(button.dataset.page);
+    switchPage(button.dataset.page);
     if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       heading.animate?.([{opacity: .55, transform: "translateY(3px)"}, {opacity: 1, transform: "none"}],
         {duration: 160, easing: "ease-out"});

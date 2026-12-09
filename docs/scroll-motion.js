@@ -2,6 +2,7 @@
   const motion = matchMedia("screen and (prefers-reduced-motion: no-preference)");
   const compact = matchMedia("(max-width: 600px), (max-height: 500px)");
   const hero = document.querySelector(".hero");
+  const launch = document.querySelector(".demo-launch");
   const story = document.querySelector(".file-story");
   const stage = document.querySelector(".file-stage");
   const reveals = document.querySelectorAll(
@@ -74,14 +75,30 @@
     }
   }
 
+  function pullLaunch(event) {
+    if (event.pointerType === "touch") return;
+    const rect = launch.getBoundingClientRect();
+    launch.style.setProperty("--pull-x", ((event.clientX - rect.left) / rect.width - .5) * 12 + "px");
+    launch.style.setProperty("--pull-y", ((event.clientY - rect.top) / rect.height - .5) * 8 + "px");
+  }
+  function resetLaunch() {
+    launch.style.removeProperty("--pull-x");
+    launch.style.removeProperty("--pull-y");
+  }
+
   function configure() {
     if (motion.matches) {
+      launch.addEventListener("pointermove", pullLaunch);
+      launch.addEventListener("pointerleave", resetLaunch);
       scenes.observe(hero);
       scenes.observe(story);
       for (const target of reveals) if (!played.has(target)) entrances.observe(target);
       window.addEventListener("resize", requestPaint);
       document.addEventListener("focusin", revealFocusedContent);
     } else {
+      launch.removeEventListener("pointermove", pullLaunch);
+      launch.removeEventListener("pointerleave", resetLaunch);
+      resetLaunch();
       scenes.disconnect();
       entrances.disconnect();
       visible.clear();

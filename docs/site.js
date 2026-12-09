@@ -1,17 +1,26 @@
 const tablist = document.querySelector(".tabs");
 const tabs = [...tablist.querySelectorAll("[role=tab]")];
 const panel = document.querySelector("#workspace-panel");
-const importView = document.createElement("template");
-importView.content.append(...Array.from(panel.children, (child) => child.cloneNode(true)));
+const fieldView = document.createElement("template");
+fieldView.content.append(...Array.from(panel.children, (child) => child.cloneNode(true)));
 const views = {
-  import: importView,
+  import: document.querySelector("#view-import"),
+  pendulum: fieldView,
   study: document.querySelector("#view-study"),
   board: document.querySelector("#view-board"),
 };
 
+function recordFieldReading(length, period) {
+  appendNotebookEntry("pendulum", "String length: " + length + "\nPredicted period: " + period);
+}
+
+let leavePanel = mountFieldLab(panel, recordFieldReading);
+
 function selectMode(current) {
   if (current.getAttribute("aria-selected") === "true") return;
 
+  leavePanel?.();
+  leavePanel = null;
   for (const tab of tabs) {
     const active = tab === current;
     tab.setAttribute("aria-selected", String(active));
@@ -20,6 +29,7 @@ function selectMode(current) {
 
   panel.setAttribute("aria-labelledby", current.id);
   panel.replaceChildren(views[current.dataset.mode].content.cloneNode(true));
+  if (current.dataset.mode === "pendulum") leavePanel = mountFieldLab(panel, recordFieldReading);
 }
 
 tablist.addEventListener("click", (event) => {
@@ -58,6 +68,11 @@ panel.addEventListener("click", (event) => {
     button.textContent = show ? "Reset example" : "Run the example →";
   }
 
+  if (button.hasAttribute("data-keep-recap")) {
+    const points = [...panel.querySelectorAll("#recap-result p")].map(line => "- " + line.textContent.trim());
+    appendNotebookEntry("lecture", "## Last five minutes\n\n" + points.join("\n"));
+  }
+
   if (button.hasAttribute("data-recap")) {
     const result = panel.querySelector("#recap-result");
     const show = result.hidden;
@@ -80,3 +95,16 @@ panel.addEventListener("input", (event) => {
   panel.querySelector("[data-length]").textContent = length + " m";
   panel.querySelector("[data-torque]").textContent = "10 N × " + length + " m = " + 10 * length + " N·m";
 });
+
+
+// Use the same tab activation for links, direct visits and browser history.
+function selectLinkedTab(hash) {
+  const linked = tabs.find(tab => "#" + tab.id === hash);
+  if (linked) selectMode(linked);
+}
+selectLinkedTab(location.hash);
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) selectLinkedTab(link.hash);
+});
+window.addEventListener("hashchange", () => selectLinkedTab(location.hash));

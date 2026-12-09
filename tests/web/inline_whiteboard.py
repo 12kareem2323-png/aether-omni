@@ -53,6 +53,37 @@ def check_draft(browser, url):
     page.close()
 
 
+def check_workspace_capture(browser, url):
+    page = browser.new_page(reduced_motion="reduce")
+    page.goto(url + "/#field-lab")
+    first = page.locator("#demo-text")
+    first.fill("Original notes")
+    slider = page.locator("#string-length")
+    slider.press("Home")
+    page.locator("[data-record]").click()
+    assert "0.40 m\nPredicted period: 1.27 s" in first.input_value()
+
+    page.locator("#add-board").click()
+    page.locator(".board-surface").press("Enter")
+    page.keyboard.type("A second prediction")
+    page.locator("#return-to-workspace").click()
+    slider.press("End")
+    page.locator("[data-record]").click()
+    assert page.locator(".inline-board").count() == 1
+    assert page.locator("#note-blocks textarea").last.input_value().startswith(
+        "A second prediction\n\nString length: 1.20 m\nPredicted period: 2.20 s"
+    )
+
+    page.locator("#tab-study").click()
+    page.locator("[data-recap]").click()
+    page.locator("[data-keep-recap]").click()
+    assert page.locator("#notebook-title").inner_text() == "Mechanics class brief"
+    assert all(stamp in first.input_value() for stamp in ("38:12", "40:46", "41:52"))
+    page.get_by_role("button", name="Lab notes", exact=True).click()
+    assert first.input_value() == "Original notes"
+    page.close()
+
+
 if __name__ == "__main__":
     docs = Path(__file__).resolve().parents[2] / "docs"
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=docs)) as server:
@@ -60,7 +91,9 @@ if __name__ == "__main__":
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
-                check_draft(browser, f"http://127.0.0.1:{server.server_port}")
+                url = f"http://127.0.0.1:{server.server_port}"
+                check_draft(browser, url)
+                check_workspace_capture(browser, url)
                 browser.close()
         finally:
             server.shutdown()
