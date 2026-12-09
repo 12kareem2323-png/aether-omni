@@ -13,11 +13,12 @@
   <meta property="og:image:alt" content="Aether Omni browser notebook showing a timing experiment and a suggested total of 15 minutes">
   <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg">
   <link rel="icon" href="assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=field-notebook-1">
+  <link rel="stylesheet" href="style.css?v=personal-notes-1">
   <title>Aether Omni — A workspace for what you learn</title>
   <script src="ink-pointer.js" defer></script>
-  <script src="inline-board.js" defer></script>
-  <script src="notebook.js?v=field-notebook-1" defer></script>
+  <script src="inline-board.js?v=personal-notes-1" defer></script>
+  <script src="note-library.js" defer></script>
+  <script src="notebook.js?v=personal-notes-1" defer></script>
   <script src="field-lab.js" defer></script>
   <script src="site.js?v=field-notebook-1" defer></script>
   <script src="scroll-motion.js?v=field-notebook-1" defer></script>
@@ -55,41 +56,65 @@
         <section class="notebook" id="notebook" data-paper="ink" aria-labelledby="notebook-title">
           <div class="paper-stack">
             <div class="notebook-bar">
-              <span><span class="book-glyph" aria-hidden="true"></span> Demo notebook</span>
+              <span><span class="book-glyph" aria-hidden="true"></span> Notebook</span>
+              <button id="new-note" class="new-note" type="button" data-demo-control hidden disabled><span aria-hidden="true">＋</span> New note</button>
               <div class="swatches" data-demo-control role="group" aria-label="Paper theme" hidden>
                 <button type="button" data-theme="linen" aria-label="Linen paper" title="Linen" aria-pressed="false"></button>
                 <button type="button" data-theme="sage" aria-label="Sage paper" title="Sage" aria-pressed="false"></button>
                 <button type="button" data-theme="ink" aria-label="Ink paper" title="Ink" aria-pressed="true"></button>
               </div>
+              <button id="expand-notebook" type="button" title="Expand notebook" aria-label="Expand notebook" aria-haspopup="dialog" aria-controls="notebook-window" data-demo-control hidden>
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="expand-symbol" d="M7.5 3H3v4.5M3 3l5 5m4.5 9H17v-4.5M17 17l-5-5"/>
+                  <path class="collapse-symbol" d="M3 8h5V3M8 8 3 3m14 9h-5v5m0-5 5 5"/>
+                </svg>
+              </button>
             </div>
-            <div class="page-switcher" data-demo-control role="group" aria-label="Example pages" hidden>
-              <button type="button" data-page="lab" aria-pressed="true">Lab notes</button>
-              <button type="button" data-page="journal" aria-pressed="false">Journal</button>
-              <button type="button" data-page="study" aria-pressed="false">Study cards</button>
-              <button type="button" data-page="pendulum" aria-pressed="false" hidden>Pendulum</button>
-              <button type="button" data-page="lecture" aria-pressed="false" hidden>Class brief</button>
-            </div>
-            <div class="note-sheet">
-              <h2 id="notebook-title">Timing the trials</h2>
-              <label class="sr-only" for="demo-text">Edit the sample note</label>
-              <div id="note-blocks">
-                <textarea rows="4" spellcheck="false" readonly id="demo-text" aria-describedby="demo-help">The first trial took 10 minutes and the second took 5.
+            <div class="notebook-desk">
+              <aside class="library-rail" aria-label="Notebook pages" data-demo-control hidden>
+                <div class="library-section" id="personal-section" hidden>
+                  <p class="library-label">My notes</p>
+                  <div class="page-switcher" id="personal-list" role="group" aria-label="My notes"></div>
+                </div>
+                <div class="library-section">
+                  <p class="library-label">Examples</p>
+                  <div class="page-switcher" role="group" aria-label="Example notes">
+                    <button type="button" data-page="lab" aria-pressed="true">Lab notes</button>
+                    <button type="button" data-page="journal" aria-pressed="false">Journal</button>
+                    <button type="button" data-page="study" aria-pressed="false">Study cards</button>
+                    <button type="button" data-page="pendulum" aria-pressed="false" hidden>Pendulum</button>
+                    <button type="button" data-page="lecture" aria-pressed="false" hidden>Class brief</button>
+                  </div>
+                </div>
+              </aside>
+              <div class="document-pane">
+                <div class="note-sheet">
+                  <h2 id="notebook-title">Timing the trials</h2>
+                  <input type="text" id="personal-title" aria-label="Note title" placeholder="Untitled note" maxlength="120" autocomplete="off" hidden>
+                  <label class="sr-only" for="demo-text">Note text</label>
+                  <div id="note-blocks">
+                    <textarea rows="4" spellcheck="false" readonly id="demo-text" aria-describedby="demo-help">The first trial took 10 minutes and the second took 5.
 
 Total time (min): 10 plus 5</textarea>
+                  </div>
+                  <div class="suggestion-line" data-demo-control hidden>
+                    <span class="suggestion-caption" aria-live="polite" id="demo-hint"></span>
+                    <button class="accept-hint" id="accept-hint" type="button" disabled>Insert <kbd>Tab</kbd></button>
+                  </div>
+                </div>
+                <div class="page-foot" data-demo-control hidden>
+                  <button type="button" id="add-board" title="Insert a whiteboard at the cursor">＋ Whiteboard</button>
+                  <button type="button" id="export-page">Save .md <span aria-hidden="true">↓</span></button>
+                  <a id="return-to-workspace" href="#field-lab" hidden>Back to field lab ↗</a>
+                  <button type="button" id="reset-page" disabled>Reset page</button>
+                  <button type="button" id="delete-note" hidden>Delete note</button>
+                </div>
+                <p id="local-save-state" role="status" hidden></p>
               </div>
-              <div class="suggestion-line" data-demo-control hidden>
-                <span class="suggestion-caption" aria-live="polite" id="demo-hint"></span>
-                <button class="accept-hint" id="accept-hint" type="button" disabled>Insert <kbd>Tab</kbd></button>
-              </div>
-            </div>
-            <div class="page-foot" data-demo-control hidden>
-              <button type="button" id="add-board" title="Insert a whiteboard at the cursor">＋ Whiteboard</button>
-              <button type="button" id="export-page">Save .md <span aria-hidden="true">↓</span></button>
-              <a id="return-to-workspace" href="#field-lab" hidden>Back to field lab ↗</a>
-              <button type="button" id="reset-page" disabled>Reset page</button>
             </div>
           </div>
-          <p id="demo-help" data-demo-control hidden>Type <kbd>/whiteboard</kbd> and press Enter to draw between paragraphs. Tab accepts a writing suggestion. Save a copy to keep your work.</p>
+          <dialog id="notebook-window" aria-label="Expanded notebook"></dialog>
+          <p id="demo-help" data-demo-control hidden>Choose <strong>New note</strong> to save a personal note in this browser. Type <kbd>/whiteboard</kbd> and press Enter to draw on the page.</p>
           <noscript><p>Enable JavaScript to edit this sample in your browser.</p></noscript>
         </section>
       </div>

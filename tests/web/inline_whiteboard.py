@@ -11,7 +11,7 @@ from threading import Thread
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def check_draft(browser, url):
@@ -84,6 +84,107 @@ def check_workspace_capture(browser, url):
     page.close()
 
 
+def check_personal_notes(browser, url, narrow=False):
+    context = browser.new_context(viewport={"width": 390 if narrow else 1280, "height": 850},
+                                  reduced_motion="reduce" if narrow else "no-preference")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url + "/#notebook")
+    new = page.get_by_role("button", name="New note", exact=True)
+    title = page.get_by_role("textbox", name="Note title")
+    saved = page.locator("#local-save-state")
+    new.click()
+    expect(title).to_be_focused()
+    title.fill("Beam / trial")
+    title.press("Enter")
+    body = page.locator("#demo-text")
+    expect(body).to_be_focused()
+    body.fill("Support at each end.\n/whiteboard")
+    body.press("Enter")
+    page.get_by_role("button", name="Expand notebook", exact=True).click()
+    expect(page.get_by_role("dialog", name="Expanded notebook")).to_be_visible()
+    board = page.locator(".board-surface")
+    for key in ["Space", "ArrowRight", "ArrowDown", "Space", "Enter"]:
+        board.press(key)
+    below = page.locator("#note-blocks textarea").last
+    below.fill("Measure the deflection.")
+    below.evaluate("e => e.setSelectionRange(8, 11)")
+    points = page.locator(".board-lines polyline").get_attribute("points")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Expand notebook", exact=True)).to_be_focused()
+    expect(page.get_by_role("dialog", name="Expanded notebook")).to_have_count(0)
+    expect(saved).to_have_text("Saved in this browser")
+
+    new.click()
+    title.fill("Materials")
+    title.press("Enter")
+    body.fill("Use aluminium.")
+    expect(saved).to_have_text("Saved in this browser")
+    row = page.get_by_role("button", name="Beam / trial", exact=True)
+    row.click()
+    expect(below).to_have_value("Measure the deflection.")
+    assert below.evaluate("e => [e.selectionStart, e.selectionEnd]") == [8, 11]
+    row.press("Enter")
+    expect(below).to_be_focused()
+    assert page.locator(".board-lines polyline").get_attribute("points") == points
+    assert page.locator("#notebook").get_attribute("data-paper") == "ink"
+    page.reload()
+    expect(title).to_have_value("Beam / trial")
+    expect(body).to_have_value("Support at each end.")
+    expect(below).to_have_value("Measure the deflection.")
+    assert page.locator(".board-lines polyline").get_attribute("points") == points
+
+    with page.expect_download() as result:
+        page.locator("#export-page").click()
+    assert result.value.suggested_filename == "Beam - trial.zip"
+    with ZipFile(result.value.path()) as archive:
+        assert archive.read("Beam - trial.md").decode() == (
+            "# Beam / trial\n\nSupport at each end.\n\n"
+            "![Whiteboard 1](drawings/whiteboard-1.svg)\n\nMeasure the deflection.\n")
+        svg = ElementTree.fromstring(archive.read("drawings/whiteboard-1.svg"))
+        assert svg.find(".//{http://www.w3.org/2000/svg}polyline").get("points") == points
+    materials = page.get_by_role("button", name="Materials", exact=True)
+    row.press("ArrowUp")
+    expect(materials).to_be_focused()
+    expect(body).to_have_value("Use aluminium.")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#delete-note").click()
+    expect(materials).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#delete-note").click()
+    expect(materials).to_have_count(0)
+    expect(title).to_have_value("Beam / trial")
+    page.reload()
+    expect(title).to_have_value("Beam / trial")
+    expect(materials).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+    context.close()
+
+
+def check_concurrent_edits(browser, url):
+    context = browser.new_context()
+    one = context.new_page()
+    one.goto(url)
+    one.locator("#new-note").click()
+    one.locator("#personal-title").fill("Shared draft")
+    one.locator("#demo-text").fill("Original")
+    expect(one.locator("#local-save-state")).to_have_text("Saved in this browser")
+    two = context.new_page()
+    two.goto(url)
+    two.get_by_role("button", name="Shared draft", exact=True).click()
+    one.locator("#demo-text").fill("First tab's revision")
+    expect(one.locator("#local-save-state")).to_have_text("Saved in this browser")
+    two.locator("#demo-text").fill("Second tab's revision")
+    expect(two.locator("#local-save-state")).to_have_text("Saved in this browser")
+    two.get_by_role("button", name="Shared draft (another tab)", exact=True).click()
+    expect(two.locator("#demo-text")).to_have_value("First tab's revision")
+    two.get_by_role("button", name="Shared draft", exact=True).click()
+    expect(two.locator("#demo-text")).to_have_value("Second tab's revision")
+    context.close()
+
+
 if __name__ == "__main__":
     docs = Path(__file__).resolve().parents[2] / "docs"
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=docs)) as server:
@@ -94,6 +195,9 @@ if __name__ == "__main__":
                 url = f"http://127.0.0.1:{server.server_port}"
                 check_draft(browser, url)
                 check_workspace_capture(browser, url)
+                check_personal_notes(browser, url)
+                check_personal_notes(browser, url, narrow=True)
+                check_concurrent_edits(browser, url)
                 browser.close()
         finally:
             server.shutdown()

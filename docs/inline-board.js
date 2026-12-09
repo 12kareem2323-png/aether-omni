@@ -1,4 +1,4 @@
-function createInlineBoard() {
+function createInlineBoard(savedStrokes = []) {
   const board = document.querySelector("#inline-board-template").content.firstElementChild.cloneNode(true);
   const surface = board.querySelector(".board-surface");
   const lines = board.querySelector(".board-lines");
@@ -6,6 +6,13 @@ function createInlineBoard() {
   const undo = board.querySelector("[data-undo]");
   const remove = board.querySelector("[data-remove-board]");
   const help = board.querySelector(".board-help");
+  for (const points of savedStrokes) {
+    const line = document.createElementNS(surface.namespaceURI, "polyline");
+    line.setAttribute("points", points);
+    lines.append(line);
+  }
+  undo.disabled = undo.hidden = !lines.childElementCount;
+  remove.hidden = !undo.hidden;
   let stroke = null;
   let x = 300, y = 140;
 
@@ -41,6 +48,7 @@ function createInlineBoard() {
   }
 
   function finish() {
+    if (stroke) board.dispatchEvent(new Event("inkchange", {bubbles: true}));
     stroke = null;
     board.classList.remove("inking");
   }
@@ -92,6 +100,7 @@ function createInlineBoard() {
   undo.addEventListener("click", () => {
     finish();
     lines.lastElementChild?.remove();
+    board.dispatchEvent(new Event("inkchange", {bubbles: true}));
     undo.disabled = undo.hidden = !lines.childElementCount;
     remove.hidden = !undo.hidden;
     if (undo.hidden) remove.focus({preventScroll: true});

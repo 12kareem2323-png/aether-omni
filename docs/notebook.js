@@ -7,6 +7,20 @@ const heading = notebook.querySelector("#notebook-title");
 const accept = notebook.querySelector("#accept-hint");
 const hint = notebook.querySelector("#demo-hint");
 const reset = notebook.querySelector("#reset-page");
+const newNote = notebook.querySelector("#new-note");
+const titleInput = notebook.querySelector("#personal-title");
+const deleteNote = notebook.querySelector("#delete-note");
+const notebookWindow = notebook.querySelector("#notebook-window");
+const expandButton = notebook.querySelector("#expand-notebook");
+const paperStack = notebook.querySelector(".paper-stack");
+const rail = notebook.querySelector(".library-rail");
+const savedInk = new WeakMap();
+const personalList = notebook.querySelector("#personal-list");
+const localStatus = notebook.querySelector("#local-save-state");
+const motionSetting = matchMedia("(prefers-reduced-motion: reduce)");
+let library;
+let pageAnimation;
+let navigationCount = 0;
 
 const pages = {
   lab: { title: heading.textContent, text: editor.defaultValue },
@@ -18,6 +32,99 @@ const pages = {
 const drafts = new Map();
 let currentPage = "lab";
 let dismissed = false;
+
+function displayTitle(page) {
+  return page.title.trim() || "Untitled note";
+}
+
+function snapshotBlocks() {
+  return [...blocks.children].map(block => {
+    if (block.matches("textarea")) return block.value;
+    if (!savedInk.has(block) || block.classList.contains("inking")) {
+      savedInk.set(block, [...block.querySelectorAll(".board-lines polyline")].map(line => line.getAttribute("points")));
+    }
+    return savedInk.get(block);
+  });
+}
+
+function updateLibraryRow(key) {
+  const page = pages[key];
+  let button = personalList.querySelector('[data-page="' + key + '"]');
+  if (!button) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.dataset.page = key;
+    button.append(document.createElement("span"), document.createElement("small"));
+    personalList.prepend(button);
+  }
+  const title = displayTitle(page);
+  const preview = page.parts.find(part => typeof part === "string" && part.trim());
+  button.setAttribute("aria-label", title);
+  button.setAttribute("aria-pressed", String(currentPage === key));
+  button.title = title;
+  button.firstElementChild.textContent = title;
+  button.lastElementChild.textContent = preview?.trim().split("\n", 1)[0].slice(0, 100)
+    || (page.parts.length > 1 ? "Whiteboard" : "Empty note");
+  notebook.querySelector("#personal-section").hidden = false;
+}
+
+function installRecord(record) {
+  if (!/^note-[a-f0-9-]+$/i.test(record.id) || typeof record.title !== "string" ||
+      !Array.isArray(record.parts) || record.parts.length % 2 !== 1 ||
+      !record.parts.every((part, i) => i % 2 === 0 ? typeof part === "string" :
+        Array.isArray(part) && part.every(points => typeof points === "string"))) return;
+  pages[record.id] = {...record, personal: true, status: "Saved in this browser"};
+  updateLibraryRow(record.id);
+}
+
+function showSaveState() {
+  const page = pages[currentPage];
+  localStatus.hidden = !page.personal;
+  const message = page.personal ? page.status : "";
+  if (message !== localStatus.textContent) localStatus.textContent = message;
+}
+
+function persistCurrentNote() {
+  const key = currentPage, page = pages[key];
+  if (!page.personal) return;
+  page.parts = snapshotBlocks();
+  updateLibraryRow(key);
+  if (!library) {
+    page.status = "Tab only · Download a copy to keep this note";
+    showSaveState();
+    return;
+  }
+  const previous = page.revision;
+  const revision = crypto.randomUUID();
+  page.revision = revision;
+  page.status = "Saving…";
+  showSaveState();
+  const record = {id: key, title: page.title, created: page.created, revision, parts: page.parts};
+  writePersonalNote(library, record, previous).then(preserved => {
+    if (preserved) installRecord(preserved);
+    if (page.revision === revision) page.status = "Saved in this browser";
+  }).catch(() => {
+    if (page.revision === revision) page.status = "Couldn’t save here · Download a copy";
+  }).finally(() => { if (key === currentPage) showSaveState(); });
+}
+
+function rememberOpenNote(key) {
+  try {
+    if (pages[key].personal) sessionStorage.setItem("aether-omni.open-note", key);
+    else sessionStorage.removeItem("aether-omni.open-note");
+  } catch { /* Downloads and in-tab navigation still work. */ }
+}
+
+async function loadLibrary() {
+  try {
+    library = await openNoteLibrary();
+    const records = await readPersonalNotes(library);
+    records.sort((a, b) => a.created - b.created).forEach(installRecord);
+    const last = sessionStorage.getItem("aether-omni.open-note");
+    if (!navigationCount && !notebook.matches(":focus-within") && pages[last]?.personal) switchPage(last);
+  } catch { /* When browser storage is unavailable, new notes can still be exported. */ }
+  newNote.disabled = false;
+}
 
 function suggestion(text) {
   // Only the current line participates. The browser demonstrates a small set
@@ -66,11 +173,12 @@ function currentSuggestion() {
 function renderHint() {
   const board = boardCommand();
   const next = currentSuggestion();
+  hint.parentElement.hidden = !!pages[currentPage].personal && !board && !next;
   const label = board ? "Insert an inline whiteboard" : next ? "Suggestion: " + next.insert.trim() : "Try /whiteboard, /today or 10 plus 5.";
   if (hint.textContent !== label) hint.textContent = label;
   accept.querySelector("kbd").textContent = board ? "Enter" : "Tab";
   accept.disabled = !board && !next;
-  reset.disabled = blocks.childElementCount === 1 && editor.value === pages[currentPage].text;
+  reset.disabled = pages[currentPage].personal || blocks.childElementCount === 1 && editor.value === pages[currentPage].text;
 }
 
 function makeEditor(text, first = false) {
@@ -126,6 +234,7 @@ function insertBoard() {
   dismissed = false;
   updateLayout();
   renderHint();
+  persistCurrentNote();
   const surface = board.querySelector(".board-surface");
   surface.focus({preventScroll: true});
   board.scrollIntoView({block: "nearest", behavior: "instant"});
@@ -137,6 +246,7 @@ function insertSuggestion() {
   if (!next) return;
   const end = editor.value.length;
   editor.setRangeText(next.insert, end - next.remove, end, "end");
+  persistCurrentNote();
   editor.focus({preventScroll: true});
   fitEditor(editor);
   renderHint();
@@ -145,7 +255,15 @@ function insertSuggestion() {
 function showPage(key) {
   currentPage = key;
   dismissed = false;
-  heading.textContent = pages[key].title;
+  const page = pages[key];
+  heading.textContent = displayTitle(page);
+  heading.classList.toggle("sr-only", !!page.personal);
+  titleInput.hidden = !page.personal;
+  titleInput.value = page.personal ? page.title : "";
+  reset.hidden = !!page.personal;
+  deleteNote.hidden = !page.personal;
+  notebook.classList.toggle("personal-page", !!page.personal);
+  notebook.querySelector('label[for="demo-text"]').textContent = page.personal ? "Note text" : "Edit the sample note";
   const back = notebook.querySelector("#return-to-workspace");
   back.hidden = !pages[key].source;
   if (!back.hidden) {
@@ -154,20 +272,49 @@ function showPage(key) {
   }
   const draft = drafts.get(key);
   drafts.delete(key);
-  blocks.replaceChildren(...(draft ?? [makeEditor(pages[key].text, true)]));
-  editor = blocks.firstElementChild;
-  editor.setSelectionRange(editor.value.length, editor.value.length);
+  const content = draft ?? (page.personal ? page.parts.map((part, i) =>
+    typeof part === "string" ? makeEditor(part, i === 0) : createInlineBoard(part)
+  ) : [makeEditor(page.text, true)]);
+  blocks.replaceChildren(...content);
+  if (page.personal) blocks.firstElementChild.placeholder = "Start writing, or type /whiteboard to draw…";
+  const position = page.position;
+  editor = blocks.children[position?.index ?? 0] ?? blocks.firstElementChild;
+  if (!editor.matches("textarea")) editor = blocks.firstElementChild;
+  editor.setSelectionRange(position?.start ?? editor.value.length, position?.end ?? editor.value.length, position?.direction);
   for (const button of notebook.querySelectorAll("[data-page]")) {
     button.setAttribute("aria-pressed", String(button.dataset.page === key));
   }
+  const activeRow = rail.querySelector('[aria-pressed="true"]');
+  if (activeRow) {
+    // Scroll only the library so switching pages never pulls the website away.
+    const row = activeRow.getBoundingClientRect(), box = rail.getBoundingClientRect();
+    const offset = (start, end, low, high) => start < low ? start - low : Math.max(0, end - high);
+    rail.scrollBy(offset(row.left, row.right, box.left, box.right), offset(row.top, row.bottom, box.top, box.bottom));
+  }
   updateLayout();
+  if (position) editor.scrollTop = position.scrollTop;
   renderHint();
+  showSaveState();
 }
 
 function switchPage(key) {
   if (currentPage === key) return;
-  drafts.set(currentPage, [...blocks.children]);
+  const leaving = pages[currentPage];
+  blocks.querySelector(".inking .board-surface")?.blur();
+  leaving.position = {index: [...blocks.children].indexOf(editor), start: editor.selectionStart,
+    end: editor.selectionEnd, direction: editor.selectionDirection, scrollTop: editor.scrollTop};
+  if (leaving.personal) {
+    if (blocks.querySelector(".inking")) persistCurrentNote();
+  } else drafts.set(currentPage, [...blocks.children]);
+  navigationCount++;
   showPage(key);
+  rememberOpenNote(key);
+  pageAnimation?.cancel();
+  if (!motionSetting.matches) {
+    pageAnimation = notebook.querySelector(".note-sheet").animate?.(
+      [{opacity: .48, transform: "translateX(10px)"}, {opacity: 1, transform: "none"}],
+      {duration: 220, easing: "cubic-bezier(.2,.8,.2,1)"});
+  }
 }
 
 function appendNotebookEntry(key, entry) {
@@ -204,13 +351,10 @@ notebook.addEventListener("click", event => {
     updateLayout();
     editor.focus({preventScroll: true});
     renderHint();
+    persistCurrentNote();
   }
   if (button.dataset.page && button.dataset.page !== currentPage) {
     switchPage(button.dataset.page);
-    if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-      heading.animate?.([{opacity: .55, transform: "translateY(3px)"}, {opacity: 1, transform: "none"}],
-        {duration: 160, easing: "ease-out"});
-    }
   }
   if (button.dataset.theme) {
     notebook.dataset.paper = button.dataset.theme;
@@ -220,16 +364,39 @@ notebook.addEventListener("click", event => {
   }
 });
 
+rail.addEventListener("keydown", event => {
+  const button = event.target.closest("[data-page]");
+  if (!button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === "Enter" && currentPage === button.dataset.page) {
+    event.preventDefault();
+    editor.focus({preventScroll: true});
+    return;
+  }
+  const steps = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1};
+  if (!Object.hasOwn(steps, event.key)) return;
+  event.preventDefault();
+  const rows = [...rail.querySelectorAll("[data-page]:not([hidden])")];
+  const next = rows[(rows.indexOf(button) + steps[event.key] + rows.length) % rows.length];
+  switchPage(next.dataset.page);
+  next.focus({preventScroll: true});
+});
+
 blocks.addEventListener("focusin", event => {
   if (!event.target.matches("textarea")) return;
   if (editor !== event.target) dismissed = false;
   editor = event.target;
   renderHint();
 });
+blocks.addEventListener("inkchange", event => {
+  savedInk.delete(event.target);
+  persistCurrentNote();
+});
 blocks.addEventListener("input", event => {
   if (!event.target.matches("textarea")) return;
   editor = event.target;
   dismissed = false;
+  pageAnimation?.cancel();
+  persistCurrentNote();
   fitEditor(editor);
   renderHint();
 });
@@ -271,12 +438,86 @@ accept.addEventListener("click", insertSuggestion);
 notebook.querySelector("#add-board").addEventListener("click", insertBoard);
 reset.addEventListener("click", () => {
   drafts.delete(currentPage);
+  delete pages[currentPage].position;
   showPage(currentPage);
   editor.focus({preventScroll: true});
 });
 
+newNote.addEventListener("click", () => {
+  const key = "note-" + crypto.randomUUID();
+  pages[key] = {personal: true, created: Date.now(), title: "", parts: [""], status: ""};
+  updateLibraryRow(key);
+  switchPage(key);
+  persistCurrentNote();
+  titleInput.focus({preventScroll: true});
+});
+
+function setExpandLabel(label) {
+  expandButton.setAttribute("aria-label", label);
+  expandButton.title = label;
+}
+
+expandButton.addEventListener("click", () => {
+  if (notebookWindow.open) {
+    notebookWindow.close();
+    return;
+  }
+  // Move the existing editor so its selection, ink and undo state stay intact.
+  notebookWindow.append(paperStack);
+  setExpandLabel("Collapse notebook");
+  notebookWindow.showModal();
+  expandButton.focus({preventScroll: true});
+});
+notebookWindow.addEventListener("close", () => {
+  notebookWindow.before(paperStack);
+  setExpandLabel("Expand notebook");
+  expandButton.focus({preventScroll: true});
+});
+notebook.querySelector("#return-to-workspace").addEventListener("click", () => {
+  if (notebookWindow.open) notebookWindow.close();
+});
+
+titleInput.addEventListener("input", () => {
+  pages[currentPage].title = titleInput.value;
+  heading.textContent = displayTitle(pages[currentPage]);
+  pageAnimation?.cancel();
+  persistCurrentNote();
+});
+titleInput.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    blocks.firstElementChild.focus();
+  }
+});
+
+deleteNote.addEventListener("click", async () => {
+  const key = currentPage, page = pages[key];
+  if (!page.personal || !window.confirm('Delete “' + displayTitle(page) + '” from this browser?')) return;
+  // Switch first. Further typing can only target the next note.
+  const row = personalList.querySelector('[data-page="' + key + '"]');
+  const next = row.nextElementSibling ?? row.previousElementSibling;
+  switchPage(next?.dataset.page ?? "lab");
+  row.remove();
+  notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
+  delete pages[key];
+  (next ?? newNote).focus({preventScroll: true});
+  if (library) {
+    try {
+      const preserved = await writePersonalNote(library, {id: key}, page.revision, true);
+      if (preserved) installRecord(preserved);
+    } catch {
+      pages[key] = page;
+      page.status = "Couldn’t delete this note from browser storage";
+      updateLibraryRow(key);
+    }
+  }
+});
+motionSetting.addEventListener("change", () => { if (motionSetting.matches) pageAnimation?.cancel(); });
+window.addEventListener("pagehide", () => { if (blocks.querySelector(".inking")) persistCurrentNote(); });
+
 save.addEventListener("click", async () => {
-  const title = pages[currentPage].title;
+  const title = displayTitle(pages[currentPage]);
+  const stem = safeNoteFilename(title);
   const files = [];
   const parts = [...blocks.children].map(block => {
     if (block.matches("textarea")) return block.value;
@@ -287,14 +528,15 @@ save.addEventListener("click", async () => {
   });
   const markdown = "# " + title + "\n\n" + parts.join("\n\n") + "\n";
   let file = new Blob([markdown], {type: "text/markdown;charset=utf-8"});
-  let filename = title + ".md";
+  let filename = stem + ".md";
   if (files.length) {
     save.disabled = true;
     try {
       const {downloadZip} = await import("./assets/client-zip-2.5.0/index.js");
       file = await downloadZip([{name: filename, input: markdown}, ...files]).blob();
-      filename = title + ".zip";
+      filename = stem + ".zip";
     } catch {
+      hint.parentElement.hidden = false;
       hint.textContent = "The drawings could not be packaged. Your page is still here. Try saving again.";
       return;
     } finally {
@@ -313,3 +555,4 @@ save.addEventListener("click", async () => {
 
 for (const control of notebook.querySelectorAll("[data-demo-control]")) control.hidden = false;
 showPage(currentPage);
+loadLibrary();
