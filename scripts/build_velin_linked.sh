@@ -10,7 +10,7 @@ sdk="${AETHER_MAC_SDK:-$(xcrun --show-sdk-path --sdk macosx)}"
 if [[ -z "${AETHER_MAC_SDK:-}" && "$(xcode-select -p)" == */CommandLineTools && -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]]; then
   sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
-args=(-sdk "$sdk" -target "$(uname -m)-apple-macos15.0" -swift-version 5 -O -parse-as-library)
+args=(-sdk "$sdk" -target "${AETHER_MAC_ARCH:-$(uname -m)}-apple-macos15.0" -swift-version 5 -O -parse-as-library)
 # The companion and the inline editor both load this exact library.
 swiftc "${args[@]}" -whole-module-optimization -emit-library -emit-module -module-name VelinLinked \
   -emit-module-path "$build/VelinLinked.swiftmodule" -Xlinker -install_name -Xlinker @rpath/libVelinLinked.dylib \

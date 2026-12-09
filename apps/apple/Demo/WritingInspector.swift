@@ -36,7 +36,7 @@ enum PagePaper: String, CaseIterable {
   case automatic = "System", warm = "Paper", midnight = "Ink"
   func appearance(dark: Bool, theme: NoteTheme? = nil) -> (paper: Color, ink: Color) {
     switch self {
-    case .automatic: (theme?.paper ?? Color(nsColor: .textBackgroundColor), theme?.ink ?? .primary)
+    case .automatic: (theme?.paper ?? NotebookPalette.paper, theme?.ink ?? NotebookPalette.ink)
     case .warm: dark ? (Color(red: 0.16, green: 0.14, blue: 0.12), Color(red: 0.96, green: 0.89, blue: 0.78))
       : (Color(red: 0.98, green: 0.96, blue: 0.91), Color(red: 0.21, green: 0.17, blue: 0.13))
     case .midnight: (Color(red: 0.09, green: 0.12, blue: 0.17), Color(red: 0.90, green: 0.93, blue: 0.96))

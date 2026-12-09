@@ -22,6 +22,9 @@ import Foundation
     let catalog = try NoteFiles.catalog(root)
     precondition(catalog.notes.count == 2 && catalog.folders.count == 1)
     precondition(catalog.notes.contains { $0.title == "Torque" })
+    let cached = Dictionary(uniqueKeysWithValues: catalog.notes.map { ($0.url, $0) })
+    let warm = try NoteFiles.catalog(root, previous: cached)
+    precondition(warm.notes.allSatisfy { $0.catalogStamp != nil && $0.catalogStamp == cached[$0.url]?.catalogStamp })
     let revised = source + "\nWorked example."
     let saved = try NoteFiles.save(first, in: root, text: revised, expected: bytes)
     precondition(saved == Data(revised.utf8))
@@ -31,6 +34,8 @@ import Foundation
       _ = try NoteFiles.save(first, in: root, text: revised + " another draft", expected: bytes)
       fatalError("External change was overwritten")
     } catch NoteFileError.changed {}
+    let refreshed = try NoteFiles.catalog(root, previous: cached)
+    precondition(refreshed.notes.first { NoteFiles.canonical($0.url) == NoteFiles.canonical(first) }?.title == "Renamed externally")
     let retained = try Data(contentsOf: first)
     precondition(retained == externalEdit)
     let copy = try NoteFiles.create(root, in: physics, name: "Recovered note", text: revised)

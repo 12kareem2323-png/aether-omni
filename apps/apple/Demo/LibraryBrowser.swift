@@ -20,21 +20,26 @@ struct LibraryFolderBranch: Identifiable {
 struct LibraryBrowser: View {
   @ObservedObject var session: NotesSession
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @AppStorage("AetherNotes.libraryCards") private var useCards = true
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 25) {
         HStack(alignment: .center, spacing: 14) {
-          Image(systemName: session.folder == nil ? "books.vertical" : "folder")
+          Group {
+            if let emblem = session.vaultStyle.theme?.emblem { Text(emblem) }
+            else { Image(systemName: session.folder == nil ? "books.vertical" : "folder") }
+          }
             .font(.title2.weight(.medium)).foregroundStyle(session.vaultStyle.effectiveAccent)
             .frame(width: 52, height: 52)
             .background(session.vaultStyle.effectiveAccent.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
           VStack(alignment: .leading, spacing: 4) {
             Text(session.folder?.lastPathComponent ?? session.vault?.lastPathComponent ?? "Library")
-              .font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text(session.libraryNotes.count == 1 ? "1 document" : "\(session.libraryNotes.count) documents")
-              .foregroundStyle(.secondary)
+              .font(.system(.largeTitle, design: session.vaultStyle.theme?.typeface.design ?? .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            if session.isIndexing { ProgressView("Indexing notes…").controlSize(.small) }
+            else { Text(session.libraryNotes.count == 1 ? "1 document" : "\(session.libraryNotes.count) documents")
+              .foregroundStyle(.secondary) }
           }
           Spacer(minLength: 0)
           Button("Themes", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
@@ -127,7 +132,7 @@ struct LibraryBrowser: View {
             }
           }
           Text(note.title).font(.system(.headline, design: session.vaultStyle.theme?.typeface.design ?? .default)).lineLimit(2)
-          if !note.summary.isEmpty {
+          if showExcerpts && !note.summary.isEmpty {
             Text(note.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
           }
           Spacer(minLength: 4)
@@ -139,10 +144,14 @@ struct LibraryBrowser: View {
         .multilineTextAlignment(.leading)
       } else {
         HStack {
-          Label(
-            note.title, systemImage: session.pins.contains(note.url.path) ? "star.fill" : "doc.text"
-          )
-          .font(.subheadline).lineLimit(1)
+          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : "doc.text")
+            .foregroundStyle(session.vaultStyle.effectiveAccent)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(note.title).font(.subheadline.weight(.medium)).lineLimit(1)
+            if showExcerpts && !note.summary.isEmpty {
+              Text(note.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+          }
           Spacer()
           Text(note.modified.formatted(date: .abbreviated, time: .omitted))
             .font(.caption).foregroundStyle(.secondary)

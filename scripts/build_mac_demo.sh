@@ -17,14 +17,22 @@ sdk="${AETHER_MAC_SDK:-$(xcrun --show-sdk-path --sdk macosx)}"
 if [[ -z "${AETHER_MAC_SDK:-}" && "$(xcode-select -p)" == */CommandLineTools && -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]]; then
   sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
+architecture="${AETHER_MAC_ARCH:-$(uname -m)}"
+case "$architecture" in arm64) rust_arch=aarch64 ;; x86_64) rust_arch=x86_64 ;; *) echo "Unsupported Mac CPU: $architecture" >&2; exit 2 ;; esac
 profile="${AETHER_CARGO_PROFILE:-release}"
 case "$profile" in release) subdir=release ;; dev) subdir=debug ;; *) echo "Use release or dev profile" >&2; exit 2 ;; esac
 cargo build --workspace --locked --profile "$profile" --features bindgen
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')"
 artifacts="$target_dir/$subdir"
+native_artifacts="$artifacts"
+if [[ "$architecture" != "$(uname -m)" ]]; then
+  cargo build -p aether-core --lib --locked --profile "$profile" --target "$rust_arch-apple-darwin"
+  artifacts="$target_dir/$rust_arch-apple-darwin/$subdir"
+  build_dir="$build_dir/$architecture"
+fi
 bindings="$build_dir/bindings"
 mkdir -p "$bindings"
-"$artifacts/uniffi-bindgen" generate --language swift --no-format --out-dir "$bindings" "$artifacts/libaether_core.dylib"
+"$native_artifacts/uniffi-bindgen" generate --language swift --no-format --out-dir "$bindings" "$native_artifacts/libaether_core.dylib"
 bundle="$staging/Aether Omni.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$bundle/Contents/Resources"
 cp apps/apple/Demo/Resources/AetherOmni.icns "$bundle/Contents/Resources/"
@@ -34,7 +42,7 @@ codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
 ditto apps/apple/Demo/Resources/Obsidian "$bundle/Contents/Resources/Obsidian"
 python3 scripts/stage_mac_assistant.py "$bundle/Contents/Resources"
 scripts/build_velin_linked.sh "$bundle" "$build_dir/velin"
-swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$(uname -m)-apple-macos15.0" \
+swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$architecture-apple-macos15.0" \
   -I "$build_dir/velin" -lVelinLinked -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
   -L "$bundle/Contents/Frameworks" -laether_core -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
@@ -47,8 +55,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.9.0</string>
-<key>CFBundleVersion</key><string>20</string>
+<key>CFBundleShortVersionString</key><string>0.9.2</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Record audio when you start a class session.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>

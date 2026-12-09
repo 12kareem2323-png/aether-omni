@@ -16,6 +16,8 @@ private struct DesktopMaterial: NSViewRepresentable {
 
 struct WorkspaceBackdrop: View {
   var frosted = false
+  @AppStorage("AetherNotes.windowReflections") private var reflections = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.noteTheme) private var theme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
@@ -27,7 +29,16 @@ struct WorkspaceBackdrop: View {
       } else {
         DesktopMaterial(frosted: frosted)
       }
-    }.overlay { if let theme, contrast != .increased { theme.accent.opacity(frosted ? 0.09 : 0.13) } }
+    }.overlay {
+      if contrast != .increased {
+        if let theme { theme.accent.opacity(frosted ? 0.09 : 0.13) }
+        else { NotebookPalette.chrome.opacity(frosted ? 0.64 : 0.84) }
+      }
+    }.overlay {
+      if frosted && reflections && !reduceMotion && !reduceTransparency && contrast != .increased {
+        WindowReflection(tint: theme?.accent ?? NotebookPalette.accent)
+      }
+    }
       .accessibilityHidden(true).allowsHitTesting(false)
   }
 }
@@ -66,5 +77,48 @@ private struct WorkspaceGlassSurface: ViewModifier {
         .background(.regularMaterial, in: shape)
         .overlay { shape.strokeBorder(.separator).allowsHitTesting(false) }
     }
+  }
+}
+
+/// Reposition one translucent highlight when AppKit moves the window between
+/// screens. There is no display link or idle animation.
+private struct WindowReflection: NSViewRepresentable {
+  let tint: Color
+  final class Surface: NSView {
+    let light = CAGradientLayer()
+    override init(frame: NSRect) {
+      super.init(frame: frame)
+      wantsLayer = true
+      light.type = .radial
+      layer?.addSublayer(light)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+      if let window { NotificationCenter.default.removeObserver(self, name: nil, object: window) }
+      super.viewWillMove(toWindow: newWindow)
+      if let newWindow {
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+          NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: name, object: newWindow)
+        }
+      }
+    }
+    override func layout() { super.layout(); reposition() }
+    @objc func reposition() {
+      guard let window, let screen = window.screen?.visibleFrame, screen.width > 0, screen.height > 0 else { return }
+      let x = (window.frame.midX - screen.minX) / screen.width
+      let y = (window.frame.midY - screen.minY) / screen.height
+      CATransaction.begin(); CATransaction.setDisableActions(true)
+      light.frame = bounds
+      light.startPoint = CGPoint(x: 0.10 + x * 0.65, y: 0.36 + y * 0.54)
+      light.endPoint = CGPoint(x: light.startPoint.x + 0.85, y: light.startPoint.y + 0.65)
+      CATransaction.commit()
+    }
+  }
+  func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
+  func updateNSView(_ view: Surface, context: Context) {
+    let color = NSColor(tint).usingColorSpace(.sRGB) ?? .systemPurple
+    view.light.colors = [color.withAlphaComponent(0.15).cgColor, color.withAlphaComponent(0).cgColor]
+    view.reposition()
   }
 }

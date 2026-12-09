@@ -6,6 +6,8 @@ struct WritingDesk: View {
   @AppStorage private var typeface: PageTypeface
   @AppStorage private var paper: PagePaper
   @AppStorage private var wide: Bool
+  @AppStorage("AetherNotes.showTabs") private var showTabs = true
+  @State private var compactTools = false
   @Namespace private var selectionMotion
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var scheme
@@ -23,10 +25,22 @@ struct WritingDesk: View {
     GeometryReader { available in
       HStack(spacing: 0) {
         writingPage.frame(minWidth: 0, maxWidth: .infinity)
-        if session.inspectorOpen && !session.writingFocus {
+        if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
           Divider()
           WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
             .frame(width: min(258, max(212, available.size.width * 0.29)))
+        }
+      }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if session.inspectorOpen && !session.writingFocus && available.size.width < 610 {
+          HStack {
+            Button("Page Tools", systemImage: "slider.horizontal.3") { compactTools.toggle() }
+              .popover(isPresented: $compactTools) {
+                WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
+                  .frame(width: 245, height: min(420, max(250, available.size.height - 80)))
+              }
+            Spacer()
+          }.padding(9).background(.bar)
         }
       }
       .frame(width: available.size.width, height: available.size.height, alignment: .leading)
@@ -36,7 +50,7 @@ struct WritingDesk: View {
   private var writingPage: some View {
     let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
     return VStack(spacing: 0) {
-      if session.openPages.count > 1 && !session.writingFocus {
+      if showTabs && session.openPages.count > 1 && !session.writingFocus {
         ScrollViewReader { proxy in
           ScrollView(.horizontal) {
             HStack(spacing: 5) {

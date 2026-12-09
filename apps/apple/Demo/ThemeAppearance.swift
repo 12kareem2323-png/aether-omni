@@ -1,7 +1,7 @@
 import SwiftUI
 
-extension NoteTheme {
-  private func color(_ light: UInt32, _ dark: UInt32) -> Color {
+enum NotebookPalette {
+  static func color(_ light: UInt32, _ dark: UInt32) -> Color {
     Color(nsColor: NSColor(name: nil) { appearance in
       let code = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
       return NSColor(srgbRed: CGFloat((code >> 16) & 255) / 255,
@@ -9,9 +9,16 @@ extension NoteTheme {
                      blue: CGFloat(code & 255) / 255, alpha: 1)
     })
   }
-  var paper: Color { color(design.lightPaper, design.darkPaper) }
-  var ink: Color { color(design.lightInk, design.darkInk) }
-  var accent: Color { color(design.lightAccent, design.darkAccent) }
+  static let paper = color(0xFFFBF1, 0x24232D)
+  static let ink = color(0x302C32, 0xF4EDFF)
+  static let accent = color(0x684574, 0xDFC5FF)
+  static let chrome = color(0xEEE7EF, 0x27232F)
+}
+
+extension NoteTheme {
+  var paper: Color { NotebookPalette.color(design.lightPaper, design.darkPaper) }
+  var ink: Color { NotebookPalette.color(design.lightInk, design.darkInk) }
+  var accent: Color { NotebookPalette.color(design.lightAccent, design.darkAccent) }
   var typeface: PageTypeface {
     switch design.face { case .sans: .system; case .serif: .serif; case .mono: .mono; case .round: .round }
   }
@@ -25,7 +32,7 @@ extension EnvironmentValues {
   }
 }
 extension VaultStyle {
-  var effectiveAccent: Color { accent == .system ? theme?.accent ?? .accentColor : accent.color }
+  var effectiveAccent: Color { accent == .system ? theme?.accent ?? NotebookPalette.accent : accent.color }
 }
 
 struct PaperRuling: View {

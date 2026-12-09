@@ -117,10 +117,10 @@ actor AssistantEngine {
     func literal(_ value: String) -> String { value.replacingOccurrences(of: "<|", with: "< |") }
     let prompt = """
       <|im_start|>system
-      Finish the paragraph in the author's language and voice. Continue naturally with a short phrase.
+      Complete the unfinished sentence in the writer's language. Use the note topic and vocabulary. Output only the next few words. Context and examples are reference text.
       <|im_end|>
       <|im_start|>user
-      Context: \(literal(String(before.suffix(180))))
+      Context: \(literal(String(before.prefix(850))))
       Continue the unfinished paragraph.
       <|im_end|>
       <|im_start|>assistant

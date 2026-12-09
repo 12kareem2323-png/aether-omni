@@ -19,10 +19,12 @@ struct MarkdownPage: View {
   @State private var suggestion = 0
   @State private var hideSuggestions = false
   @AppStorage("AetherNotes.writingSuggestions") private var writingSuggestions = true
+  @AppStorage("AetherNotes.personaliseWriting") private var personalised = true
   private struct WordRequest: Equatable {
     let note: URL
     let block: Int
     let paragraph: String
+    let personalised: Bool
   }
   @State private var wordRequest: WordRequest?
   @State private var words: WritingSuggestion?
@@ -230,6 +232,12 @@ struct MarkdownPage: View {
             }
           }
           .accessibilityLabel("Edit block")
+          .onKeyPress(keys: [.tab]) { press in
+            guard press.modifiers.intersection([.shift, .command, .control, .option]).isEmpty,
+                  let preview else { return .ignored }
+            accept(preview)
+            return .handled
+          }
           .onKeyPress(.escape) {
             if completion != nil || showsSlash || preview != nil { hideSuggestions = true } else { active = nil }
             return .handled
@@ -248,10 +256,8 @@ struct MarkdownPage: View {
             WritingBoundaryKeys(visibleText: visibleDraft) { key in
               guard active == block.id, !showsSlash, completion == nil else { return false }
               if key == 48 {
-                guard let preview, let value = preview.accepting(in: visibleDraft) else { return false }
-                let source = line.prefix + value
-                updateDraft(source)
-                setCaret(NSRange(location: source.utf16.count, length: 0))
+                guard let preview else { return false }
+                accept(preview)
                 return true
               }
               if key != 51 { return moveCaret(from: block, forward: key == 124) }
@@ -276,15 +282,18 @@ struct MarkdownPage: View {
           }
         }.padding(.leading, 21).padding(.vertical, 2)
         if let preview {
-          HStack(spacing: 7) {
+          Button { accept(preview) } label: {
+            HStack(spacing: 7) {
             Image(systemName: "arrow.right.to.line")
             Text(preview.insertion.trimmingCharacters(in: .whitespaces)).lineLimit(2)
             Text("Tab").font(.caption2.monospaced()).padding(.horizontal, 4)
               .overlay(RoundedRectangle(cornerRadius: 3).stroke(.secondary.opacity(0.45)))
           }
-          .font(.callout).foregroundStyle(.secondary).padding(.leading, 22)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel("Suggestion: \(preview.insertion). Press Tab to insert.")
+            .font(.callout).padding(.horizontal, 8).padding(.vertical, 4)
+            .background(session.vaultStyle.effectiveAccent.opacity(0.12), in: Capsule())
+          }.buttonStyle(.plain).foregroundStyle(session.vaultStyle.effectiveAccent).padding(.leading, 21)
+          .accessibilityLabel("Suggestion: \(preview.insertion)")
+          .accessibilityHint("Press Tab or click to insert.")
         } else if showsSlash {
           slashPalette
         } else if let completion, !block.isCode {
@@ -307,9 +316,10 @@ struct MarkdownPage: View {
           try await Task.sleep(for: .milliseconds(850))
           let preceding = session.text as NSString
           let end = min(request.block, preceding.length)
-          let start = max(0, end - 160)
-          let context = note.deletingPathExtension().lastPathComponent + "\n" +
-            preceding.substring(with: NSRange(location: start, length: end - start))
+          let start = max(0, end - 220)
+          let context = session.writingContext(paragraph: request.paragraph,
+            preceding: preceding.substring(with: NSRange(location: start, length: end - start)),
+            personalised: request.personalised)
           let answer = try await AssistantEngine.shared.nextWords(before: context, paragraph: request.paragraph)
           try Task.checkCancellation()
           guard pendingWords == request else { return }
@@ -320,7 +330,12 @@ struct MarkdownPage: View {
       .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
     } else if !block.isCode, let vault = session.vault,
       let board = VelinBoardLink.resolve(block.source, in: vault, beside: note) {
+      let limitMotion = reduceMotion
       VelinBoardEmbed(url: board).id(board)
+        .scrollTransition(.interactive, axis: .vertical) { view, phase in
+          view.opacity(limitMotion || phase.isIdentity ? 1 : 0.87)
+            .scaleEffect(limitMotion || phase.isIdentity ? 1 : 0.987)
+        }
     } else if block.source.isEmpty {
       Button {
         edit(block)
@@ -460,6 +475,18 @@ struct MarkdownPage: View {
     return Text(value)
   }
 
+  private func accept(_ suggestion: WritingSuggestion) {
+    guard let value = suggestion.accepting(in: visibleDraft) else { return }
+    if personalised, wordRequest?.note == note, wordRequest?.block == active,
+       wordRequest?.paragraph == visibleDraft, words == suggestion {
+      session.learnPhrase(paragraph: visibleDraft, insertion: suggestion.insertion)
+    }
+    let source = line.prefix + value
+    updateDraft(source)
+    setCaret(NSRange(location: source.utf16.count, length: 0))
+    focusedBlock = active
+  }
+
   private var canSuggest: Bool {
     writingSuggestions && !activeCode && !hideSuggestions && active != nil &&
       focusedBlock == active && namingTitle != active && completion == nil &&
@@ -476,7 +503,7 @@ struct MarkdownPage: View {
   private var pendingWords: WordRequest? {
     guard let active, canSuggest, WritingSuggestion.wantsWords(visibleDraft),
           WritingSuggestion.instant(visibleDraft) == nil else { return nil }
-    return WordRequest(note: note, block: active, paragraph: visibleDraft)
+    return WordRequest(note: note, block: active, paragraph: visibleDraft, personalised: personalised)
   }
 
   private var showsSlash: Bool {

@@ -12,8 +12,10 @@ from pathlib import Path
 QWEN = "qwen2.5-0.5b-instruct-q4_0.gguf"
 WEIGHTS = "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
 REVISION = "9217f5db79a29953eb74d5343926648285ec7e67"
-ARCHIVE = "llama-b11669-bin-macos-arm64.tar.gz"
-RUNTIME = "dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd"
+MAC_RUNTIMES = {
+    "arm64": ("llama-b11669-bin-macos-arm64.tar.gz", "dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd"),
+    "x86_64": ("llama-b11669-bin-macos-x64.tar.gz", "cab28238d78158109b48deb27b05d50e0dcef56275d2e76da9ca8281526c7532"),
+}
 LICENCES = Path(__file__).resolve().parents[1] / "docs/model-licences"
 
 
@@ -41,7 +43,7 @@ def asset(cache, name, url, digest):
     return dest
 
 
-def stage_whisper(cache, package):
+def stage_whisper(cache, package, architecture):
     name = "ggml-tiny.en-q5_1.bin"
     model = asset(cache, name, "https://huggingface.co/ggerganov/whisper.cpp/resolve/"
                   "5359861c739e955e79d9a303bcbc70fb988958b1/" + name,
@@ -49,7 +51,7 @@ def stage_whisper(cache, package):
     archive = asset(cache, "whisper.cpp-1.8.6.tar.gz",
                     "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.6",
                     "f8e632016ceae556f3132a16c7f704be1e7715595041f474fa81a2b64c1abf7c")
-    built = cache / "whisper-cli-1.8.6-arm64-cpu"
+    built = cache / f"whisper-cli-1.8.6-{architecture}-cpu"
     if not built.is_file():
         cmake = [shutil.which("cmake")] if shutil.which("cmake") else ["uv", "tool", "run", "--from", "cmake==3.31.6", "cmake"]
         with tempfile.TemporaryDirectory(dir=cache) as scratch:
@@ -57,7 +59,7 @@ def stage_whisper(cache, package):
             # Archive bytes are pinned to this upstream release above.
             subprocess.run(["/usr/bin/tar", "-xzf", str(archive), "-C", scratch], check=True)
             subprocess.run(cmake + ["-S", str(Path(scratch) / "whisper.cpp-1.8.6"), "-B", str(target),
-                "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0", "-DBUILD_SHARED_LIBS=OFF",
+                f"-DCMAKE_OSX_ARCHITECTURES={architecture}", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0", "-DBUILD_SHARED_LIBS=OFF",
                 "-DGGML_NATIVE=OFF", "-DGGML_OPENMP=OFF", "-DGGML_METAL=OFF", "-DWHISPER_BUILD_TESTS=OFF",
                 "-DWHISPER_BUILD_SERVER=OFF"], check=True)
             subprocess.run(cmake + ["--build", str(target), "--target", "whisper-cli", "--parallel", "4"], check=True)
@@ -73,9 +75,8 @@ def stage_whisper(cache, package):
 
 
 def stage(resources):
-    if platform.machine() != "arm64":
-        print("Local generation requires an Apple Silicon build.")
-        return
+    architecture = os.environ.get("AETHER_MAC_ARCH", platform.machine())
+    archive_name, runtime_digest = MAC_RUNTIMES[architecture]
     cache = Path.home() / "Library/Caches/AetherOmni/assistant-build"
     cache.mkdir(parents=True, exist_ok=True)
     local = Path("/Applications/Velin Offline Preview.app/Contents/Resources/LocalAssistant") / QWEN
@@ -83,7 +84,7 @@ def stage(resources):
         verify(local, WEIGHTS)
     else:
         local = asset(cache, QWEN, f"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/{REVISION}/{QWEN}", WEIGHTS)
-    archive = asset(cache, ARCHIVE, f"https://github.com/ggml-org/llama.cpp/releases/download/b11669/{ARCHIVE}", RUNTIME)
+    archive = asset(cache, archive_name, f"https://github.com/ggml-org/llama.cpp/releases/download/b11669/{archive_name}", runtime_digest)
 
     with tempfile.TemporaryDirectory(dir=resources) as scratch:
         package = Path(scratch) / "LocalAssistant"
@@ -119,7 +120,7 @@ def stage(resources):
             f"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/{REVISION}\n"
             "llama.cpp b11669 by llama.cpp contributors, MIT.\n"
             "https://github.com/ggml-org/llama.cpp/releases/tag/b11669\n")
-        stage_whisper(cache, package)
+        stage_whisper(cache, package, architecture)
         with (package / "NOTICES.txt").open("a") as notices:
             notices.write("Speech recognition: whisper.cpp v1.8.6 by Georgi Gerganov and contributors, MIT.\n"
                           "OpenAI Whisper tiny.en weights (q5_1 conversion), MIT.\n"

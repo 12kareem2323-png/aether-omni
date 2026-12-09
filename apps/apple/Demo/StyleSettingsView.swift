@@ -41,7 +41,7 @@ struct StyleSettingsView: View {
             } label: {
               VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                  Text("Aa").font(.system(.title2, design: preset.typeface.design, weight: .medium))
+                  Text(preset.emblem ?? "Aa").font(.system(.title2, design: preset.typeface.design, weight: .medium))
                   Spacer()
                   if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(preset.accent) }
                 }

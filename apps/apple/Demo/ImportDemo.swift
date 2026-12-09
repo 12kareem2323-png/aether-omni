@@ -19,7 +19,7 @@ struct AetherNotesApp: App {
           session.start()
         }
         .onDisappear { _ = session.save() }
-        .frame(minWidth: 740, minHeight: 470)
+        .frame(minWidth: 620, minHeight: 460)
     }
     .defaultSize(width: 1160, height: 740)
     .commands {
@@ -35,8 +35,11 @@ struct AetherNotesApp: App {
         }
       }
       CommandGroup(after: .newItem) {
-        Button("Quick Open…", systemImage: "magnifyingglass") { session.showingSwitcher = true }
+        Button("Quick Open…", systemImage: "magnifyingglass") { session.showFinder(.pages) }
           .keyboardShortcut("o")
+          .disabled(session.vault == nil)
+        Button("Command Palette…", systemImage: "command") { session.showFinder(.commands) }
+          .keyboardShortcut("k")
           .disabled(session.vault == nil)
       }
       CommandGroup(after: .saveItem) {
@@ -50,6 +53,11 @@ struct AetherNotesApp: App {
         .disabled(session.note == nil)
       }
       CommandGroup(after: .toolbar) {
+        Button("Go Back") { session.travel(-1) }.keyboardShortcut("[")
+          .disabled(session.historyDestination(-1) == nil)
+        Button("Go Forward") { session.travel(1) }.keyboardShortcut("]")
+          .disabled(session.historyDestination(1) == nil)
+        Divider()
         Button(session.inspectorOpen ? "Hide Page Tools" : "Show Page Tools") {
           session.inspectorOpen.toggle()
         }
@@ -62,6 +70,7 @@ struct AetherNotesApp: App {
         .disabled(session.note == nil)
       }
     }
+    Settings { WorkspaceSettings(session: session) }
   }
 }
 
@@ -83,6 +92,10 @@ final class NotesAppDelegate: NSObject, NSApplicationDelegate {
 
 private struct NotesWorkspace: View {
   @ObservedObject var session: NotesSession
+  @AppStorage("AetherNotes.showRecents") private var showRecents = true
+  @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
+  @Environment(\.openSettings) private var openSettings
+  @State private var pendingCommand: WorkspaceCommand?
   @State private var showTasks = false
   @State private var showFilePicker = false
   @State private var requestURL = false
@@ -120,23 +133,36 @@ private struct NotesWorkspace: View {
             return true
           }
       } else {
-        HStack(spacing: 0) {
-          if !hideNoteList {
-            noteList.frame(width: 205)
+        GeometryReader { area in
+          HStack(spacing: 0) {
+          if !hideNoteList && area.size.width >= 610 {
+            noteList.frame(width: min(225, max(165, area.size.width * 0.215)))
             Divider()
           }
           detail.frame(minWidth: 0, maxWidth: .infinity)
+          }
         }
         .navigationTitle(session.title)
       }
     }
     .containerBackground(.clear, for: .window)
     .navigationSplitViewStyle(.balanced)
-    .sheet(isPresented: $session.showingSwitcher) { QuickSwitcher(session: session) }
+    .sheet(isPresented: $session.showingSwitcher, onDismiss: {
+      if let command = pendingCommand {
+        pendingCommand = nil
+        perform(command)
+      }
+    }) {
+      QuickSwitcher(session: session) { command in
+        pendingCommand = command
+        session.showingSwitcher = false
+      }
+    }
     .sheet(isPresented: $showTasks) { VaultTasks(session: session) }
     .sheet(item: $session.previewNote) { NotePreview(session: session, first: $0) }
     .sheet(item: $session.vaultTool) { tool in
       switch tool {
+      case .atlas: VaultAtlas(session: session)
       case .copilot: VaultCopilotPanel(session: session)
       case .history: VaultGitHistoryView(session: session)
       case .tables:
@@ -157,25 +183,22 @@ private struct NotesWorkspace: View {
       }
     }
     .toolbar {
+      ToolbarItemGroup(placement: .navigation) {
+        Button("Back", systemImage: "chevron.backward") { session.travel(-1) }
+          .disabled(session.historyDestination(-1) == nil).help("Back (⌘[)")
+        Button("Forward", systemImage: "chevron.forward") { session.travel(1) }
+          .disabled(session.historyDestination(1) == nil).help("Forward (⌘])")
+      }
       ToolbarItemGroup {
         LectureRecordingIndicator()
         Button("Quick Open", systemImage: "doc.text.magnifyingglass") {
-          session.showingSwitcher = true
+          session.showFinder(.pages)
         }
         .help("Find a page anywhere in this vault (⌘O)")
         .disabled(session.vault == nil)
         Button("New Note", systemImage: "square.and.pencil") { session.newNote() }
           .help("New Note (⌘N)")
           .disabled(session.vault == nil)
-        Menu("Import", systemImage: "square.and.arrow.down") {
-          Button("Import Files…") { showFilePicker = true }
-          Button("Import Web Page…") {
-            address = ""
-            requestURL = true
-          }
-        }
-        .help("Import into the selected folder")
-        .disabled(session.vault == nil || importing)
         if let note = session.note {
           Button {
             session.toggleWritingFocus()
@@ -190,8 +213,8 @@ private struct NotesWorkspace: View {
               session.inspectorOpen.toggle()
             }.help("Insert, Format, Style and Info (⌥⌘I)")
           }
-          Button("Folder Library", systemImage: "square.grid.2x2") { session.showFolder(session.folder) }
           Menu("Page actions", systemImage: "ellipsis.circle") {
+            Button("Show Folder Library", systemImage: "folder") { session.showFolder(session.folder) }
             Button(VaultTool.tables.label, systemImage: VaultTool.tables.symbol) { session.vaultTool = .tables }
             if !session.isEditing {
               Button("Arrange blocks", systemImage: "arrow.up.arrow.down") { arranging = true }
@@ -250,6 +273,20 @@ private struct NotesWorkspace: View {
     }
   }
 
+  private func perform(_ command: WorkspaceCommand) {
+    switch command {
+    case .newNote: session.newNote()
+    case .allNotes: session.showFolder(nil)
+    case .star: if let note = session.note { session.togglePin(note) }
+    case .focus: session.toggleWritingFocus()
+    case .source:
+      if !session.isEditing || session.save() { session.isEditing.toggle() }
+    case .pageTools: session.inspectorOpen.toggle()
+    case .settings: openSettings()
+    case .tool(let tool): session.vaultTool = tool
+    }
+  }
+
   private var sidebar: some View {
     let selection = Binding<URL?>(
       get: { session.folder ?? session.vault },
@@ -257,15 +294,19 @@ private struct NotesWorkspace: View {
     let folderCounts = session.folderCounts
     return List(selection: selection) {
       Section(session.vault?.lastPathComponent ?? "Workspace") {
-        Button { session.newNote() } label: {
-          Label("New note", systemImage: "square.and.pencil").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        Button { session.showFinder(.commands) } label: {
+          Label("Command Palette", systemImage: "command").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain)
           .disabled(session.vault == nil)
         if let vault = session.vault {
-          Label("All Documents", systemImage: "books.vertical").tag(vault)
+          Label("All Notes", systemImage: "books.vertical").tag(vault)
         }
       }
-      Section {
+      Section("Tools") {
+        Button { session.vaultTool = .atlas } label: {
+          Label("Vault Map", systemImage: VaultTool.atlas.symbol)
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
         Button { showTasks = true } label: {
           Label("Tasks", systemImage: "checklist").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain)
@@ -281,6 +322,16 @@ private struct NotesWorkspace: View {
             } label: {
               Label(page.title, systemImage: "star.fill").lineLimit(1)
             }.buttonStyle(.plain)
+          }
+        }
+      }
+      if showRecents && !session.recentNotes.isEmpty {
+        Section("Recent Notes") {
+          ForEach(session.recentNotes) { page in
+            Button { session.openLinkedPage(page.url) } label: {
+              Label(page.title, systemImage: page.url == session.note ? "doc.text.fill" : "doc.text")
+                .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(session.relativePath(page))
           }
         }
       }
@@ -312,6 +363,18 @@ private struct NotesWorkspace: View {
       HStack {
         Button("Open Vault", systemImage: "folder") { chooseVault() }
         Spacer()
+        Menu("Import", systemImage: "square.and.arrow.down") {
+          Button("Import Files…") { showFilePicker = true }
+          Button("Import Web Page…") {
+            address = ""
+            requestURL = true
+          }
+        }
+        .help("Import into the selected folder")
+        .disabled(session.vault == nil || importing)
+        .labelStyle(.iconOnly).menuIndicator(.hidden).fixedSize()
+        SettingsLink { Label("Workspace Settings", systemImage: "slider.horizontal.3") }
+          .labelStyle(.iconOnly).help("Workspace Settings (⌘,)")
         Button("New Folder", systemImage: "folder.badge.plus") {
           folderName = ""
           requestFolder = true
@@ -349,7 +412,7 @@ private struct NotesWorkspace: View {
       List(session.visibleNotes, selection: selection) { note in
         VStack(alignment: .leading, spacing: 4) {
           Text(note.title).font(.headline).lineLimit(1)
-          if !note.summary.isEmpty {
+          if showExcerpts && !note.summary.isEmpty {
             Text(note.summary).font(.callout).lineLimit(1).foregroundStyle(.secondary)
           }
         }
@@ -368,7 +431,6 @@ private struct NotesWorkspace: View {
 
     }
     .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
-    .navigationTitle(session.folder?.lastPathComponent ?? "All Notes")
     .dropDestination(for: URL.self) { urls, _ in
       guard !urls.isEmpty, !importing, session.vault != nil else { return false }
       importItems(urls)
@@ -391,7 +453,7 @@ private struct NotesWorkspace: View {
           TextEditor(text: Binding(get: { session.text }, set: { session.changeText($0) }))
             .font(.system(.body, design: .monospaced))
             .scrollContentBackground(.hidden)
-            .foregroundStyle(session.vaultStyle.theme?.ink ?? .primary)
+            .foregroundStyle(session.vaultStyle.theme?.ink ?? NotebookPalette.ink)
             .padding(20)
             .background { if let theme = session.vaultStyle.theme { PaperRuling(preset: theme).background(theme.paper) } }
             .accessibilityLabel("Markdown note editor")
@@ -402,7 +464,7 @@ private struct NotesWorkspace: View {
           WritingDesk(session: session, note: note).id(note)
         }
       }
-      .background(Color(nsColor: .textBackgroundColor))
+      .background(session.vaultStyle.theme?.paper ?? NotebookPalette.paper)
     } else {
       ContentUnavailableView {
         Label("Open a note", systemImage: "doc.text")

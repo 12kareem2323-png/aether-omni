@@ -9,7 +9,7 @@ import Foundation
     let legacy = Data(#"{"accent":"Indigo","measure":"Narrow","spacing":"Compact"}"#.utf8)
     let migrated = try! JSONDecoder().decode(VaultStyle.self, from: legacy)
     precondition(migrated.theme == nil && migrated.accent == .indigo)
-    precondition(NoteTheme.allCases.count == 20 && Set(NoteTheme.allCases.map { $0.design.lightPaper }).count == 20)
+    precondition(NoteTheme.allCases.count == 24 && Set(NoteTheme.allCases.map { $0.design.lightPaper }).count == NoteTheme.allCases.count)
     for preset in NoteTheme.allCases {
       var chosen = VaultStyle()
       chosen.choose(preset)

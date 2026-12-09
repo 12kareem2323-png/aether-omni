@@ -1,6 +1,21 @@
 import Darwin
 import Foundation
 
+struct CatalogFileStamp: Equatable, Sendable {
+  let device: dev_t
+  let inode: ino_t
+  let size: off_t
+  let changedSeconds, changedNanos, modifiedSeconds, modifiedNanos: Int
+
+  init?(_ url: URL) {
+    var info = stat()
+    guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+    device = info.st_dev; inode = info.st_ino; size = info.st_size
+    changedSeconds = info.st_ctimespec.tv_sec; changedNanos = info.st_ctimespec.tv_nsec
+    modifiedSeconds = info.st_mtimespec.tv_sec; modifiedNanos = info.st_mtimespec.tv_nsec
+  }
+}
+
 struct NoteFile: Identifiable, Sendable {
   let url: URL
   let title: String
@@ -8,6 +23,7 @@ struct NoteFile: Identifiable, Sendable {
   let modified: Date
   let wikiLinks: [WikiLink]
   var topics: Set<String> = []
+  var catalogStamp: CatalogFileStamp? = nil
 
   var id: URL { url }
 }
@@ -115,7 +131,7 @@ enum NoteFiles {
     return vault
   }
 
-  static func catalog(_ vault: URL) throws -> VaultCatalog {
+  static func catalog(_ vault: URL, previous: [URL: NoteFile] = [:]) throws -> VaultCatalog {
     let keys: [URLResourceKey] = [
       .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
     ]
@@ -140,7 +156,14 @@ enum NoteFiles {
             url: url, title: url.lastPathComponent,
             depth: url.pathComponents.count - vault.pathComponents.count - 1))
       } else if values.isRegularFile == true && url.pathExtension.lowercased() == "md" {
-        result.notes.append(describe(url, modified: values.contentModificationDate ?? .distantPast))
+        let stamp = CatalogFileStamp(url)
+        if let stamp, let prior = previous[url], prior.catalogStamp == stamp {
+          result.notes.append(prior)
+        } else {
+          var record = describe(url, modified: values.contentModificationDate ?? .distantPast)
+          if stamp == CatalogFileStamp(url) { record.catalogStamp = stamp }
+          result.notes.append(record)
+        }
       }
     }
 

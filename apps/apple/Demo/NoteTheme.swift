@@ -6,6 +6,13 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   case arcade = "Arcade", citrus = "Citrus", mulberry = "Mulberry", desert = "Desert Atlas"
   case alpine = "Alpine", letterpress = "Letterpress", terminal = "Terminal", lavender = "Lavender"
   case coral = "Coral Reef", slate = "Slate Studio", brass = "Brass Ledger", glacier = "Glacier"
+  case observatory = "Observatory", herbarium = "Herbarium", drafting = "Drafting Room", zine = "Print Studio"
+  var emblem: String? {
+    switch self {
+    case .observatory: "🌙"; case .herbarium: "🌿"; case .drafting: "📐"; case .zine: "🖋️"
+    default: nil
+    }
+  }
   var id: Self { self }
 
   enum Face { case sans, serif, mono, round }
@@ -25,6 +32,10 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   }
   var design: Design {
     switch self {
+    case .observatory: Design(0xF6F1FF, 0x332B48, 0x684497, 0x201C30, 0xF2E8FF, 0xD2B5FF, .serif, .dots, .normal, .relaxed)
+    case .herbarium:   Design(0xF1F4DE, 0x263220, 0x456039, 0x1D2B22, 0xE6EEDB, 0xAED996, .serif, .ruled, .compact, .relaxed)
+    case .drafting:    Design(0xE7F5FC, 0x1C354C, 0x16597F, 0x152631, 0xDCECF5, 0x75D7F6, .mono, .grid, .generous, .compact)
+    case .zine:        Design(0xFFEFDB, 0x35221F, 0xA03C33, 0x312126, 0xFFF1DC, 0xFFA092, .round, .plain, .generous, .relaxed)
     case .manuscript:  Design(0xFAF5E9, 0x39291C, 0x864020, 0x2A231D, 0xF2E5CD, 0xEBAE79, .serif, .plain, .compact, .relaxed)
     case .blueprint:   Design(0xEDF5FF, 0x163354, 0x155A99, 0x102945, 0xE0F1FF, 0x83D2FF, .mono, .grid, .generous, .compact)
     case .field:       Design(0xF1F3E6, 0x2A3623, 0x45682F, 0x1B2B21, 0xE0EBD5, 0xB1D994, .serif, .dots, .normal, .normal)

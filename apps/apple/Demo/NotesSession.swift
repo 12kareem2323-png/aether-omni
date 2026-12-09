@@ -9,21 +9,75 @@ final class NotesSession: ObservableObject {
   @Published private(set) var catalog = VaultCatalog() {
     didSet {
       catalogRevision &+= 1
+      notesByURL = Dictionary(catalog.notes.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+      folderURLs = Set(catalog.folders.map(\.url))
       folderCounts = catalog.notes.reduce(into: [:]) { counts, item in
         counts[item.url.deletingLastPathComponent().path, default: 0] += 1
       }
     }
   }
+  private var notesByURL: [URL: NoteFile] = [:]
+  private(set) var topicIndex = WritingTopicIndex()
+  @Published private(set) var isIndexing = false
+  func indexedNote(_ url: URL) -> NoteFile? { notesByURL[url] }
+  private var folderURLs: Set<URL> = []
+  @Published private(set) var navigation = WorkspaceNavigation()
+  @Published private var recentPaths: [String] = []
+  private var recentsKey: String? { vault.map { "AetherNotes.recents." + $0.path } }
+  var recentNotes: [NoteFile] {
+    guard let vault else { return [] }
+    return recentPaths.compactMap { notesByURL[vault.appendingPathComponent($0)] }
+  }
+
+  private func remember(_ url: URL) {
+    guard let vault, let recentsKey else { return }
+    let path = url.pathComponents.dropFirst(vault.pathComponents.count).joined(separator: "/")
+    guard path != recentPaths.first else { return }
+    recentPaths = [path] + recentPaths.filter { $0 != path }.prefix(7)
+    UserDefaults.standard.set(recentPaths, forKey: recentsKey)
+  }
+
+  func historyDestination(_ direction: Int) -> Int? {
+    navigation.next(direction) { place in
+      switch place {
+      case .library(let folder): return folder.map { folderURLs.contains($0) } ?? true
+      case .page(let url, _): return notesByURL[url] != nil
+      }
+    }
+  }
+
+  func travel(_ direction: Int) {
+    guard let destination = historyDestination(direction), save() else { return }
+    switch navigation.places[destination] {
+    case .library(let scope):
+      folder = scope
+      clearSelection()
+    case .page(let url, let scope):
+      guard selectNote(url, edit: false) else { return }
+      isEditing = false
+      folder = scope.flatMap { folderURLs.contains($0) ? $0 : nil }
+    }
+    search = ""
+    navigation.select(destination)
+  }
+
   private(set) var folderCounts: [String: Int] = [:]
   private(set) var catalogRevision: UInt64 = 0
   enum Picker { case switcher, link }
   let pageCommands = PassthroughSubject<StudioCommand, Never>()
   @Published var hasActiveParagraph = false
-  @Published var inspectorOpen = true
+  @Published var inspectorOpen = UserDefaults.standard.bool(forKey: "AetherNotes.showInspector") {
+    didSet { UserDefaults.standard.set(inspectorOpen, forKey: "AetherNotes.showInspector") }
+  }
   var firstTypingNote: URL?
   @Published private(set) var openPages: [URL] = []
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
+  private(set) var finderTab = FinderTab.pages
+  func showFinder(_ tab: FinderTab) {
+    finderTab = tab
+    showingSwitcher = true
+  }
   @Published var previewNote: NoteFile?
   @Published var vaultTool: VaultTool?
   @Published private(set) var vaultStyle = VaultStyle()
@@ -134,6 +188,8 @@ final class NotesSession: ObservableObject {
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     previewNote = nil
     vault = root
+    navigation = WorkspaceNavigation()
+    recentPaths = recentsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? []
     vaultStyle = VaultStyle.load(for: root)
     openPages = []
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
@@ -141,6 +197,7 @@ final class NotesSession: ObservableObject {
     anchor = nil
     search = ""
     catalog = VaultCatalog()
+    topicIndex = WritingTopicIndex()
     clearSelection()
     reload(selecting: preferWelcome ? root.appendingPathComponent("Start here.md") : nil)
   }
@@ -149,12 +206,17 @@ final class NotesSession: ObservableObject {
     guard let vault else { return }
     let id = UUID()
     generation = id
+    isIndexing = true
+    let previous = notesByURL
     Task {
+      defer { if id == generation { isIndexing = false } }
       do {
-        let records = try await Task.detached(priority: .userInitiated) {
-          try NoteFiles.catalog(vault)
+        let (records, topics) = try await Task.detached(priority: .userInitiated) {
+          let records = try NoteFiles.catalog(vault, previous: previous)
+          return (records, WritingTopicIndex(records.notes))
         }.value
         guard id == generation else { return }
+        topicIndex = topics
         catalog = records
         if let url, records.notes.contains(where: { $0.url.path == url.path }) {
           if let found = records.notes.first(where: { $0.url.path == url.path })?.url {
@@ -179,6 +241,7 @@ final class NotesSession: ObservableObject {
   func showFolder(_ selected: URL?) {
     guard save() else { return }
     folder = selected
+    navigation.visit(.library(folder: selected))
     search = ""
     clearSelection()
   }
@@ -205,10 +268,14 @@ final class NotesSession: ObservableObject {
   private static func pinKey(_ root: URL) -> String { "AetherNotes.pins." + root.path }
 
   func openNote(_ url: URL, edit: Bool = false) {
-    guard let vault, save() else { return }
+    if selectNote(url, edit: edit) { navigation.visit(.page(url, folder: folder)) }
+  }
+
+  private func selectNote(_ url: URL, edit: Bool) -> Bool {
+    guard let vault, save() else { return false }
     if note == url {
       if edit { isEditing = true }
-      return
+      return true
     }
     do {
       let (source, bytes) = try NoteFiles.read(url, in: vault)
@@ -223,7 +290,12 @@ final class NotesSession: ObservableObject {
       isEditing = edit
       isDirty = false
       error = nil
-    } catch { self.error = error.localizedDescription }
+      remember(url)
+      return true
+    } catch {
+      self.error = error.localizedDescription
+      return false
+    }
   }
 
   func closePage(_ url: URL) {
@@ -276,11 +348,11 @@ final class NotesSession: ObservableObject {
   }
 
   func openLinkedPage(_ url: URL) {
-    guard save() else { return }
+    guard selectNote(url, edit: false) else { return }
     search = ""
     if let folder, !url.path.hasPrefix(folder.path + "/") { self.folder = nil }
-    openNote(url)
-    if note == url { isEditing = false }
+    navigation.visit(.page(url, folder: folder))
+    isEditing = false
   }
 
   func replace(_ block: MarkdownBlock, with value: String) {
@@ -322,7 +394,9 @@ final class NotesSession: ObservableObject {
       isDirty = false
       error = nil
       if let index = catalog.notes.firstIndex(where: { $0.url == note }) {
-        catalog.notes[index] = NoteFiles.describe(note, modified: .now)
+        let updated = NoteFiles.describe(note, modified: .now)
+        catalog.notes[index] = updated
+        topicIndex.update(updated)
       }
       return true
     } catch {
