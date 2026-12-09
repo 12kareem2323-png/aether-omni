@@ -17,6 +17,7 @@
   <title>Aether Omni — A workspace for what you learn</title>
   <script src="site.js" defer></script>
   <script src="notebook.js" defer></script>
+  <script src="scroll-motion.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -129,28 +130,50 @@ Total time (min): 10 plus 5</textarea>
       </div>
     </section>
 
-    <section class="feature-section" aria-labelledby="feature-title">
+    <section class="feature-section" id="files" aria-labelledby="feature-title">
       <div class="frame">
         <div class="section-intro">
           <div><p class="eyebrow">In the Mac preview</p><h2 id="feature-title">Files you can keep.</h2></div>
           <p>Build a course folder from the material you already use. Open the resulting notes in any Markdown editor.</p>
         </div>
-        <div class="feature-grid">
-          <article>
-            <div class="feature-icon" aria-hidden="true">↓</div>
-            <h3>Bring in the source</h3>
-            <p>Import files from Finder or URLs from your browser. PDF images and Craft export assets stay alongside the notes.</p>
-          </article>
-          <article>
-            <div class="feature-icon" aria-hidden="true">≡</div>
-            <h3>Find the detail</h3>
-            <p>Text from PDFs and supported images goes into the local search index. Apple Vision reads image text on your Mac.</p>
-          </article>
-          <article>
-            <div class="feature-icon" aria-hidden="true">⌑</div>
-            <h3>Choose where it lives</h3>
-            <p>Pick a folder for your vault. Your notes are ordinary Markdown files you can open, move or back up yourself.</p>
-          </article>
+        <div class="file-story">
+          <div class="file-stage" aria-hidden="true">
+            <div class="file-page saved-page">
+              <span class="file-type">Markdown</span>
+              <strong>Rotational motion.md</strong>
+              <small>Mechanics / Week 04</small>
+              <div class="note-excerpt">Moment = force × distance<br>10 N × 2 m = <b>20 N·m</b></div>
+            </div>
+            <div class="file-page indexed-page">
+              <span class="file-type">Note search</span>
+              <strong>Torque</strong>
+              <div class="search-excerpt"><mark>Torque</mark> and angular velocity</div>
+              <small>Lecture 04.pdf · Page 1</small>
+            </div>
+            <div class="file-page source-page">
+              <span class="file-type">Lecture 04.pdf</span>
+              <strong>Torque and<br><em>angular velocity</em></strong>
+              <div class="file-rule"></div>
+              <small>Mechanics / Week 04</small>
+            </div>
+          </div>
+          <div class="feature-grid">
+            <article>
+              <div class="feature-icon" aria-hidden="true">↓</div>
+              <h3>Bring in the source</h3>
+              <p>Import files from Finder or URLs from your browser. PDF images and Craft export assets stay alongside the notes.</p>
+            </article>
+            <article>
+              <div class="feature-icon" aria-hidden="true">≡</div>
+              <h3>Find the detail</h3>
+              <p>Text from PDFs and supported images goes into the local search index. Apple Vision reads image text on your Mac.</p>
+            </article>
+            <article>
+              <div class="feature-icon" aria-hidden="true">⌑</div>
+              <h3>Choose where it lives</h3>
+              <p>Pick a folder for your vault. Your notes are ordinary Markdown files you can open, move or back up yourself.</p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
