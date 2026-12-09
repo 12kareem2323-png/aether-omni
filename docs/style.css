@@ -447,3 +447,77 @@ h1 em { color: #afc1ff; font-style: normal; }
   .ink-instructions > p:not(.eyebrow), .inside > div > p:not(.eyebrow), .feedback p:not(.eyebrow) { max-width: none; }
 }
 @media print, (prefers-reduced-motion: reduce) { .ink-rail { display: none !important; } }
+
+/* The notebook uses its selected paper throughout the writing and drawing tools. */
+.notebook {
+  --board-paper: #faf4e7; --board-grid: #dbcfbc; --pen: #704691;
+}
+.notebook[data-paper="sage"] {
+  --board-paper: #e8f0e4; --board-grid: #c4d2c4; --pen: #275c47;
+}
+.notebook[data-paper="ink"] {
+  --board-paper: #1e1d25; --board-grid: #413b48; --pen: #f1ce96;
+}
+.notebook[data-paper="ink"] .paper-stack {
+  background: linear-gradient(135deg, #302b39 0, #24232d 48%, #22212a 100%);
+  box-shadow: 2px 3px 0 #514855, 4px 6px 0 #6a5e73, 6px 9px 0 #92809e, 0 20px 46px #110e2196;
+}
+.notebook .page-foot { flex-wrap: wrap; justify-content: flex-start; gap: 1px 8px; }
+.page-foot #reset-page { margin-inline-start: auto; }
+#demo-help kbd { color: #f1e6ff; font-family: ui-monospace, monospace; }
+.note-sheet { transition: border-color .18s; }
+.note-sheet:focus-within { border-left-color: var(--mark); }
+.page-switcher button { transition: color .18s, background-color .18s; }
+#note-blocks.with-boards textarea {
+  min-height: 2.05rem; max-height: 24rem; resize: none;
+  transition: background-color .18s;
+}
+#note-blocks.with-boards textarea:focus {
+  background-color: color-mix(in srgb, var(--mark) 6%, transparent);
+}
+#note-blocks textarea::placeholder { color: var(--quiet); opacity: .86; }
+.inline-board {
+  margin: 12px 0; border: 1px solid var(--paper-edge); border-radius: 11px;
+  overflow: hidden; color: var(--writing); background: var(--board-paper);
+  transition: border-color .18s, box-shadow .18s;
+}
+.inline-board:focus-within { border-color: var(--mark); box-shadow: 0 0 0 1px var(--paper-edge); }
+.inline-board figcaption, .board-bottom {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 2px 10px; font-size: .77rem; color: var(--quiet);
+}
+.inline-board figcaption { border-bottom: 1px solid var(--paper-edge); }
+.board-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--writing); }
+.board-name span { color: var(--pen); font-size: 1.07rem; }
+.inline-board button {
+  border: 0; border-radius: 5px; padding: 5px 7px; min-height: 34px;
+  background: transparent; color: var(--mark); font-size: .76rem; font-weight: 700;
+}
+.inline-board button:enabled:hover { background: var(--hint); }
+.inline-board button:disabled { color: var(--quiet); opacity: .65; }
+.board-surface {
+  display: block; width: 100%; height: auto; aspect-ratio: 600 / 280; touch-action: none;
+  cursor: crosshair; user-select: none; -webkit-user-select: none;
+  color: var(--pen); background-color: var(--board-paper);
+  background-image: radial-gradient(var(--board-grid) .85px, transparent 1px); background-size: 15px 15px;
+}
+.board-surface:focus-visible { outline: 2px solid var(--mark); outline-offset: -3px; }
+.board-nib { fill: var(--board-paper); stroke: var(--pen); stroke-width: 2px; opacity: 0; }
+.board-surface:focus-visible .board-nib, .inking .board-nib { opacity: 1; }
+.inking .board-nib { fill: var(--pen); filter: drop-shadow(0 0 3px var(--pen)); }
+.board-bottom { border-top: 1px solid var(--paper-edge); }
+.board-bottom button span { display: inline-block; transition: transform .14s; }
+.board-bottom button:is(:hover,:focus-visible) span { transform: translateY(2px); }
+.notebook:has(.inline-board) .paper-stack { transform: none; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .inline-board.appearing { animation: board-arrive .23s ease-out; }
+  @keyframes board-arrive {
+    from { opacity: .5; clip-path: inset(0 0 14% round 11px); }
+    to { opacity: 1; clip-path: inset(0 round 11px); }
+  }
+}
+@media (max-width: 600px) {
+  .page-foot #add-board, .page-foot #export-page, .page-foot #reset-page { font-size: .73rem; padding-inline: 4px; }
+  .notebook .page-foot { gap: 2px 5px; }
+  .inline-board button { min-height: 40px; }
+}

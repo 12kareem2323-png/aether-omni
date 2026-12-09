@@ -13,12 +13,14 @@
   <meta property="og:image:alt" content="Aether Omni browser notebook showing a timing experiment and a suggested total of 15 minutes">
   <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg">
   <link rel="icon" href="assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=inline-boards-1">
   <title>Aether Omni — A workspace for what you learn</title>
   <script src="site.js" defer></script>
-  <script src="notebook.js" defer></script>
+  <script src="ink-pointer.js" defer></script>
+  <script src="inline-board.js" defer></script>
+  <script src="notebook.js?v=inline-boards-1" defer></script>
   <script src="scroll-motion.js" defer></script>
-  <script src="ink.js" defer></script>
+  <script src="ink.js?v=inline-boards-1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -67,20 +69,23 @@
             <div class="note-sheet">
               <h2 id="notebook-title">Timing the trials</h2>
               <label class="sr-only" for="demo-text">Edit the sample note</label>
-              <textarea rows="4" spellcheck="false" readonly id="demo-text" aria-describedby="demo-help">The first trial took 10 minutes and the second took 5.
+              <div id="note-blocks">
+                <textarea rows="4" spellcheck="false" readonly id="demo-text" aria-describedby="demo-help">The first trial took 10 minutes and the second took 5.
 
 Total time (min): 10 plus 5</textarea>
+              </div>
               <div class="suggestion-line" data-demo-control hidden>
                 <span class="suggestion-caption" aria-live="polite" id="demo-hint"></span>
                 <button class="accept-hint" id="accept-hint" type="button" disabled>Insert <kbd>Tab</kbd></button>
               </div>
             </div>
             <div class="page-foot" data-demo-control hidden>
+              <button type="button" id="add-board" title="Insert a whiteboard at the cursor">＋ Whiteboard</button>
               <button type="button" id="export-page">Save .md <span aria-hidden="true">↓</span></button>
               <button type="button" id="reset-page" disabled>Reset page</button>
             </div>
           </div>
-          <p id="demo-help" data-demo-control hidden>Browser demo with sample completions. Edit a line, then press Tab or tap Insert. Save a copy to keep your changes.</p>
+          <p id="demo-help" data-demo-control hidden>Type <kbd>/whiteboard</kbd> and press Enter to draw between paragraphs. Tab accepts a writing suggestion. Save a copy to keep your work.</p>
           <noscript><p>Enable JavaScript to edit this sample in your browser.</p></noscript>
         </section>
       </div>
@@ -292,6 +297,23 @@ Total time (min): 10 plus 5</textarea>
       <i class="scroll-stylus"></i>
     </div>
   </div>
+
+  <template id="inline-board-template">
+    <figure class="inline-board" aria-label="Whiteboard in note">
+      <figcaption><span class="board-name"><span aria-hidden="true">✎</span> Whiteboard</span>
+        <button type="button" data-undo hidden disabled>Undo stroke</button>
+        <button type="button" data-remove-board title="Remove this empty whiteboard and join the paragraphs">Remove board</button>
+      </figcaption>
+      <svg class="board-surface" tabindex="0" role="group" aria-label="Whiteboard drawing surface" aria-description="Draw with a pointer. With a keyboard, Space toggles the pen and arrow keys move it. Press Enter to write below." viewBox="0 0 600 280">
+        <g class="board-lines" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></g>
+        <circle class="board-nib" aria-hidden="true" cx="300" cy="140" r="5"/>
+      </svg>
+      <div class="board-bottom">
+        <span class="board-help">Draw here</span>
+        <button type="button" data-write>Write below <span aria-hidden="true">↓</span></button>
+      </div>
+    </figure>
+  </template>
 
   <template id="view-study">
     <div class="explore-copy">

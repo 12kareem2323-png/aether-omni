@@ -83,7 +83,7 @@
     sizeObserver?.observe(document.body);
   }
 
-  let active = null, pointer = null, inkFrame = 0, inkTime = 0;
+  let active = null, penDown = false, inkFrame = 0, inkTime = 0;
   function updateTools() {
     const n = strokes.childElementCount;
     count.textContent = n + (n === 1 ? " stroke" : " strokes");
@@ -98,12 +98,6 @@
     strokes.append(path);
     updateTools();
     return path;
-  }
-
-  function coordinates(event) {
-    const rect = sheet.getBoundingClientRect();
-    return { x: Math.max(0, Math.min(600, (event.clientX - rect.left) * 600 / rect.width)),
-      y: Math.max(0, Math.min(240, (event.clientY - rect.top) * 240 / rect.height)) };
   }
 
   function drawPoint(x, y) {
@@ -121,7 +115,7 @@
     inkFrame = inkTime = 0;
     if (active) drawPoint(active.target.x, active.target.y);
     active = null;
-    pointer = null;
+    penDown = false;
     tip.setAttribute("visibility", "hidden");
   }
 
@@ -136,43 +130,35 @@
     if (Math.hypot(target.x - x.position, target.y - y.position) < .24 && Math.hypot(x.speed,y.speed) < 2) {
       drawPoint(target.x, target.y);
       x.position = target.x; y.position = target.y; x.speed = y.speed = inkTime = 0;
-      if (pointer === null) endStroke();
+      if (!penDown) endStroke();
       return;
     }
     inkTime = time;
     inkFrame = requestAnimationFrame(paintInk);
   }
 
-  function moveInk(event) {
-    active.target = coordinates(event);
-    if (!motion.matches || document.hidden) drawPoint(active.target.x, active.target.y);
-    else if (!inkFrame) inkFrame = requestAnimationFrame(paintInk);
-  }
-
-  sheet.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0 || pointer !== null) return;
-    endStroke();
-    const target = coordinates(event);
-    const path = newPath();
-    const geometry = "M" + target.x.toFixed(1) + " " + target.y.toFixed(1) + "l0.02 0";
-    active = {path, geometry, target, x: {position: target.x, speed: 0}, y: {position: target.y, speed: 0}};
-    drawPoint(target.x, target.y);
-    pointer = event.pointerId;
-    sheet.setPointerCapture(pointer);
-    tip.setAttribute("visibility", "visible");
+  trackInkPointer(sheet, {
+    start(target) {
+      endStroke();
+      const path = newPath();
+      const geometry = "M" + target.x.toFixed(1) + " " + target.y.toFixed(1) + "l0.02 0";
+      active = {path, geometry, target, x: {position: target.x, speed: 0}, y: {position: target.y, speed: 0}};
+      drawPoint(target.x, target.y);
+      penDown = true;
+      tip.setAttribute("visibility", "visible");
+    },
+    move(target) {
+      if (!active) return;
+      active.target = target;
+      if (!motion.matches || document.hidden) drawPoint(target.x, target.y);
+      else if (!inkFrame) inkFrame = requestAnimationFrame(paintInk);
+    },
+    end() {
+      penDown = false;
+      if (!motion.matches || document.hidden) endStroke();
+    },
+    cancel: endStroke,
   });
-  sheet.addEventListener("pointermove", event => {
-    if (active && pointer === event.pointerId) moveInk(event);
-  });
-  sheet.addEventListener("pointerup", event => {
-    if (!active || pointer !== event.pointerId) return;
-    moveInk(event);
-    pointer = null;
-    if (!motion.matches || document.hidden) endStroke();
-  });
-  for (const name of ["pointercancel", "lostpointercapture"]) {
-    sheet.addEventListener(name, event => { if (pointer === event.pointerId) endStroke(); });
-  }
 
   document.querySelector("#try-stroke").addEventListener("click", () => {
     endStroke();
