@@ -66,12 +66,17 @@ panel.addEventListener("click", (event) => {
     button.setAttribute("aria-expanded", String(show));
     button.textContent = show ? "Hide the example recap" : "Show the example recap →";
   }
+});
 
-  if (button.hasAttribute("data-annotation")) {
-    const active = panel.querySelector("[data-lever]").classList.toggle("focus-distance");
-    button.setAttribute("aria-pressed", String(active));
-    panel.querySelector("[data-board-key]").textContent = active
-      ? "Lever arm highlighted. It measures 2 m from the pivot."
-      : "Force shown at the end of the beam.";
-  }
+panel.addEventListener("input", (event) => {
+  if (event.target.id !== "arm-length") return;
+  const slider = event.target;
+  const length = slider.valueAsNumber;
+  const lever = panel.querySelector("[data-lever]");
+  slider.setAttribute("aria-valuetext", length + " metres");
+  lever.style.setProperty("--arm", (length / 3 * 70) + "%");
+  lever.setAttribute("aria-label", "10 newtons acting " + length + " metres from the pivot");
+  lever.querySelector(".lever-distance").textContent = length + " m";
+  panel.querySelector("[data-length]").textContent = length + " m";
+  panel.querySelector("[data-torque]").textContent = "10 N × " + length + " m = " + 10 * length + " N·m";
 });

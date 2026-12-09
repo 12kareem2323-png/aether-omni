@@ -9,12 +9,14 @@
   <meta property="og:description" content="A local-first Mac notebook with Tab-to-accept writing suggestions, linked whiteboards and lecture notes.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://12kareem2323-png.github.io/aether-omni/">
-  <meta property="og:image:alt" content="Aether Omni Mac preview with a mechanics note and lever diagram">
-  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/social-preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:image:alt" content="Aether Omni browser notebook showing a timing experiment and a suggested total of 15 minutes">
+  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg">
   <link rel="icon" href="assets/icon.png" type="image/png">
   <link rel="stylesheet" href="style.css">
   <title>Aether Omni — A workspace for what you learn</title>
   <script src="site.js" defer></script>
+  <script src="notebook.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -22,6 +24,7 @@
     <div class="frame nav">
       <a class="brand" href="./"><img src="assets/icon.png" width="34" height="34" alt=""> Aether Omni</a>
       <nav aria-label="Main navigation">
+        <a href="#notebook">Notebook</a>
         <a href="#workspace">Workspace</a>
         <a href="#roadmap">Release</a>
         <a href="#faq">FAQ</a>
@@ -35,46 +38,48 @@
       <div class="frame hero-grid">
         <div class="hero-copy">
           <p class="release-tag"><span></span> Mac preview 0.9.0</p>
-          <h1 id="hero-title">A home for<br>what you <em>learn.</em></h1>
-          <p>Write in plain Markdown, sketch beside a paragraph and ask about your class notes. The new writing assistant suggests the next words on your Mac. Press Tab to keep them.</p>
+          <h1 id="hero-title">Class notes,<br><em>in your words.</em></h1>
+          <p>Write through a lecture, work out a total, or sketch beside a paragraph. Your notes live in a Markdown folder on your Mac.</p>
           <div class="actions">
             <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.9.0/Aether-Omni-0.9.0-macOS-arm64.zip"><span class="download-arrow" aria-hidden="true">↓</span> Download for Mac</a>
-            <a class="button hero-secondary" href="#workspace">Explore the workspace <span aria-hidden="true">↘</span></a>
+            <a class="button hero-secondary" href="#demo-text">Try the editor <span aria-hidden="true">↗</span></a>
           </div>
           <p class="compatibility">Apple Silicon · macOS 15+ · Open source</p>
         </div>
-        <figure class="hero-art" aria-label="Illustration of a mechanics lecture PDF becoming a Markdown note">
-          <div class="product-window">
-            <div class="product-bar">
-              <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>Aether Omni</span>
-              <span class="product-bar-label">Workspace concept</span>
+        <section class="notebook" id="notebook" data-paper="linen" aria-labelledby="notebook-title">
+          <div class="paper-stack">
+            <div class="notebook-bar">
+              <span><span class="book-glyph" aria-hidden="true"></span> Demo notebook</span>
+              <div class="swatches" data-demo-control role="group" aria-label="Paper theme" hidden>
+                <button type="button" data-theme="linen" aria-label="Linen paper" title="Linen" aria-pressed="true"></button>
+                <button type="button" data-theme="sage" aria-label="Sage paper" title="Sage" aria-pressed="false"></button>
+                <button type="button" data-theme="ink" aria-label="Ink paper" title="Ink" aria-pressed="false"></button>
+              </div>
             </div>
-            <div class="product-body">
-              <div class="product-sidebar" aria-hidden="true">
-                <span class="workspace-icon">M</span>
-                <strong>Mechanics</strong>
-                <span class="product-folder">Week 04</span>
-                <span class="product-selected">Rotational motion</span>
-                <span class="product-folder">Diagrams</span>
+            <div class="page-switcher" data-demo-control role="group" aria-label="Example pages" hidden>
+              <button type="button" data-page="lab" aria-pressed="true">Lab notes</button>
+              <button type="button" data-page="journal" aria-pressed="false">Journal</button>
+              <button type="button" data-page="study" aria-pressed="false">Study cards</button>
+            </div>
+            <div class="note-sheet">
+              <h2 id="notebook-title">Timing the trials</h2>
+              <label class="sr-only" for="demo-text">Edit the sample note</label>
+              <textarea rows="4" spellcheck="false" readonly id="demo-text" aria-describedby="demo-help">The first trial took 10 minutes and the second took 5.
+
+Total time (min): 10 plus 5</textarea>
+              <div class="suggestion-line" data-demo-control hidden>
+                <span class="suggestion-caption" aria-live="polite" id="demo-hint"></span>
+                <button class="accept-hint" id="accept-hint" type="button" disabled>Insert <kbd>Tab</kbd></button>
               </div>
-              <div class="product-note">
-                <p class="breadcrumb">Mechanics <span>›</span> Week 04</p>
-                <h2>Rotational motion</h2>
-                <p class="product-subtitle">Torque and the lever arm</p>
-                <div class="lever" aria-label="Lever diagram with a 10 newton force two metres from the pivot" role="img">
-                  <span class="lever-force">10 N <span aria-hidden="true">↓</span></span>
-                  <span class="lever-beam"></span>
-                  <span class="lever-pivot">▲</span>
-                  <span class="lever-distance">2 m</span>
-                </div>
-                <div class="equation">τ = 10 N × 2 m <strong>= 20 N·m</strong></div>
-              </div>
+            </div>
+            <div class="page-foot" data-demo-control hidden>
+              <button type="button" id="export-page">Save .md <span aria-hidden="true">↓</span></button>
+              <button type="button" id="reset-page" disabled>Reset page</button>
             </div>
           </div>
-          <div class="floating-source"><span class="file-icon pdf">PDF</span><div><strong>Lecture 04.pdf</strong><small>Source document</small></div></div>
-          <div class="floating-saved"><span class="check-icon" aria-hidden="true">✓</span><div><strong>Note ready</strong><small>Rotational motion.md</small></div></div>
-        </figure>
+          <p id="demo-help" data-demo-control hidden>Browser demo with sample completions. Edit a line, then press Tab or tap Insert. Save a copy to keep your changes.</p>
+          <noscript><p>Enable JavaScript to edit this sample in your browser.</p></noscript>
+        </section>
       </div>
     </section>
 
@@ -191,6 +196,7 @@
       <a class="brand" href="./"><img src="assets/icon.png" width="31" height="31" alt=""> Aether Omni</a>
       <nav aria-label="Project links">
         <a href="https://github.com/12kareem2323-png/aether-omni">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://www.linkedin.com/feed/update/urn:li:activity:7536398845434421248/">Launch post <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/releases">Releases <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/issues">Report an issue <span aria-hidden="true">↗</span></a>
       </nav>
@@ -220,8 +226,9 @@
     <div class="explore-copy">
       <p class="state"><span></span> Interactive example · simulated class</p>
       <h3>Keep the diagram beside the note.</h3>
-      <p>Connect a sketch to the source that explains it. Use the annotation to switch between the force and distance labels.</p>
-      <button type="button" class="button secondary" data-annotation aria-pressed="false">Highlight lever arm <span aria-hidden="true">→</span></button>
+      <p>Connect a sketch to the source that explains it. Move the force along the lever and watch the turning moment change.</p>
+      <label class="lever-control" for="arm-length">Distance from pivot <output for="arm-length" data-length>2 m</output></label>
+      <input type="range" id="arm-length" min="0.5" max="3" step="0.5" value="2" aria-valuetext="2 metres">
     </div>
     <div class="explore-visual board-visual">
       <p class="breadcrumb">Mechanics › Week 04 › Lever diagram</p>
@@ -229,7 +236,7 @@
         <span class="lever-force">10 N <span aria-hidden="true">↓</span></span><span class="lever-beam"></span>
         <span class="lever-pivot">▲</span><span class="lever-distance">2 m</span>
       </div>
-      <p class="board-key" data-board-key aria-live="polite">Force shown at the end of the beam.</p>
+      <p class="board-key">Turning moment <output data-torque for="arm-length">10 N × 2 m = 20 N·m</output></p>
     </div>
   </template>
 </body>
