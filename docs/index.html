@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10172c">
+  <meta name="theme-color" content="#111217">
   <meta name="description" content="Write in Markdown, draw beside your notes and accept private on-device writing suggestions with Tab. Aether Omni is available for Apple Silicon Macs.">
   <meta property="og:title" content="Aether Omni — A workspace for what you learn">
   <meta property="og:description" content="A local-first Mac notebook with Tab-to-accept writing suggestions, linked whiteboards and lecture notes.">
@@ -18,6 +18,7 @@
   <script src="site.js" defer></script>
   <script src="notebook.js" defer></script>
   <script src="scroll-motion.js" defer></script>
+  <script src="ink.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -27,8 +28,9 @@
       <nav aria-label="Main navigation">
         <a href="#notebook">Notebook</a>
         <a href="#workspace">Workspace</a>
-        <a href="#roadmap">Release</a>
-        <a href="#faq">FAQ</a>
+        <a href="#pen-lab">Pen lab</a>
+        <a href="#inside">Inside Aether</a>
+        <a href="#feedback">Feedback</a>
       </nav>
       <a class="button nav-button" href="#download">Get the Mac app <span aria-hidden="true">↗</span></a>
     </div>
@@ -47,14 +49,14 @@
           </div>
           <p class="compatibility">Apple Silicon · macOS 15+ · Open source</p>
         </div>
-        <section class="notebook" id="notebook" data-paper="linen" aria-labelledby="notebook-title">
+        <section class="notebook" id="notebook" data-paper="ink" aria-labelledby="notebook-title">
           <div class="paper-stack">
             <div class="notebook-bar">
               <span><span class="book-glyph" aria-hidden="true"></span> Demo notebook</span>
               <div class="swatches" data-demo-control role="group" aria-label="Paper theme" hidden>
-                <button type="button" data-theme="linen" aria-label="Linen paper" title="Linen" aria-pressed="true"></button>
+                <button type="button" data-theme="linen" aria-label="Linen paper" title="Linen" aria-pressed="false"></button>
                 <button type="button" data-theme="sage" aria-label="Sage paper" title="Sage" aria-pressed="false"></button>
-                <button type="button" data-theme="ink" aria-label="Ink paper" title="Ink" aria-pressed="false"></button>
+                <button type="button" data-theme="ink" aria-label="Ink paper" title="Ink" aria-pressed="true"></button>
               </div>
             </div>
             <div class="page-switcher" data-demo-control role="group" aria-label="Example pages" hidden>
@@ -130,6 +132,32 @@ Total time (min): 10 plus 5</textarea>
       </div>
     </section>
 
+    <section class="section frame ink-lab" id="pen-lab" aria-labelledby="pen-title">
+      <div class="ink-instructions">
+        <p class="eyebrow">Pen lab</p>
+        <h2 id="pen-title">Feel the ink.</h2>
+        <p id="pad-help">Draw with a mouse, pen or finger. Adjust the resistance to see how the nib follows a tight corner. The same setting changes the pen that traces your scroll.</p>
+        <div data-ink-controls hidden>
+          <label class="resistance-label" for="resistance">Pen resistance <output id="feel" for="resistance">Balanced</output></label>
+          <input id="resistance" type="range" min="0" max="100" value="50" aria-valuetext="50 percent, balanced">
+          <div class="range-ends"><span>Loose</span><span>Firm</span></div>
+        </div>
+      </div>
+      <div class="ink-desk">
+        <div class="ink-bar"><span class="ink-led" aria-hidden="true"></span>Sketch sheet <span class="stroke-tally" id="stroke-count">0 strokes</span></div>
+        <svg id="ink-sheet" viewBox="0 0 600 240" preserveAspectRatio="none" role="img" aria-label="Interactive sketch sheet" aria-describedby="pad-help">
+          <path class="practice-line" aria-hidden="true" d="M72 122 c55 0 65 -76 108 -76 s48 124 91 124 s65 -99 108 -99 s58 51 141 51"/>
+          <g id="strokes" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+          <circle id="ink-tip" r="4" cx="0" cy="0" visibility="hidden"/>
+        </svg>
+        <div class="ink-tools" data-ink-controls hidden>
+          <button type="button" id="try-stroke">Draw a sample</button>
+          <button type="button" id="undo-stroke" disabled>Undo stroke</button>
+        </div>
+        <noscript><p>Enable JavaScript to draw on the sketch sheet.</p></noscript>
+      </div>
+    </section>
+
     <section class="feature-section" id="files" aria-labelledby="feature-title">
       <div class="frame">
         <div class="section-intro">
@@ -178,6 +206,24 @@ Total time (min): 10 plus 5</textarea>
       </div>
     </section>
 
+    <section class="section frame inside" id="inside" aria-labelledby="inside-title">
+      <div>
+        <p class="eyebrow">Inside Aether</p><h2 id="inside-title">Under the page.</h2>
+        <p>Follow a note from the Mac editor to the search index. Open a step to see the code that runs it.</p>
+      </div>
+      <div class="build-steps">
+        <details name="build-step" open><summary>Writing <span>SwiftUI · Markdown</span></summary>
+          <p>The native editor shows paragraphs and checklists as blocks. Accepting a suggestion updates the active paragraph and saves the text in your vault’s Markdown file.</p>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/apps/apple/Demo/MarkdownPage.swift">Read the editor source ↗</a></details>
+        <details name="build-step"><summary>Finding <span>Rust · SQLite FTS5</span></summary>
+          <p>When you import a document, the Rust core adds its text to a local full-text index. Searching for a term like “torque” can then find the imported note.</p>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/core/aether-core/src/index.rs">Read the search source ↗</a></details>
+        <details name="build-step"><summary>Suggesting <span>Qwen · llama.cpp</span></summary>
+          <p>After a pause, the Mac app sends nearby note text to its bundled model running on your computer. A short continuation appears in the editor. Tab adds it to the note.</p>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/apps/apple/Demo/AssistantEngine.swift">Read the local assistant source ↗</a></details>
+      </div>
+    </section>
+
     <section class="section frame" id="roadmap" aria-labelledby="roadmap-title">
       <div class="section-intro">
         <div><p class="eyebrow">Mac release 0.9.0</p><h2 id="roadmap-title">Inside this release.</h2></div>
@@ -199,6 +245,17 @@ Total time (min): 10 plus 5</textarea>
           <details><summary>Where are my files saved?</summary><p>You choose the vault and destination when you open the app. Each import gets its own folder with Markdown and any source assets. Aether stores its search index in the vault’s hidden <code>.aether</code> folder.</p></details>
           <details><summary>Can I record and catch up on a lecture yet?</summary><p>Open Class session to record microphone audio or add a script. During recording, choose Last 5 minutes for a recap. Stopping the recording creates a brief you can revisit beside the note.</p></details>
         </div>
+      </div>
+    </section>
+
+    <section class="section frame feedback" id="feedback" aria-labelledby="feedback-title">
+      <div>
+        <p class="eyebrow">Feedback</p><h2 id="feedback-title">Where did you get stuck?</h2>
+        <p>Tell me what you tried, what you expected and what happened. If something felt especially good to use, I’d like to hear that too.</p>
+      </div>
+      <div class="feedback-contact">
+        <a class="feedback-email" href="mailto:12kareem2323@gmail.com?subject=Aether%20Omni%20feedback">12kareem2323@gmail.com</a>
+        <p>Send feedback by email, or <a href="https://github.com/12kareem2323-png/aether-omni/issues">open a public GitHub issue</a>.</p>
       </div>
     </section>
 
@@ -225,6 +282,16 @@ Total time (min): 10 plus 5</textarea>
       </nav>
     </div>
   </footer>
+
+  <div class="ink-rail" aria-hidden="true" hidden>
+    <div class="ink-track">
+      <svg viewBox="0 0 1000 20" preserveAspectRatio="none">
+        <path id="rail-guide" pathLength="1" d="M0 12 C85 12 92 5 162 10 S280 17 362 10 S460 7 520 12 S604 15 676 10 S790 7 860 12 S950 11 1000 10"/>
+        <use href="#rail-guide" class="rail-ink"/>
+      </svg>
+      <i class="scroll-stylus"></i>
+    </div>
+  </div>
 
   <template id="view-study">
     <div class="explore-copy">
