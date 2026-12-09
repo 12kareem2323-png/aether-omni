@@ -1,4 +1,22 @@
-function createInlineBoard(savedStrokes = []) {
+const redoByBoard = new WeakMap();
+
+function isSavedBoard(value) {
+  if (Array.isArray(value)) return value.every(points => typeof points === "string");
+  return value?.type === "whiteboard" && Array.isArray(value.strokes) &&
+    value.strokes.every(stroke => typeof stroke?.points === "string");
+}
+
+function readStroke(line) {
+  return {points: line.getAttribute("points"), pen: line.dataset.ink, width: Number(line.getAttribute("stroke-width"))};
+}
+
+function snapshotBoard(board) {
+  return {type: "whiteboard", pen: board.querySelector(".board-nib").dataset.ink,
+    width: Number(board.querySelector("[data-pen-width]").value),
+    strokes: Array.from(board.querySelectorAll(".board-lines polyline"), readStroke)};
+}
+
+function createInlineBoard(saved = [], redoStack = []) {
   const board = document.querySelector("#inline-board-template").content.firstElementChild.cloneNode(true);
   const surface = board.querySelector(".board-surface");
   const lines = board.querySelector(".board-lines");
@@ -6,15 +24,63 @@ function createInlineBoard(savedStrokes = []) {
   const undo = board.querySelector("[data-undo]");
   const remove = board.querySelector("[data-remove-board]");
   const help = board.querySelector(".board-help");
-  for (const points of savedStrokes) {
-    const line = document.createElementNS(surface.namespaceURI, "polyline");
-    line.setAttribute("points", points);
-    lines.append(line);
-  }
-  undo.disabled = undo.hidden = !lines.childElementCount;
-  remove.hidden = !undo.hidden;
+  const redo = board.querySelector("[data-redo]");
+  const palette = board.querySelector(".board-palette");
+  const pens = [...palette.querySelectorAll("[data-ink]")];
+  const width = board.querySelector("[data-pen-width]");
+  const safePen = name => pens.some(pen => pen.dataset.ink === name) ? name : "paper";
+  const safeWidth = size => [1.5, 3, 6].includes(size) ? size : 3;
+  redoByBoard.set(board, redoStack);
   let stroke = null;
   let x = 300, y = 140;
+  let toolLabel;
+
+  function applyPen(pen, size) {
+    nib.dataset.ink = safePen(pen);
+    width.value = String(safeWidth(size));
+    nib.setAttribute("r", 3 + Number(width.value) / 2);
+    for (const item of pens) {
+      const active = item.dataset.ink === nib.dataset.ink;
+      item.setAttribute("aria-pressed", String(active));
+      if (active) toolLabel = item.title + " · " + width.selectedOptions[0].text;
+    }
+    help.textContent = toolLabel;
+  }
+
+  function appendLine({points, pen, width: size}) {
+    const line = document.createElementNS(surface.namespaceURI, "polyline");
+    line.dataset.ink = safePen(pen);
+    line.setAttribute("stroke-width", safeWidth(size));
+    if (points) line.setAttribute("points", points);
+    lines.append(line);
+    return line;
+  }
+
+  function syncHistory() {
+    undo.disabled = !lines.childElementCount;
+    redo.disabled = !redoStack.length;
+    remove.hidden = !!lines.childElementCount;
+  }
+
+  function changed() {
+    board.dispatchEvent(new Event("inkchange", {bubbles: true}));
+  }
+
+  // The first release stored one points string per stroke and used the paper pen.
+  const strokes = Array.isArray(saved) ? saved.map(points => ({points})) : saved.strokes;
+  for (const record of strokes) appendLine(record);
+  applyPen(saved.pen, saved.width);
+  syncHistory();
+  palette.addEventListener("click", event => {
+    const pen = event.target.closest("button[data-ink]");
+    if (!pen || pen.dataset.ink === nib.dataset.ink) return;
+    applyPen(pen.dataset.ink, Number(width.value));
+    changed();
+  });
+  width.addEventListener("change", () => {
+    applyPen(nib.dataset.ink, Number(width.value));
+    changed();
+  });
 
   function position(point) {
     x = point.x;
@@ -32,12 +98,11 @@ function createInlineBoard(savedStrokes = []) {
 
   function begin(point) {
     position(point);
-    stroke = document.createElementNS(surface.namespaceURI, "polyline");
-    lines.append(stroke);
+    stroke = appendLine({pen: nib.dataset.ink, width: Number(width.value)});
+    redoStack.length = 0;
     appendPoint(x, y);
     appendPoint(x + .1, y); // A single tap leaves a visible round dot.
-    undo.disabled = undo.hidden = false;
-    remove.hidden = true;
+    syncHistory();
     board.classList.add("inking");
   }
 
@@ -48,9 +113,10 @@ function createInlineBoard(savedStrokes = []) {
   }
 
   function finish() {
-    if (stroke) board.dispatchEvent(new Event("inkchange", {bubbles: true}));
+    if (!stroke) return;
     stroke = null;
     board.classList.remove("inking");
+    changed();
   }
 
   function writeBelow() {
@@ -96,14 +162,34 @@ function createInlineBoard(savedStrokes = []) {
   surface.addEventListener("focus", () => {
     if (surface.matches(":focus-visible")) help.textContent = "Space toggles ink · arrows move";
   });
-  surface.addEventListener("blur", () => { finish(); help.textContent = "Draw here"; });
-  undo.addEventListener("click", () => {
+  surface.addEventListener("blur", () => { finish(); help.textContent = toolLabel; });
+  function stepHistory(forward) {
     finish();
-    lines.lastElementChild?.remove();
-    board.dispatchEvent(new Event("inkchange", {bubbles: true}));
-    undo.disabled = undo.hidden = !lines.childElementCount;
-    remove.hidden = !undo.hidden;
-    if (undo.hidden) remove.focus({preventScroll: true});
+    if (forward) {
+      if (!redoStack.length) return;
+      appendLine(redoStack.pop());
+    } else {
+      const last = lines.lastElementChild;
+      if (!last) return;
+      redoStack.push(readStroke(last));
+      last.remove();
+    }
+    const focused = document.activeElement;
+    syncHistory();
+    if (focused === undo && undo.disabled) redo.focus({preventScroll: true});
+    if (focused === redo && redo.disabled) undo.focus({preventScroll: true});
+    changed();
+  }
+
+  undo.addEventListener("click", () => stepHistory(false));
+  redo.addEventListener("click", () => stepHistory(true));
+  // Scope shortcuts to the drawing surface so typing keeps the browser's own undo.
+  surface.addEventListener("keydown", event => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && !(key === "y" && event.ctrlKey && !event.shiftKey)) return;
+    event.preventDefault();
+    stepHistory(event.shiftKey || key === "y");
   });
   board.querySelector("[data-write]").addEventListener("click", writeBelow);
   return board;
@@ -121,9 +207,16 @@ function exportInlineBoard(board) {
   background.setAttribute("width", "100%");
   background.setAttribute("height", "100%");
   background.setAttribute("fill", getComputedStyle(surface).backgroundColor);
-  const lines = surface.querySelector(".board-lines").cloneNode(true);
+  const original = surface.querySelector(".board-lines");
+  const lines = original.cloneNode(false);
   lines.removeAttribute("class");
   lines.setAttribute("stroke", getComputedStyle(surface).color);
+  for (const line of original.children) {
+    const copy = line.cloneNode(false);
+    copy.removeAttribute("data-ink");
+    copy.setAttribute("stroke", getComputedStyle(line).stroke);
+    lines.append(copy);
+  }
   svg.append(background, lines);
   return new XMLSerializer().serializeToString(svg);
 }

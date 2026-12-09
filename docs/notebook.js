@@ -41,7 +41,7 @@ function snapshotBlocks() {
   return [...blocks.children].map(block => {
     if (block.matches("textarea")) return block.value;
     if (!savedInk.has(block) || block.classList.contains("inking")) {
-      savedInk.set(block, [...block.querySelectorAll(".board-lines polyline")].map(line => line.getAttribute("points")));
+      savedInk.set(block, snapshotBoard(block));
     }
     return savedInk.get(block);
   });
@@ -72,7 +72,7 @@ function installRecord(record) {
   if (!/^note-[a-f0-9-]+$/i.test(record.id) || typeof record.title !== "string" ||
       !Array.isArray(record.parts) || record.parts.length % 2 !== 1 ||
       !record.parts.every((part, i) => i % 2 === 0 ? typeof part === "string" :
-        Array.isArray(part) && part.every(points => typeof points === "string"))) return;
+        isSavedBoard(part))) return;
   pages[record.id] = {...record, personal: true, status: "Saved in this browser"};
   updateLibraryRow(record.id);
 }
@@ -273,8 +273,9 @@ function showPage(key) {
   const draft = drafts.get(key);
   drafts.delete(key);
   const content = draft ?? (page.personal ? page.parts.map((part, i) =>
-    typeof part === "string" ? makeEditor(part, i === 0) : createInlineBoard(part)
+    typeof part === "string" ? makeEditor(part, i === 0) : createInlineBoard(part, page.redoHistory?.[i])
   ) : [makeEditor(page.text, true)]);
+  delete page.redoHistory;
   blocks.replaceChildren(...content);
   if (page.personal) blocks.firstElementChild.placeholder = "Start writing, or type /whiteboard to draw…";
   const position = page.position;
@@ -304,6 +305,7 @@ function switchPage(key) {
   leaving.position = {index: [...blocks.children].indexOf(editor), start: editor.selectionStart,
     end: editor.selectionEnd, direction: editor.selectionDirection, scrollTop: editor.scrollTop};
   if (leaving.personal) {
+    leaving.redoHistory = Array.from(blocks.children, block => redoByBoard.get(block));
     if (blocks.querySelector(".inking")) persistCurrentNote();
   } else drafts.set(currentPage, [...blocks.children]);
   navigationCount++;

@@ -13,12 +13,12 @@
   <meta property="og:image:alt" content="Aether Omni browser notebook showing a timing experiment and a suggested total of 15 minutes">
   <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg">
   <link rel="icon" href="assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=personal-notes-1">
+  <link rel="stylesheet" href="style.css?v=board-pens-1">
   <title>Aether Omni — A workspace for what you learn</title>
   <script src="ink-pointer.js" defer></script>
-  <script src="inline-board.js?v=personal-notes-1" defer></script>
+  <script src="inline-board.js?v=board-pens-1" defer></script>
   <script src="note-library.js" defer></script>
-  <script src="notebook.js?v=personal-notes-1" defer></script>
+  <script src="notebook.js?v=board-pens-1" defer></script>
   <script src="field-lab.js" defer></script>
   <script src="site.js?v=field-notebook-1" defer></script>
   <script src="scroll-motion.js?v=field-notebook-1" defer></script>
@@ -332,15 +332,33 @@ Total time (min): 10 plus 5</textarea>
   <template id="inline-board-template">
     <figure class="inline-board" aria-label="Whiteboard in note">
       <figcaption><span class="board-name"><span aria-hidden="true">✎</span> Whiteboard</span>
-        <button type="button" data-undo hidden disabled>Undo stroke</button>
-        <button type="button" data-remove-board title="Remove this empty whiteboard and join the paragraphs">Remove board</button>
+        <div class="stroke-history" role="group" aria-label="Stroke history">
+          <button type="button" data-undo aria-label="Undo stroke" title="Undo stroke (⌘Z or Ctrl+Z on the board)" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v2"/></svg></button>
+          <button type="button" data-redo aria-label="Redo stroke" title="Redo stroke (⌘⇧Z or Ctrl+Shift+Z on the board)" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v2"/></svg></button>
+        </div>
       </figcaption>
+      <div class="board-tools">
+        <div class="board-palette" role="group" aria-label="Pen colour">
+          <button type="button" data-ink="paper" aria-label="Paper ink" title="Paper ink" aria-pressed="true"></button>
+          <button type="button" data-ink="blue" aria-label="Blue ink" title="Blue ink" aria-pressed="false"></button>
+          <button type="button" data-ink="coral" aria-label="Coral ink" title="Coral ink" aria-pressed="false"></button>
+          <button type="button" data-ink="green" aria-label="Green ink" title="Green ink" aria-pressed="false"></button>
+        </div>
+        <label class="pen-width">Width
+          <select data-pen-width aria-label="Pen width">
+            <option value="1.5">Fine</option>
+            <option value="3" selected>Medium</option>
+            <option value="6">Bold</option>
+          </select>
+        </label>
+      </div>
       <svg class="board-surface" tabindex="0" role="group" aria-label="Whiteboard drawing surface" aria-description="Draw with a pointer. With a keyboard, Space toggles the pen and arrow keys move it. Press Enter to write below." viewBox="0 0 600 280">
         <g class="board-lines" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></g>
-        <circle class="board-nib" aria-hidden="true" cx="300" cy="140" r="5"/>
+        <circle class="board-nib" data-ink="paper" aria-hidden="true" cx="300" cy="140" r="5"/>
       </svg>
       <div class="board-bottom">
-        <span class="board-help">Draw here</span>
+        <span class="board-help">Paper ink · Medium</span>
+        <button type="button" data-remove-board title="Remove this empty whiteboard and join the paragraphs">Remove board</button>
         <button type="button" data-write>Write below <span aria-hidden="true">↓</span></button>
       </div>
     </figure>

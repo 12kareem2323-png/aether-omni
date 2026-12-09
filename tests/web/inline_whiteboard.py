@@ -163,6 +163,89 @@ def check_personal_notes(browser, url, narrow=False):
     context.close()
 
 
+def check_whiteboard_pens(browser, url, width=1200):
+    page = browser.new_page(viewport={"width": width, "height": 840}, reduced_motion="reduce")
+    page.goto(url)
+    # A real first-release board consisted of an array of unstyled point strings.
+    page.evaluate("""async () => {
+        const db = await openNoteLibrary();
+        await writePersonalNote(db, {id: "note-" + crypto.randomUUID(), revision: crypto.randomUUID(),
+            created: 1, title: "Load diagram", parts: ["Supports", ["20,80 300,80"], "Add the weight."]});
+        db.close();
+    }""")
+    page.reload()
+    open_note = page.get_by_role("button", name="Load diagram", exact=True)
+    open_note.click()
+    board = page.locator(".inline-board")
+    surface = board.locator(".board-surface")
+    lines = board.locator(".board-lines polyline")
+    saved = page.locator("#local-save-state")
+    redo = board.get_by_role("button", name="Redo stroke")
+    blue = board.get_by_role("button", name="Blue ink")
+    expect(lines).to_have_count(1)
+    expect(lines.first).to_have_attribute("points", "20,80 300,80")
+    expect(lines.first).to_have_attribute("data-ink", "paper")
+    expect(lines.first).to_have_attribute("stroke-width", "3")
+
+    # Change tools using the keyboard and add a second stroke with a different width.
+    blue.focus()
+    blue.press("Space")
+    board.get_by_role("combobox", name="Pen width").select_option(label="Bold")
+    for key in ["Space", "ArrowRight", "ArrowDown", "Space"]:
+        surface.press(key)
+    expect(lines).to_have_count(2)
+    expect(lines.last).to_have_attribute("data-ink", "blue")
+    expect(lines.last).to_have_attribute("stroke-width", "6")
+    points = lines.last.get_attribute("points")
+    surface.press("Meta+z")
+    expect(lines).to_have_count(1)
+    page.get_by_role("button", name="Journal", exact=True).click()
+    open_note.click()
+    expect(redo).to_be_enabled()
+    redo.click()
+    expect(lines.last).to_have_attribute("points", points)
+    surface.press("Control+z")
+    surface.press("Control+y")
+    expect(lines).to_have_count(2)
+    expect(saved).to_have_text("Saved in this browser")
+    page.reload()
+    expect(page.locator("#personal-title")).to_have_value("Load diagram")
+    expect(blue).to_have_attribute("aria-pressed", "true")
+    expect(board.get_by_role("combobox", name="Pen width")).to_have_value("6")
+    expect(lines.last).to_have_attribute("points", points)
+    expect(page.locator("#note-blocks textarea").last).to_have_value("Add the weight.")
+
+    colour = lambda: lines.last.evaluate("line => getComputedStyle(line).stroke")
+    dark_blue = colour()
+    page.get_by_role("button", name="Linen paper").click()
+    assert colour() != dark_blue
+    with page.expect_download() as result:
+        page.locator("#export-page").click()
+    with ZipFile(result.value.path()) as archive:
+        svg = ElementTree.fromstring(archive.read("drawings/whiteboard-1.svg"))
+        exported = svg.findall(".//{http://www.w3.org/2000/svg}polyline")
+        assert [line.get("stroke-width") for line in exported] == ["3", "6"]
+        assert exported[1].get("points") == points
+        assert exported[1].get("stroke") == colour() != exported[0].get("stroke")
+    surface.press("Control+z")
+    board.get_by_role("button", name="Coral ink").click()
+    board.get_by_role("combobox", name="Pen width").select_option(label="Fine")
+    for key in ["Space", "ArrowLeft", "Space"]:
+        surface.press(key)
+    expect(redo).to_be_disabled()
+    expect(lines.last).to_have_attribute("stroke-width", "1.5")
+    expect(lines.last).to_have_attribute("data-ink", "coral")
+
+    # A second board has independent tools and history.
+    page.locator("#note-blocks textarea").last.press("End")
+    page.locator("#add-board").click()
+    second = page.locator(".inline-board").last
+    expect(second.get_by_role("button", name="Paper ink")).to_have_attribute("aria-pressed", "true")
+    expect(second.get_by_role("button", name="Undo stroke")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.close()
+
+
 def check_concurrent_edits(browser, url):
     context = browser.new_context()
     one = context.new_page()
@@ -197,6 +280,8 @@ if __name__ == "__main__":
                 check_workspace_capture(browser, url)
                 check_personal_notes(browser, url)
                 check_personal_notes(browser, url, narrow=True)
+                check_whiteboard_pens(browser, url)
+                check_whiteboard_pens(browser, url, width=320)
                 check_concurrent_edits(browser, url)
                 browser.close()
         finally:

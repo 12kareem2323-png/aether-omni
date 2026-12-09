@@ -1,4 +1,4 @@
-// Browser-owned notes use ordered text strings and arrays of SVG polyline points.
+// Browser-owned notes use alternating text and whiteboards in document order.
 // Each write is a separate IndexedDB transaction, independent of the sample pages.
 function openNoteLibrary() {
   return new Promise((resolve, reject) => {

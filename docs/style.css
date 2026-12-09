@@ -693,3 +693,48 @@ body:has(#notebook-window[open]) { overflow: hidden; }
   #notebook-window[open] { animation: open-notebook .18s cubic-bezier(.2,.8,.2,1); }
   @keyframes open-notebook { from { transform: translateY(8px); opacity: .6; } }
 }
+
+/* Store pen names with strokes. Each paper supplies a legible shade. */
+.inline-board { --blue-ink: #235c9e; --coral-ink: #a13e37; --green-ink: #23684c; }
+.notebook[data-paper="ink"] .inline-board { --blue-ink: #91bdff; --coral-ink: #ffa698; --green-ink: #83d6ad; }
+.inline-board [data-ink="paper"] { --ink-colour: var(--pen); }
+.inline-board [data-ink="blue"] { --ink-colour: var(--blue-ink); }
+.inline-board [data-ink="coral"] { --ink-colour: var(--coral-ink); }
+.inline-board [data-ink="green"] { --ink-colour: var(--green-ink); }
+.board-lines polyline, .board-nib { stroke: var(--ink-colour, var(--pen)); }
+.inking .board-nib { fill: var(--ink-colour); filter: none; }
+.stroke-history, .board-palette { display: inline-flex; align-items: center; gap: 2px; }
+.stroke-history button {
+  display: grid; place-items: center; min-width: 36px; min-height: 36px;
+}
+.board-tools {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 2px 8px; padding: 3px 8px; border-bottom: 1px solid var(--paper-edge);
+}
+.board-palette button { position: relative; display: grid; place-items: center; width: 34px; min-height: 36px; padding: 0; }
+.board-palette button::before {
+  content: ""; width: 19px; height: 19px; border-radius: 50%; background: var(--ink-colour);
+}
+.board-palette button[aria-pressed="true"]::after {
+  content: ""; position: absolute; width: 5px; height: 9px; margin-top: -2px;
+  border: solid var(--board-paper); border-width: 0 2px 2px 0; transform: rotate(40deg);
+}
+.pen-width { display: inline-flex; gap: 6px; align-items: center; color: var(--quiet); font: 600 .76rem var(--sans); }
+.pen-width select {
+  min-height: 32px; border: 1px solid var(--paper-edge); border-radius: 6px; padding: 2px 6px;
+  color-scheme: light; color: var(--writing); background: var(--board-paper); font: inherit;
+}
+.notebook[data-paper="ink"] .pen-width select { color-scheme: dark; }
+.pen-width select:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.board-bottom .board-help { flex: 1 1 auto; }
+@media (forced-colors: active) {
+  .board-palette button::before { forced-color-adjust: none; }
+  .board-palette button[aria-pressed="true"] { outline: 2px solid Highlight; }
+}
+
+@container notebook (max-width: 24rem) {
+  .board-tools { gap: 2px 4px; padding-inline: 4px; }
+  .board-palette { gap: 0; }
+  .board-palette button { width: 28px; }
+  .pen-width { gap: 4px; }
+}
