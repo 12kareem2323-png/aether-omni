@@ -108,6 +108,7 @@ struct WritingInspector: View {
       TextField("Find a block", text: $filter).textFieldStyle(.roundedBorder)
       let groups: [(String, [BlockKind])] = [
         ("Writing", [.text, .heading, .task, .bullet, .numbered, .quote]),
+        ("Study", [.definition, .example, .recall, .diagram, .illustration, .browser]),
         ("Drawing & media", [.whiteboard]), ("Structure", [.table, .code, .divider])
       ]
       ForEach(groups, id: \.0) { name, kinds in
@@ -138,10 +139,10 @@ struct WritingInspector: View {
   private var formatTools: some View {
     VStack(alignment: .leading, spacing: 14) {
       label("Paragraph")
-      LazyVGrid(columns: columns, spacing: 7) {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 85))], spacing: 7) {
         ForEach(ParagraphStyle.allCases, id: \.self) { style in
           Button(style.rawValue) { session.pageCommands.send(.format(style)) }
-            .frame(maxWidth: .infinity, minHeight: 30).buttonStyle(.bordered)
+            .frame(maxWidth: .infinity, minHeight: 30).buttonStyle(.bordered).lineLimit(1)
         }
       }
       label("Text")
@@ -151,15 +152,16 @@ struct WritingInspector: View {
             .labelStyle(.iconOnly).help(style.rawValue)
         }
       }
-      if !session.hasActiveParagraph { Text("Click a paragraph to format it.").font(.callout).foregroundStyle(.secondary) }
-    }.disabled(!session.hasActiveParagraph)
+      .disabled(!session.hasActiveParagraph)
+      if !session.hasActiveParagraph { Text("Choose a style to start a paragraph.").font(.callout).foregroundStyle(.secondary) }
+    }
   }
 
   private var styleTools: some View {
     VStack(alignment: .leading, spacing: 15) {
       let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
       VStack(alignment: .leading, spacing: 7) {
-        Image(systemName: "text.document").foregroundStyle(.secondary)
+        Text(session.vaultStyle.theme?.emblem ?? "📓").font(.title2)
         Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold)).lineLimit(2)
         ForEach([0.82, 0.58, 0.70], id: \.self) { w in
           Capsule().fill(colors.ink.opacity(0.15)).frame(width: 155 * w, height: 3)

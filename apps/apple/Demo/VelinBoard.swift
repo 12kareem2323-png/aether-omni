@@ -83,13 +83,15 @@ enum VelinBoardLink {
 struct VelinBoardEmbed: View {
     let url: URL
     @State private var openError: String?
+    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            VelinLinked.editor(at: url, compact: true).frame(height: 245)
+            VelinLinked.editor(at: url, compact: true).frame(height: expanded ? 495 : 295)
             Divider()
             HStack {
                 if let openError { Text(openError).font(.caption).foregroundStyle(.secondary) }
+                Button(expanded ? "Compact board" : "Expand board", systemImage: "arrow.up.left.and.arrow.down.right") { expanded.toggle() }.buttonStyle(.borderless).font(.caption)
                 Spacer()
                 Button("Open in Velin", systemImage: "arrow.up.right.square") {
                     let companion = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Velin Linked Boards.app")

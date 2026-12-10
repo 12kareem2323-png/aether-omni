@@ -10,7 +10,11 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   var emblem: String? {
     switch self {
     case .observatory: "🌙"; case .herbarium: "🌿"; case .drafting: "📐"; case .zine: "🖋️"
-    default: nil
+    case .manuscript: "📜"; case .blueprint: "📏"; case .field: "🧭"; case .graphite: "✏️"
+    case .sakura: "🌸"; case .marine: "⚓"; case .espresso: "☕"; case .nord: "🌌"
+    case .arcade: "🕹️"; case .citrus: "🍋"; case .mulberry: "🫐"; case .desert: "🏜️"
+    case .alpine: "🏔️"; case .letterpress: "📰"; case .terminal: "💻"; case .lavender: "🪻"
+    case .coral: "🪸"; case .slate: "🪨"; case .brass: "🎺"; case .glacier: "🧊"
     }
   }
   var id: Self { self }

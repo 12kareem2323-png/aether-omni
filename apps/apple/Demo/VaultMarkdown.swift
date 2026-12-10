@@ -155,7 +155,7 @@ struct MarkdownBlock: Identifiable {
 }
 
 enum BlockKind: String, CaseIterable, Identifiable {
-  case text = "Text"
+  case text = "Paragraph"
   case heading = "Heading"
   case bullet = "Bullet list"
   case task = "To-do"
@@ -165,6 +165,8 @@ enum BlockKind: String, CaseIterable, Identifiable {
   case code = "Code"
   case numbered = "Numbered"
   case whiteboard = "Whiteboard"
+  case definition = "Definition", example = "Example", recall = "Recall toggle"
+  case diagram = "Study diagram", illustration = "Illustration", browser = "Web research"
 
   var id: Self { self }
 
@@ -180,6 +182,12 @@ enum BlockKind: String, CaseIterable, Identifiable {
     case .code: "chevron.left.forwardslash.chevron.right"
     case .numbered: "list.number"
     case .whiteboard: "pencil.and.scribble"
+    case .definition: "text.book.closed"
+    case .example: "lightbulb"
+    case .recall: "rectangle.expand.vertical"
+    case .diagram: "point.3.connected.trianglepath.dotted"
+    case .illustration: "photo.artframe"
+    case .browser: "safari"
     }
   }
 
@@ -195,6 +203,10 @@ enum BlockKind: String, CaseIterable, Identifiable {
     case .table: "| Column | Value |\n| --- | --- |\n| Item | Detail |"
     case .code: "\u{60}\u{60}\u{60}\n\n\u{60}\u{60}\u{60}"
     case .whiteboard: "/whiteboard"
+    case .definition: "> **Definition** — "
+    case .example: "> **Example** — "
+    case .recall: "<details><summary>Question</summary>Answer</details>"
+    case .diagram, .illustration, .browser: ""
     }
   }
 }

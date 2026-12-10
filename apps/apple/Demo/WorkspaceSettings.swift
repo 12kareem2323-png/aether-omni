@@ -32,6 +32,7 @@ struct WorkspaceSettings: View {
         Toggle("Text previews in note lists and cards", isOn: $excerpts)
       }
       Section("Writing") {
+        Toggle("Connect related notes automatically", isOn: $session.automaticLinks)
         Toggle("Suggestions while typing", isOn: $suggestions)
         Toggle("Use related notes and accepted phrasing", isOn: $personalised).disabled(!suggestions)
         Button("Forget learned phrases in this vault") { session.forgetPhrasing() }

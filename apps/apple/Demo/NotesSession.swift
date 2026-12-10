@@ -65,6 +65,7 @@ final class NotesSession: ObservableObject {
   private(set) var catalogRevision: UInt64 = 0
   enum Picker { case switcher, link }
   let pageCommands = PassthroughSubject<StudioCommand, Never>()
+  var editingLineOffset: Int?
   @Published var hasActiveParagraph = false
   @Published var inspectorOpen = UserDefaults.standard.bool(forKey: "AetherNotes.showInspector") {
     didSet { UserDefaults.standard.set(inspectorOpen, forKey: "AetherNotes.showInspector") }
@@ -148,6 +149,93 @@ final class NotesSession: ObservableObject {
     return true
   }
 
+  @Published var automaticLinks = UserDefaults.standard.object(forKey: "AetherNotes.automaticLinks") as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(automaticLinks, forKey: "AetherNotes.automaticLinks")
+      if !automaticLinks { linkJobs.values.forEach { $0.cancel() }; linkJobs.removeAll() }
+    }
+  }
+  @Published var linkStatus = ""
+  @Published var researchTab: ResearchTab?
+  private var linkJobs: [URL: Task<Void, Never>] = [:]
+  private var linkRevisions: [URL: UUID] = [:]
+
+  private func excludedLinkKey(_ note: URL) -> String { "AetherNotes.dismissedLinks." + note.path }
+
+  func connectTopics(manual: Bool = false) {
+    guard (automaticLinks || manual), let note, let vault, !isDirty, text.utf8.count < 180_000 else { return }
+    linkJobs[note]?.cancel()
+    if linkJobs.count >= 3, let other = linkJobs.keys.first(where: { $0 != note }) {
+      linkJobs.removeValue(forKey: other)?.cancel(); linkRevisions.removeValue(forKey: other)
+    }
+    let source = text, baseline = base, revision = UUID()
+    let records = catalog.notes, topics = topicIndex
+    let excluded = Set(UserDefaults.standard.stringArray(forKey: excludedLinkKey(note)) ?? [])
+    linkRevisions[note] = revision
+    if manual { linkStatus = "Looking for a related passage…" }
+    linkJobs[note] = Task {
+      defer {
+        if linkRevisions[note] == revision { linkJobs.removeValue(forKey: note); linkRevisions.removeValue(forKey: note) }
+      }
+      do {
+        if !manual { try await Task.sleep(for: .seconds(3)) }
+        try Task.checkCancellation()
+        let options = await Task.detached(priority: .utility) {
+          let body = NoteFiles.body(source)
+          let query = note.deletingPathExtension().lastPathComponent + " " + body.prefix(3200)
+          let urls = Set(topics.related(query, excluding: note, limit: 24))
+          let subset = records.filter { urls.contains($0.url) && !excluded.contains($0.url.path) }
+          return ContextLinkChoice.shortlist(source: source, current: note, vault: vault,
+            candidates: subset, index: WikiLinkIndex(vault: vault, notes: records))
+        }.value
+        try Task.checkCancellation()
+        guard let choice = try await ContextLinkChoice.pick(options) else {
+          if manual && self.note == note && !Task.isCancelled { linkStatus = "No new connection found in this passage." }
+          return
+        }
+        try Task.checkCancellation()
+        // Inserting above the caret would shift the active block's offsets. Wait until
+        // that paragraph is committed or the writer switches notes.
+        while self.vault == vault && self.note == note && !isDirty && base == baseline &&
+          (isEditing || (hasActiveParagraph && (editingLineOffset ?? Int.max) > choice.passage.id)) {
+          if manual { linkStatus = "Connection ready. Finish this paragraph to place it." }
+          try await Task.sleep(for: .milliseconds(600))
+        }
+        try Task.checkCancellation()
+        guard self.vault == vault, self.note != note || (!isDirty && text.utf8.elementsEqual(source.utf8) && base == baseline),
+          let target = indexedNote(choice.target.url), FileManager.default.fileExists(atPath: target.url.path) else { return }
+        let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+        let link = WikiCompletion.link(to: target, from: note, in: index)
+        let output = choice.materialize(in: source, link: link)
+        let bytes = try NoteFiles.save(note, in: vault, text: output, expected: baseline)
+        if self.note == note {
+          self.text = output; savedText = output; base = bytes
+          linkStatus = "Linked " + target.title
+        }
+        if let i = catalog.notes.firstIndex(where: { $0.url == note }) {
+          let updated = NoteFiles.describe(note, modified: .now)
+          catalog.notes[i] = updated; topicIndex.update(updated)
+        }
+      } catch is CancellationError { }
+      catch { if manual && self.note == note { linkStatus = error.localizedDescription } }
+    }
+  }
+
+  private func rememberRemovedLinks(before: String, after: String, note: URL, vault: URL) {
+    let marker = "> See also · "
+    guard before.contains(marker) else { return }
+    func references(_ source: String) -> Set<String> {
+      Set(source.split(whereSeparator: \.isNewline).filter { $0.hasPrefix(marker) }
+        .flatMap { WikiLink.references(in: String($0)).map(\.target) })
+    }
+    let removed = references(before).subtracting(references(after))
+    guard !removed.isEmpty else { return }
+    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    let key = excludedLinkKey(note)
+    let previous = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    UserDefaults.standard.set(Array(previous.union(removed.compactMap { index.resolve($0, from: note)?.path })), forKey: key)
+  }
+
   private var base = Data()
   private var savedText = ""
   private var delayedSave: Task<Void, Never>?
@@ -187,6 +275,7 @@ final class NotesSession: ObservableObject {
     let root = NoteFiles.canonical(url)
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     previewNote = nil
+    researchTab = nil
     vault = root
     navigation = WorkspaceNavigation()
     recentPaths = recentsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? []
@@ -280,6 +369,7 @@ final class NotesSession: ObservableObject {
     do {
       let (source, bytes) = try NoteFiles.read(url, in: vault)
       forgetArrangementUndo()
+      linkStatus = ""
       text = source
       savedText = source
       base = bytes
@@ -390,6 +480,7 @@ final class NotesSession: ObservableObject {
     guard isDirty, let note, let vault else { return true }
     do {
       base = try NoteFiles.save(note, in: vault, text: text, expected: base)
+      rememberRemovedLinks(before: savedText, after: text, note: note, vault: vault)
       savedText = text
       isDirty = false
       error = nil
@@ -398,6 +489,7 @@ final class NotesSession: ObservableObject {
         catalog.notes[index] = updated
         topicIndex.update(updated)
       }
+      if text.split(whereSeparator: \.isNewline).filter({ $0.hasPrefix("> See also · ") }).prefix(3).count < 3 { connectTopics() }
       return true
     } catch {
       self.error = error.localizedDescription

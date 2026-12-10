@@ -41,7 +41,7 @@ struct KnowledgeMap: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack { Label("Connections", systemImage: "point.3.connected.trianglepath.dotted").font(.headline)
+      VStack(alignment: .leading, spacing: 7) { Label("Connections", systemImage: "point.3.connected.trianglepath.dotted").font(.headline)
         Spacer()
         if loading { ProgressView().controlSize(.small) }
         Button("Mind map", systemImage: "point.3.filled.connected.trianglepath.dotted") { mapShown = true }
@@ -53,7 +53,12 @@ struct KnowledgeMap: View {
       } else {
         Text("Select related pages to include in a local answer.").font(.caption).foregroundStyle(.secondary)
       }
-      Toggle("Local topic suggestions", isOn: $semanticSuggestions)
+      Toggle("Auto-link while writing", isOn: $session.automaticLinks).toggleStyle(.switch).controlSize(.small)
+      Button("Connect this page now", systemImage: "link.badge.plus") {
+        if session.save() { session.connectTopics(manual: true) }
+      }
+      if !session.linkStatus.isEmpty { Text(session.linkStatus).font(.caption).foregroundStyle(.secondary) }
+      Toggle("Related concepts", isOn: $semanticSuggestions)
         .toggleStyle(.switch).controlSize(.small)
         .help("Also find related concepts with the English word vectors installed on this Mac.")
       ForEach(matches) { match in

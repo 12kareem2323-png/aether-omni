@@ -156,31 +156,58 @@ private struct LinkedCanvas: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 9) {
-                Image(systemName: "pencil.and.outline").foregroundStyle(.secondary)
-                Text(session.board.title).font(.subheadline.weight(.medium)).lineLimit(1)
+            HStack(spacing: 8) {
+                Label(session.board.title, systemImage: "pencil.and.outline").lineLimit(1)
+                    .font(.subheadline.weight(.semibold))
                 Spacer(minLength: 4)
-                Picker("Board tool", selection: $session.tool) {
-                    ForEach(compact ? [DrawTool.ink, .eraser, .select] : [DrawTool.ink, .eraser, .select, .line, .arrow, .rectangle, .ellipse],
-                            id: \.self) { tool in
-                        Label(tool.rawValue, systemImage: tool.symbol).tag(tool)
-                    }
-                }.labelsHidden().fixedSize().help("Whiteboard tool")
-                Menu {
-                    Button("Graphite") { session.color = .graphite }
-                    Button("Blue") { session.color = .blue }
-                    Button("Teal") { session.color = .teal }
-                    Button("Red") { session.color = .red }
-                } label: { Image(systemName: "circle.fill").foregroundStyle(session.color.swift) }
-                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Ink colour")
-                Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .help("Undo whiteboard edit").accessibilityLabel("Undo whiteboard edit").disabled(!session.canUndo)
-                if !compact {
-                    Button { session.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                        .help("Redo whiteboard edit").disabled(!session.canRedo)
-                }
-            }
-            .controlSize(.small).padding(.horizontal, 10).padding(.vertical, 5)
+                Button("Undo whiteboard edit", systemImage: "arrow.uturn.backward") { session.undo() }.labelStyle(.iconOnly)
+                    .disabled(!session.canUndo)
+                Button("Redo whiteboard edit", systemImage: "arrow.uturn.forward") { session.redo() }.labelStyle(.iconOnly)
+                    .disabled(!session.canRedo)
+            }.labelStyle(.titleAndIcon).padding(.horizontal, 10).padding(.top, 6)
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    Picker("Board tool", selection: $session.tool) {
+                        ForEach(DrawTool.allCases) { tool in Label(tool.rawValue, systemImage: tool.symbol).tag(tool) }
+                    }.labelsHidden().fixedSize().help("Drawing and selection tools")
+                    Menu {
+                        ForEach(PenKind.allCases) { pen in
+                            Button(pen.name, systemImage: pen.symbol) { session.tool = .ink; session.pen = pen }
+                        }
+                    } label: { Label(session.pen.name, systemImage: session.pen.symbol) }
+                    .help("Choose a brush").accessibilityLabel("Brush: " + session.pen.name)
+                    Menu {
+                        let names = ["Graphite", "Blue", "Teal", "Red", "Amber", "Violet"]
+                        ForEach(InkColor.palette.indices, id: \.self) { i in
+                            Button(names[i]) { session.color = InkColor.palette[i] }
+                        }
+                    } label: { Image(systemName:"circle.fill").foregroundStyle(session.color.swift) }
+                    .accessibilityLabel("Ink colour")
+                    Menu {
+                        ForEach([2, 5, 9, 16], id: \.self) { width in
+                            Button("\(width) pt") {
+                                var brush = session.brushSettings
+                                let ratio = brush.minWidth / max(0.15, brush.maxWidth)
+                                brush.maxWidth = Double(width); brush.minWidth = max(0.15, Double(width) * ratio)
+                                session.brushSettings = brush
+                            }
+                        }
+                    } label: { Image(systemName: "lineweight") }.accessibilityLabel("Stroke width")
+                    Menu {
+                        Picker("Paper", selection: Binding(get: { session.board.background }, set: { paper in
+                            guard paper != session.board.background else { return }
+                            session.checkpoint(); session.board.background = paper; session.changed()
+                        })) {
+                            ForEach(BackgroundKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        Toggle("Snap to grid", isOn: $session.snap)
+                        Toggle("Recognise shapes", isOn: $session.autoShape)
+                        Toggle("Fill shapes", isOn: $session.fillShapes)
+                        Divider()
+                        Button("Duplicate selection") { session.duplicateSelection() }.disabled(session.selectedIDs.isEmpty)
+                    } label: { Image(systemName:"slider.horizontal.3") }.accessibilityLabel("Board options")
+                }.menuStyle(.borderlessButton).controlSize(.small).fixedSize().padding(.horizontal, 10).padding(.vertical, 6)
+            }.scrollIndicators(.hidden)
             Divider()
             GeometryReader { geometry in
                 BoardCanvas(session: session)

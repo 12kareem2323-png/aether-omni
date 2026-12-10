@@ -25,7 +25,10 @@ struct WritingDesk: View {
     GeometryReader { available in
       HStack(spacing: 0) {
         writingPage.frame(minWidth: 0, maxWidth: .infinity)
-        if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
+        if let tab = session.researchTab, available.size.width >= 640 {
+          Divider()
+          research(tab).frame(width: min(480, available.size.width * 0.46))
+        } else if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
           Divider()
           WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
             .frame(width: min(258, max(212, available.size.width * 0.29)))
@@ -43,7 +46,17 @@ struct WritingDesk: View {
           }.padding(9).background(.bar)
         }
       }
+      .sheet(isPresented: Binding(get: { available.size.width < 640 && session.researchTab != nil }, set: { if !$0 && available.size.width < 640 { session.researchTab = nil } })) {
+        if let tab = session.researchTab { research(tab).frame(minWidth: 370, minHeight: 310) }
+      }
       .frame(width: available.size.width, height: available.size.height, alignment: .leading)
+    }
+  }
+
+  private func research(_ tab: ResearchTab) -> some View {
+    ResearchShelf(tab: tab, close: { session.researchTab = nil }) { markup in
+      guard session.note == note else { return }
+      session.pageCommands.send(.markup(markup))
     }
   }
 

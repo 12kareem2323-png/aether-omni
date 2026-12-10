@@ -38,5 +38,16 @@ struct AssistantCheck {
     let restarted = try await engine.answer(AssistantContext(note: "The ink is violet.", question: "What colour is the ink?"))
     precondition(restarted.text.localizedCaseInsensitiveContains("violet"))
     print("Single-worker gate, cancellation and restart passed.")
+
+    let circuit = try await engine.sketchPlan(subject: "A battery powers a lamp through a closed circuit.")
+    let mechanics = try await engine.sketchPlan(subject: "A resultant force changes the acceleration of a mass.")
+    precondition(Set(circuit.split(separator: "\n")) == ["battery|Battery", "bulb|Lamp", "link|Closed circuit"])
+    precondition(Set(mechanics.split(separator: "\n")) == ["force|Resultant force", "mass|Mass", "motion|Acceleration"])
+    let unrelated = "1. Passage: The filament carries current. Reference: Forest canopies. Tall trees receive sunlight."
+    let supporting = "2. Passage: The filament carries current. Reference: Closed circuit. A complete path allows current to flow through the lamp."
+    let chosen = try await engine.pickReference(examples: unrelated + "\n" + supporting, count: 2)
+    let abstained = try await engine.pickReference(examples: unrelated, count: 1)
+    precondition(chosen == 2 && abstained == nil)
+    print("Grounded circuit and mechanics illustrations and a contextual reference passed.")
   }
 }

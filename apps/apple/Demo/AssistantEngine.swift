@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import NaturalLanguage
 
 /// A short, private model context. Sentence selection runs locally before inference.
 /// The byte limit also bounds token count for the model's byte-level tokenizer.
@@ -129,7 +130,87 @@ actor AssistantEngine {
     return try await generate(prompt: prompt, contextSize: 1024, tokens: 14).text
   }
 
-  private func generate(prompt: String, contextSize: Int, tokens: Int) async throws -> AssistantReply {
+  /// The model ranks concepts drawn from the note. Only source words become labels in the picture.
+  func sketchPlan(subject: String) async throws -> String {
+    let source = String(subject.prefix(850))
+    let vocabulary = [
+      ("force", ["resultant force", "net force", "force", "forces"]),
+      ("mass", ["mass", "weight"]), ("motion", ["acceleration", "velocity", "motion"]),
+      ("beam", ["beam", "beams"]), ("gear", ["gear", "gears"]), ("battery", ["battery", "batteries"]),
+      ("bulb", ["lamp", "light bulb", "bulb"]), ("link", ["closed circuit", "circuit", "switch"]),
+      ("waves", ["waveform", "frequency", "waves"]), ("water", ["water", "fluid"]),
+      ("heat", ["temperature", "heat"]), ("leaf", ["photosynthesis", "leaf", "plant"]),
+      ("sun", ["sunlight", "sun"]), ("cell", ["cells", "cell"]), ("atom", ["atoms", "atom"]),
+      ("eye", ["vision", "eye"]), ("brain", ["brain", "memory"]), ("people", ["team", "people"]),
+      ("globe", ["planet", "earth"]), ("computer", ["computer", "processor"]),
+      ("chart", ["graph", "chart"]), ("clock", ["duration", "time"])
+    ]
+    let normalized = " " + source.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " "
+    var topics: [(icon: String, label: String)] = []
+    for (icon, names) in vocabulary {
+      if let name = names.first(where: { normalized.contains(" " + $0 + " ") }) {
+        topics.append((icon, name.prefix(1).uppercased() + name.dropFirst()))
+      }
+    }
+    if topics.count < 3 {
+      let tagger = NLTagger(tagSchemes: [.lexicalClass])
+      tagger.string = source
+      var used = Set(topics.map { $0.label.lowercased() })
+      used.formUnion(["illustration", "textbook", "note", "page", "concept", "sketch", "diagram"])
+      tagger.enumerateTags(in: source.startIndex..<source.endIndex, unit: .word, scheme: .lexicalClass,
+                           options: [.omitWhitespace, .omitPunctuation]) { tag, range in
+        let word = String(source[range])
+        if tag == .noun, (3...26).contains(word.count), word.allSatisfy(\.isLetter),
+           used.insert(word.lowercased()).inserted {
+          topics.append(("document", word.prefix(1).uppercased() + word.dropFirst()))
+        }
+        return topics.count < 7
+      }
+    }
+    let options = Array(topics.prefix(8))
+    guard !options.isEmpty else { throw AssistantFailure.generation }
+    let count = min(options.count, 3)
+    let numbers = options.indices.map { "\"\($0+1)\"" }.joined(separator: " | ")
+    let grammar = "root ::= " + Array(repeating: "id", count: count).joined(separator: " \",\" ") + "\nid ::= " + numbers
+    let choices = options.enumerated().map { "\($0.offset+1). \($0.element.label)" }.joined(separator: "\n")
+    let request = "Choose \(count) different concepts for a student's sketch. Order them so the sketch explains the note. Return their numbers in order.\n" + choices
+    let reply = try await generate(prompt: AssistantContext(note: source, question: request).prompt,
+                                   contextSize: 1024, tokens: 14, grammar: grammar)
+    let ranking = reply.text.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    var seen = Set<Int>()
+    let selected = (ranking + Array(1...options.count)).filter { (1...options.count).contains($0) && seen.insert($0).inserted }
+    return selected.prefix(count).map { "\(options[$0-1].icon)|\(options[$0-1].label)" }.joined(separator: "\n")
+  }
+
+  func pickReference(examples: String, count: Int) async throws -> Int? {
+    guard (1...3).contains(count) else { return nil }
+    let choices = (0...count).map { "\"\($0)\"" }.joined(separator: " | ")
+    let prompt = """
+      <|im_start|>system
+      Rank supporting references for lecture notes. Answer with the number of the strongest pair, or 0 when unrelated.
+      <|im_end|>
+      <|im_start|>user
+      1. Passage: Leaves use light from the sun. Reference: Photosynthesis in plants.
+      <|im_end|>
+      <|im_start|>assistant
+      1<|im_end|>
+      <|im_start|>user
+      1. Passage: Leaves use light from the sun. Reference: A computer processor.
+      <|im_end|>
+      <|im_start|>assistant
+      0<|im_end|>
+      <|im_start|>user
+      \(examples.replacingOccurrences(of: "<|", with: "< |"))
+      <|im_end|>
+      <|im_start|>assistant
+
+      """
+    let reply = try await generate(prompt: prompt, contextSize: 1024, tokens: 8, grammar: "root ::= " + choices)
+    guard let number = Int(reply.text.trimmingCharacters(in: .whitespacesAndNewlines)), number > 0 else { return nil }
+    return number
+  }
+
+  private func generate(prompt: String, contextSize: Int, tokens: Int, grammar: String? = nil) async throws -> AssistantReply {
     guard !busy else { throw AssistantFailure.busy }
     guard let package else { throw AssistantFailure.unavailable }
     let runner = package.appendingPathComponent("runtime/llama-completion")
@@ -166,6 +247,7 @@ actor AssistantEngine {
       "--temp", "0", "--no-warmup", "--no-context-shift", "--no-repack", "--no-conversation",
       "--no-display-prompt", "--no-escape", "--simple-io", "--color", "off"
     ]
+    if let grammar { child.arguments?.append(contentsOf: ["--grammar", grammar]) }
     try child.run()
     defer {
       if child.isRunning {

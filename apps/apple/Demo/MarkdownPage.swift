@@ -29,6 +29,8 @@ struct MarkdownPage: View {
   @State private var wordRequest: WordRequest?
   @State private var words: WritingSuggestion?
   @State private var showBacklinks = false
+  @State private var visual: StudyVisualKind?
+  @State private var visualSlash = false
   @State private var blockMotion: BlockDragAppearance = .idle
   @FocusState private var focusedBlock: Int?
 
@@ -109,6 +111,11 @@ struct MarkdownPage: View {
       .font(.system(size: 15, design: typeface.design))
       .defaultScrollAnchor(.top)
       .onReceive(session.pageCommands) { handle($0) }
+      .sheet(item: $visual) { kind in
+        StudyVisualSheet(session: session, note: note, kind: kind) { value in
+          put(value, editAfter: false, replacingSlash: visualSlash && draft.hasPrefix("/"))
+        }
+      }
       .onAppear {
         if session.firstTypingNote == note, let title = blocks.first {
           session.firstTypingNote = nil
@@ -135,6 +142,7 @@ struct MarkdownPage: View {
       }
       .onChange(of: active) { _, id in
         if namingTitle != id { namingTitle = nil }
+        session.editingLineOffset = id
         session.hasActiveParagraph = id != nil
         if let id {
           scroll.scrollTo(id, anchor: nil)
@@ -362,7 +370,7 @@ struct MarkdownPage: View {
         .help("Edit block")
         .accessibilityLabel("Edit block")
         .opacity(hovered == block.id ? 1 : 0)
-        if block.isCode || block.source.contains("](") || block.source.contains("[[")
+        if block.isCode || RecallBlock(block.source) != nil || block.source.contains("](") || block.source.contains("[[")
           || WritingLine(block.source).isTask {
           display(block).frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -385,6 +393,8 @@ struct MarkdownPage: View {
         .textSelection(.enabled)
         .padding(.horizontal, 8).padding(.vertical, 3)
         .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+    } else if let recall = RecallBlock(line) {
+      RecallRow(block: recall) { text in session.replace(block, with: text) }
     } else if let image = localImage(line) {
       Image(nsImage: image.0).resizable().scaledToFit()
         .frame(maxHeight: 350)
@@ -520,6 +530,8 @@ struct MarkdownPage: View {
     return BlockKind.allCases.filter {
       query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query)
         || ($0 == .task && "checklist".localizedCaseInsensitiveContains(query))
+        || ($0 == .text && "text".localizedCaseInsensitiveContains(query))
+        || ($0 == .browser && "browser".localizedCaseInsensitiveContains(query))
     }
   }
 
@@ -564,7 +576,7 @@ struct MarkdownPage: View {
     case .insert(let kind): insert(kind)
     case .markup(let value): put(value, editAfter: false)
     case .format(let style):
-      guard active != nil else { return }
+      guard active != nil else { put(style.prefix, editAfter: true); return }
       namingTitle = nil
       updateDraft(style.prefix + visibleDraft)
       setCaret(NSRange(location: draft.utf16.count, length: 0))
@@ -605,12 +617,22 @@ struct MarkdownPage: View {
 
   private func insert(_ kind: BlockKind, replacingSlash: Bool = false) {
     var value = kind.markdown.replacingOccurrences(of: "\n", with: lineEnding)
+    if kind == .diagram || kind == .illustration {
+      visualSlash = replacingSlash
+      visual = kind == .diagram ? .diagram : .illustration
+      return
+    }
+    if kind == .browser {
+      if replacingSlash { updateDraft("") }
+      if session.researchTab == nil { session.researchTab = ResearchTab() }
+      return
+    }
     if kind == .whiteboard {
       guard let vault = session.vault else { return }
       do { value = try VelinBoardLink.create(in: vault, beside: note) }
       catch { session.error = error.localizedDescription; return }
     }
-    put(value, editAfter: ![.whiteboard, .table, .code, .divider].contains(kind), replacingSlash: replacingSlash)
+    put(value, editAfter: ![.whiteboard, .recall, .table, .code, .divider].contains(kind), replacingSlash: replacingSlash)
   }
 
   private func put(_ value: String, editAfter: Bool, replacingSlash: Bool = false) {

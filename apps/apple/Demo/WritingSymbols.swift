@@ -7,7 +7,10 @@ extension BlockKind {
     case .task, .bullet, .numbered: .orange
     case .whiteboard, .table: .teal
     case .code, .divider: .blue
-    case .quote: .purple
+    case .quote, .recall, .illustration: .purple
+    case .definition, .diagram: .teal
+    case .example: .orange
+    case .browser: .blue
     }
   }
 }
