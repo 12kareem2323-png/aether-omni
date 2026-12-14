@@ -4,14 +4,14 @@ enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Command
 
 enum WorkspaceCommand: Hashable {
   case web(ResearchEngine, String)
-  case recap, quickClass, recording, search, recentlyDeleted, mindMap
+  case exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
     var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .web(.google, ""), .tasks, .themed]
     if session.note != nil {
-      items += [.recording, .mindMap, .connect, .star, .focus, .source]
+      items += [.recording, .mindMap, .connect, .star, .focus, .source, .exportPage]
       if !session.isEditing { items.append(.recap) }
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
@@ -34,6 +34,7 @@ enum WorkspaceCommand: Hashable {
     case .applyTheme(let theme): "Apply " + theme.rawValue
     case .quickClass: "Quick Class"
     case .recording: "Class Session"
+    case .exportPage: "Export Web Page…"
     case .search: "Search Notes and Classes"
     case .recentlyDeleted: "Recently Deleted"
     case .mindMap: "Mind Map"
@@ -60,6 +61,7 @@ enum WorkspaceCommand: Hashable {
     case .applyTheme(let theme): StudioLook(preset: theme).badge
     case .quickClass: "graduationcap"
     case .recording: "waveform"
+    case .exportPage: "square.and.arrow.up"
     case .search: "text.magnifyingglass"
     case .recentlyDeleted: "trash"
     case .mindMap: "point.3.connected.trianglepath.dotted"
@@ -143,6 +145,7 @@ enum WorkspaceCommand: Hashable {
     case .applyTheme(let theme): theme.rawValue
     case .quickClass: "create lecture study template"
     case .recording: "microphone audio record transcript class import brief"
+    case .exportPage: "save html publish share blog web preview webpage handout"
     case .search: "full text find words paragraph recordings speech scripts"
     case .recentlyDeleted: "undo restore recover trash bin"
     case .mindMap: "connections link related notes ideas topic"

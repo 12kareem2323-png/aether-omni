@@ -31,6 +31,7 @@ struct VaultSearchPanel: View {
   init(session: NotesSession) {
     self.session = session
     self.model = session.vaultSearch
+    _question = State(initialValue: session.openingQuestion)
   }
 
   private var hasQuery: Bool {

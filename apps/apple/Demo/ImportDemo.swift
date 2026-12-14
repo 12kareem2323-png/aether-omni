@@ -63,6 +63,8 @@ struct AetherNotesApp: App {
           .keyboardShortcut("m", modifiers: [.option, .command]).disabled(session.note == nil)
         Button("Class Session", systemImage: "waveform") { session.showingLecture = true }
           .keyboardShortcut("l", modifiers: [.command, .shift]).disabled(session.note == nil)
+        Button("Export Web Page…", systemImage: "square.and.arrow.up") { session.previewWebPage() }
+          .disabled(session.note == nil)
         Button("Save Note", systemImage: "checkmark") { _ = session.save() }
           .keyboardShortcut("s")
           .disabled(session.note == nil)
@@ -153,7 +155,11 @@ private struct NotesWorkspace: View {
       if session.note == nil {
         LibraryBrowser(session: session)
           .modifier(PageArrival(folder: true)).id(session.folder ?? session.vault)
-          .searchable(text: $session.search, placement: .toolbar, prompt: "Find a document")
+          .searchable(text: $session.search, placement: .toolbar, prompt: "Find a note or ask a question")
+          .onSubmit(of: .search) {
+            let query = session.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !query.isEmpty { session.showVaultSearch(query, ask: query.hasSuffix("?")) }
+          }
           .dropDestination(for: URL.self) { urls, _ in
             guard !urls.isEmpty, !importing, session.vault != nil else { return false }
             importItems(urls)
@@ -223,6 +229,7 @@ private struct NotesWorkspace: View {
                      session: session, searchMatch: session.classReveal)
       }
     }
+    .sheet(item: $session.webExport) { StudyPageSheet(page: $0) }
     .sheet(item: $session.previewNote) { NotePreview(session: session, first: $0) }
     .sheet(item: $session.vaultTool, onDismiss: {
       if let next = session.afterMap {
@@ -287,6 +294,7 @@ private struct NotesWorkspace: View {
             }.help("Insert, Format, Style and Info (⌥⌘I)")
           }
           Menu("Page actions", systemImage: "ellipsis.circle") {
+            Button("Export Web Page…", systemImage: "square.and.arrow.up") { session.previewWebPage() }
             Button("Show Folder Library", systemImage: "folder") { session.showFolder(session.folder) }
             Button(VaultTool.tables.label, systemImage: VaultTool.tables.symbol) { session.vaultTool = .tables }
             if !session.isEditing {
@@ -372,6 +380,7 @@ private struct NotesWorkspace: View {
     case .newNote: session.newNote()
     case .quickClass: session.quickClass()
     case .recording: session.showingLecture = true
+    case .exportPage: session.previewWebPage()
     case .search: session.showVaultSearch()
     case .recentlyDeleted: session.showingBin = true
     case .mindMap: session.showingMindMap = true

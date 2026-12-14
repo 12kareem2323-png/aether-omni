@@ -45,6 +45,23 @@ struct LibraryBrowser: View {
   private var look: StudioLook { session.vaultStyle.look }
   private var tint: Color { session.vaultStyle.effectiveAccent }
 
+  private var term: String { session.search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  @ViewBuilder private var librarySearch: some View {
+    Button("Ask my notes", systemImage: look.icon("sparkles")) { session.showVaultSearch(term, ask: true) }
+      .buttonStyle(StudioActionStyle(prominent: true, small: true))
+      .help("Answer from notes, scripts and recordings on this Mac")
+    Button("Search all text", systemImage: "text.magnifyingglass") { session.showVaultSearch(term) }
+      .buttonStyle(StudioActionStyle(small: true))
+      .help("Look inside all notes and classes in this vault")
+    Button("Google", systemImage: "globe") { session.openResearch(.init(engine: .google, query: term)) }
+      .buttonStyle(StudioActionStyle(small: true))
+      .help("Send only your typed query to Google and open the results in Aether")
+    Button("Scholar", systemImage: "graduationcap") { session.openResearch(.init(engine: .scholar, query: term)) }
+      .buttonStyle(StudioActionStyle(small: true))
+      .help("Send only your typed query to Google Scholar")
+  }
+
   private func ordered(_ notes: [NoteFile]) -> [NoteFile] {
     let filtered = filter == .all ? notes : notes.filter { filter.includes($0, pins: session.pins) }
     return filtered.sorted {
@@ -69,6 +86,13 @@ struct LibraryBrowser: View {
           HStack(spacing: 10) { title; Spacer(minLength: 0); compactActions }
           VStack(alignment: .leading, spacing: 12) { title; compactActions }
         }.padding(.top, 4)
+        if session.vault != nil, !term.isEmpty {
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) { librarySearch }
+            VStack(alignment: .leading, spacing: 8) { librarySearch }
+          }
+          .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -5)))
+        }
         if widgets && session.search.isEmpty && filter == .all {
           HomeShelf(session: session)
         }
@@ -103,7 +127,7 @@ struct LibraryBrowser: View {
               ProgressView("Opening your notes…").controlSize(.small).padding(24)
             } else {
               ContentUnavailableView {
-                Label(!session.search.isEmpty ? "No notes match" : filter == .all ? "No notes here yet" : "No \(filter.rawValue.lowercased()) notes",
+                Label(!session.search.isEmpty ? "No titles or previews match" : filter == .all ? "No notes here yet" : "No \(filter.rawValue.lowercased()) notes",
                       systemImage: filter == .starred ? "star" : "doc.text.magnifyingglass")
               } actions: {
                 if filter != .all || !session.search.isEmpty {

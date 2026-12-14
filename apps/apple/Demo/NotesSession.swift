@@ -94,6 +94,12 @@ final class NotesSession: ObservableObject {
   var firstTypingNote: URL?
   var firstClassNote: URL?
   @Published var showingBin = false
+  @Published var webExport: StudyPage?
+
+  func previewWebPage() {
+    guard let note, let vault, save() else { return }
+    webExport = StudyPage(source: text, note: note, vault: vault, theme: vaultStyle.look.preset ?? .halo)
+  }
   @Published var showingTasks = false
   @Published var undoDeletion: VaultBin.Receipt?
   @Published private(set) var openPages: [URL] = []
@@ -109,10 +115,13 @@ final class NotesSession: ObservableObject {
   @Published var searchReveal: SearchReveal?
   @Published var classReveal: ClassMatch?
 
-  func showVaultSearch(_ phrase: String = "") {
+  private(set) var openingQuestion: String?
+  func showVaultSearch(_ phrase: String = "", ask: Bool = false) {
     guard vault != nil, save() else { return }
     showingSwitcher = false
     searchHandoff = nil
+    let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+    openingQuestion = ask && !trimmed.isEmpty ? trimmed : nil
     vaultSearch.query = phrase
     vaultSearch.refresh()
     showingVaultSearch = true
@@ -717,6 +726,8 @@ final class NotesSession: ObservableObject {
     firstClassNote = nil
     undoDeletion = nil
     showingBin = false
+    webExport = nil
+    openingQuestion = nil
     tutorRequest = nil
     vault = root
     vaultSearch.setVault(root)

@@ -136,6 +136,14 @@ enum BoardStencil: String, CaseIterable, Identifiable {
     }
 }
 
+extension VelinLinked {
+    /// Render the last saved version, leaving the editable board and its history alone.
+    @MainActor
+    public static func exportPNG(at url: URL) throws -> Data {
+        try BoardSnapshot.png(BoardFile.decode(LinkedBoardFile.read(url)))
+    }
+}
+
 @MainActor
 enum BoardSnapshot {
     /// Draw directly into a bounded bitmap. The desktop scaling factor must
