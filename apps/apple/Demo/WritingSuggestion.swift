@@ -53,9 +53,54 @@ struct WritingSuggestion: Equatable, Sendable {
   }
 
   static func wantsWords(_ text: String) -> Bool {
-    guard text.utf8.count >= 12, text.last?.isWhitespace == true, !text.hasPrefix("/") else { return false }
+    guard text.utf8.count >= 6, text.last?.isWhitespace == true, !text.hasPrefix("/"),
+          !text.contains("://"), !text.contains("\u{60}"), !text.contains("[[") else { return false }
     let words = text.split(whereSeparator: \.isWhitespace)
-    return words.count >= 3 && words.last?.last?.isLetter == true
+    return words.count >= 2 && words.last?.last?.isLetter == true
+  }
+
+  /// Try familiar phrases first, including partially typed words. Only return
+  /// text which occurs verbatim in the supplied context, never an entire note.
+  static func local(_ text: String, context: [String]) -> Self? {
+    guard !text.isEmpty, !text.hasPrefix("/"), !text.contains("://"), !text.contains("[["),
+          !text.contains("\u{60}"), text.last?.isLetter == true || text.last?.isWhitespace == true else { return nil }
+    let words = text.suffix(180).split(whereSeparator: \.isWhitespace)
+    let partial = text.last?.isLetter == true ? String(words.last ?? "") : ""
+    guard partial.allSatisfy(\.isLetter), partial.isEmpty || partial.count >= 3 else { return nil }
+    let stem = words.dropLast(partial.isEmpty ? 0 : 1).suffix(5).map { $0.lowercased() }
+    var best: (score: Int, value: String)?
+    for (order, excerpt) in context.prefix(36).enumerated() {
+      let parts = excerpt.suffix(1040).split(whereSeparator: \.isWhitespace)
+      for i in parts.indices {
+        let token = parts[i]
+        guard token.first?.isLetter == true, token.count <= 42 else { continue }
+        var common = 0
+        while common < min(stem.count, i), stem[stem.count - common - 1] == parts[i-common-1].lowercased() {
+          common += 1
+        }
+        let value: String
+        if partial.isEmpty {
+          guard common >= 2 || (common == 1 && (stem.last?.count ?? 0) >= 6) else { continue }
+          let phrase = parts[i...].prefix(4).prefix {
+            $0.count <= 40 && $0.allSatisfy { $0.isLetter || ",.-’'".contains($0) }
+          }
+          guard !phrase.isEmpty else { continue }
+          let stop = phrase.firstIndex { $0.last == "." }
+          let end = stop.map { phrase.index(after: $0) } ?? phrase.endIndex
+          value = phrase[..<end].joined(separator: " ")
+        } else {
+          let word = token.prefix { $0.isLetter }
+          guard word.count > partial.count, word.lowercased().hasPrefix(partial.lowercased()) else { continue }
+          value = String(word.dropFirst(partial.count))
+        }
+        let final = value
+        guard final.count <= 64, !final.contains("://") else { continue }
+        let score = 100 * common - order
+        if score > (best?.score ?? Int.min) { best = (score, final) }
+      }
+    }
+    guard let best else { return nil }
+    return Self(source: text, removing: "", insertion: best.value)
   }
 
   static func proposedWords(_ raw: String, after text: String) -> Self? {
@@ -71,7 +116,9 @@ struct WritingSuggestion: Equatable, Sendable {
       if word.last.map({ ".!?。！？".contains($0) }) == true { break }
     }
     let phrase = words.joined(separator: " ")
-    guard !phrase.isEmpty, phrase.count <= 72, phrase.first?.isLetter == true else { return nil }
+    guard !phrase.isEmpty, phrase.count <= 72, phrase.first?.isLetter == true,
+          !text.lowercased().trimmingCharacters(in: .whitespaces).hasSuffix(" " + phrase.lowercased()),
+          !["sure", "sorry", "here", "okay", "certainly"].contains(words.first?.lowercased() ?? "") else { return nil }
     return Self(source: text, removing: "", insertion: (text.last?.isWhitespace == true ? "" : " ") + phrase)
   }
 }

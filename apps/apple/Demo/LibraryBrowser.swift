@@ -18,104 +18,202 @@ struct LibraryFolderBranch: Identifiable {
 }
 
 struct LibraryBrowser: View {
+  private enum Order: String, CaseIterable { case updated = "Last edited", title = "Title", links = "Most links" }
+  private enum Filter: String, CaseIterable { case all = "All", starred = "Starred", connected = "Linked" }
   @ObservedObject var session: NotesSession
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @AppStorage("AetherNotes.libraryCards") private var useCards = true
+  @AppStorage("AetherNotes.libraryOrder") private var order = Order.updated
+  @AppStorage("AetherNotes.homeWidgets") private var widgets = true
+  @State private var filter = Filter.all
+  @State private var foldersVisible = true
+  private var look: StudioLook { session.vaultStyle.look }
+  private var tint: Color { session.vaultStyle.effectiveAccent }
+
+  private func ordered(_ notes: [NoteFile]) -> [NoteFile] {
+    let filtered = notes.filter { page in
+      switch filter {
+      case .all: true
+      case .starred: session.pins.contains(page.url.path)
+      case .connected: !page.wikiLinks.isEmpty
+      }
+    }
+    return filtered.sorted {
+      if order == .title && $0.title != $1.title { return $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+      if order == .links && $0.wikiLinks.count != $1.wikiLinks.count { return $0.wikiLinks.count > $1.wikiLinks.count }
+      if $0.modified != $1.modified { return $0.modified > $1.modified }
+      return $0.url.path < $1.url.path
+    }
+  }
 
   var body: some View {
+    let notes = ordered(session.libraryNotes)
+    let folders = session.libraryFolders
     ScrollView {
-      VStack(alignment: .leading, spacing: 25) {
-        HStack(alignment: .center, spacing: 14) {
-          Group {
-            if let emblem = session.vaultStyle.theme?.emblem { Text(emblem) }
-            else { Image(systemName: session.folder == nil ? "books.vertical" : "folder") }
-          }
-            .font(.title2.weight(.medium)).foregroundStyle(session.vaultStyle.effectiveAccent)
-            .frame(width: 52, height: 52)
-            .background(session.vaultStyle.effectiveAccent.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
-          VStack(alignment: .leading, spacing: 4) {
-            Text(session.folder?.lastPathComponent ?? session.vault?.lastPathComponent ?? "Library")
-              .font(.system(.largeTitle, design: session.vaultStyle.theme?.typeface.design ?? .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            if session.isIndexing { ProgressView("Indexing notes…").controlSize(.small) }
-            else { Text(session.libraryNotes.count == 1 ? "1 document" : "\(session.libraryNotes.count) documents")
-              .foregroundStyle(.secondary) }
-          }
-          Spacer(minLength: 0)
-          Button("Themes", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
-            .help("Choose a theme for this vault")
-          Picker(
-            "Library layout",
-            selection: $useCards.animation(reduceMotion ? nil : .easeInOut(duration: 0.18))
-          ) {
-            Label("Cards", systemImage: "square.grid.2x2").tag(true)
-            Label("List", systemImage: "list.bullet").tag(false)
-          }
-          .labelsHidden().pickerStyle(.segmented).frame(width: 93)
-          .accessibilityLabel("Library layout")
+      LazyVStack(alignment: .leading, spacing: 22) {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 14) { title; Spacer(); newNote }.fixedSize(horizontal: false, vertical: true)
+          HStack(spacing: 10) { title; Spacer(minLength: 0); compactActions }
+          VStack(alignment: .leading, spacing: 12) { title; compactActions }
+        }.padding(.top, 4)
+        if widgets && session.search.isEmpty && filter == .all {
+          HomeShelf(session: session)
         }
-        .padding(16)
-        .workspaceGlass(radius: 20)
-
-        if session.search.isEmpty && !session.libraryFolders.isEmpty {
-          VStack(alignment: .leading, spacing: 10) {
-            Text(session.folder == nil ? "Folders" : "Subfolders")
-              .font(.headline).accessibilityAddTraits(.isHeader)
-            if useCards {
-              LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
-                ForEach(session.libraryFolders) { folder in folderButton(folder) }
-              }
+        if session.search.isEmpty && !folders.isEmpty && filter == .all {
+          DisclosureGroup(isExpanded: $foldersVisible) {
+            if folders.count <= 3 {
+              ViewThatFits(in: .horizontal) {
+                HStack(spacing: 11) {
+                  ForEach(folders) { folder in folderButton(folder).frame(minWidth: 160) }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], spacing: 9) {
+                  ForEach(folders) { folder in folderButton(folder) }
+                }
+              }.padding(.top, 8)
             } else {
-              ForEach(session.libraryFolders) { folder in folderButton(folder) }
+              LazyVGrid(columns: [GridItem(.adaptive(minimum: 174), spacing: 12)], spacing: 10) {
+                ForEach(folders) { folder in folderButton(folder) }
+              }.padding(.top, 8)
             }
+          } label: {
+            Text(session.folder == nil ? "Folders" : "Subfolders").font(.headline)
+              .accessibilityAddTraits(.isHeader)
           }
         }
-
-        VStack(alignment: .leading, spacing: 10) {
-          Text("Documents").font(.headline).accessibilityAddTraits(.isHeader)
-          if session.libraryNotes.isEmpty {
-            Text(session.search.isEmpty ? "No documents in this folder." : "No matching documents.")
-              .foregroundStyle(.secondary).padding(.vertical, 8)
-            if session.search.isEmpty {
-              Button("New Document", systemImage: "plus") { session.newNote() }
+        VStack(alignment: .leading, spacing: 14) {
+          ViewThatFits(in: .horizontal) {
+            HStack { heading(notes.count); Spacer(); layoutControls }
+            VStack(alignment: .leading, spacing: 12) { heading(notes.count); layoutControls }
+          }
+          if notes.isEmpty {
+            if session.isIndexing {
+              ProgressView("Opening your notes…").controlSize(.small).padding(24)
+            } else {
+              ContentUnavailableView {
+                Label(!session.search.isEmpty ? "No notes match" : filter == .all ? "No notes here yet" : "No \(filter.rawValue.lowercased()) notes",
+                      systemImage: filter == .starred ? "star" : "doc.text.magnifyingglass")
+              } actions: {
+                if filter != .all || !session.search.isEmpty {
+                  Button("Show all notes") { filter = .all; session.search = "" }
+                } else { Button("Create your first note") { session.newNote() } }
+              }.frame(maxWidth: .infinity, minHeight: 195)
             }
           } else if useCards {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
-              ForEach(session.libraryNotes) { note in noteButton(note) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 219), spacing: 14)], spacing: 14) {
+              ForEach(notes) { note in noteButton(note) }
             }
           } else {
-            ForEach(session.libraryNotes) { note in noteButton(note) }
+            LazyVStack(spacing: 7) { ForEach(notes) { note in noteButton(note) } }
           }
         }
       }
-      .padding(27)
-      .frame(maxWidth: 1040, alignment: .leading)
-      .frame(maxWidth: .infinity)
+      .animation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.18), value: filter)
+      .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: session.undoDeletion?.id)
+      .padding(.horizontal, 28).padding(.vertical, 22).frame(maxWidth: 1170, alignment: .leading).frame(maxWidth: .infinity)
     }
     .background { WorkspaceBackdrop().ignoresSafeArea() }
   }
 
+  private var title: some View {
+    HStack(spacing: 13) {
+      Group {
+        if session.folder == nil && session.vaultStyle.theme == nil {
+          Image(systemName: look.icon("books.vertical")).symbolRenderingMode(.hierarchical)
+        } else if let emblem = session.vaultStyle.theme?.emblem { Text(emblem) }
+        else { Image(systemName: session.folder == nil ? "books.vertical.fill" : "folder.fill").symbolRenderingMode(.hierarchical) }
+      }
+      .font(.title).foregroundStyle(tint).frame(width: 50, height: 50)
+      .background(tint.opacity(0.12).gradient, in: RoundedRectangle(cornerRadius: 15))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(session.folder?.lastPathComponent ?? "All Notes")
+          .font(.system(size: 29, weight: .bold, design: session.vaultStyle.theme?.typeface.design ?? .default))
+          .accessibilityAddTraits(.isHeader).lineLimit(2)
+        HStack(spacing: 6) {
+          if session.isIndexing { ProgressView().controlSize(.mini) }
+          Text(session.vault?.lastPathComponent ?? "Library").lineLimit(1).truncationMode(.middle)
+          if session.isIndexing { Text("· Updating…") }
+        }.font(.callout).foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private var compactActions: some View {
+    HStack(spacing: 8) {
+      Button("Themes", systemImage: "paintpalette.fill") { session.vaultTool = .styleSettings }
+        .labelStyle(.iconOnly).buttonStyle(StudioActionStyle(small: true))
+        .help("Choose a theme for this vault")
+      Button("New Note", systemImage: look.icon("square.and.pencil")) { session.newNote() }
+        .buttonStyle(StudioActionStyle(prominent: true))
+    }.fixedSize()
+  }
+
+  private var newNote: some View {
+    HStack(spacing: 12) {
+      Button {
+        session.vaultTool = .styleSettings
+      } label: {
+        Label(look.name, systemImage: "paintpalette.fill").lineLimit(1)
+      }.buttonStyle(StudioActionStyle())
+        .accessibilityLabel("Themes").help("Choose a theme for this vault")
+      Button("New Note", systemImage: look.icon("square.and.pencil")) { session.newNote() }
+        .buttonStyle(StudioActionStyle(prominent: true))
+    }.fixedSize()
+  }
+
+  private func heading(_ count: Int) -> some View {
+    HStack(spacing: 7) {
+      Text(session.search.isEmpty ? "Notes" : "Results").font(.headline).accessibilityAddTraits(.isHeader)
+      Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        .padding(.horizontal, 6).padding(.vertical, 2).background(.secondary.opacity(0.10), in: Capsule())
+    }.fixedSize()
+  }
+
+  private var layoutControls: some View {
+    HStack(spacing: 9) {
+      Menu {
+        Picker("Show", selection: $filter) {
+          ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.inline)
+      } label: { Label(filter.rawValue, systemImage: filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
+        .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Filter notes")
+      Menu {
+        Picker("Sort notes by", selection: $order) {
+          ForEach(Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.inline)
+        Divider()
+        Toggle("Show previews", isOn: $showExcerpts)
+        Toggle("Show widgets", isOn: $widgets)
+      } label: {
+        Label("Sort by \(order.rawValue)", systemImage: "arrow.up.arrow.down").labelStyle(.iconOnly)
+      }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Sort by \(order.rawValue)")
+      StudioTabs(items: [true, false], selected: $useCards, title: { $0 ? "Cards" : "List" },
+                 symbol: { $0 ? "square.grid.2x2" : "list.bullet" })
+        .frame(width: 84).accessibilityElement(children: .contain).accessibilityLabel("Library layout")
+    }.fixedSize()
+  }
+
   private func folderButton(_ folder: NoteFolder) -> some View {
+    let count = session.folderCounts[folder.url.path, default: 0]
     let tint = FolderAccent.color(for: folder, in: session.catalog.folders)
     return Button {
       session.showFolder(folder.url)
     } label: {
       HStack(alignment: .center, spacing: 10) {
-        Image(systemName: "folder.fill").foregroundStyle(tint)
+        Image(systemName: look.icon("folder.fill")).foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
           .symbolRenderingMode(.hierarchical)
           .frame(width: 33, height: 33)
           .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
         Text(folder.title).font(.subheadline.weight(.semibold))
-          .lineLimit(2).multilineTextAlignment(.leading)
+          .lineLimit(1).minimumScaleFactor(0.88).truncationMode(.middle)
         Spacer(minLength: 0)
-        if !useCards {
-          Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-        }
+        Text(String(count)).font(.caption.monospacedDigit())
+          .foregroundStyle(.secondary).accessibilityLabel(count == 1 ? "1 note" : "\(count) notes")
       }
       .padding(11)
-      .frame(maxWidth: .infinity, minHeight: useCards ? 67 : 47, alignment: .leading)
+      .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
     }
-    .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09)))
+    .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09))).help(folder.title)
   }
 
   private func noteButton(_ note: NoteFile) -> some View {
@@ -123,24 +221,34 @@ struct LibraryBrowser: View {
       session.openNote(note.url)
     } label: {
       if useCards {
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(spacing: 7) {
-            WritingSymbol(symbol: note.wikiLinks.isEmpty ? "note.text" : "link",
-                          tint: session.vaultStyle.effectiveAccent, size: 28)
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(spacing: 6) {
+            Image(systemName: look.icon("doc.text")).font(.system(size: 13, weight: .medium))
+              .frame(width: 25, height: 25).background(tint.opacity(0.10), in: Circle())
+            Text(note.url.deletingLastPathComponent().lastPathComponent).lineLimit(1).truncationMode(.middle)
             if session.pins.contains(note.url.path) {
-              Image(systemName: "star.fill").font(.caption2).foregroundStyle(.orange).accessibilityLabel("Starred")
+              Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel("Starred")
             }
-          }
-          Text(note.title).font(.system(.headline, design: session.vaultStyle.theme?.typeface.design ?? .default)).lineLimit(2)
+          }.font(.caption.weight(.medium)).foregroundStyle(tint).padding(.trailing, 23)
+          Text(note.title).font(.system(size: 17, weight: .semibold, design: look.design)).foregroundStyle(look.ink)
+            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
           if showExcerpts && !note.summary.isEmpty {
-            Text(note.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+            Text(note.summary).font(.system(size: 13)).foregroundStyle(look.ink.opacity(0.74)).lineSpacing(2)
+              .lineLimit(3).fixedSize(horizontal: false, vertical: true)
           }
-          Spacer(minLength: 4)
-          Text(note.modified.formatted(date: .abbreviated, time: .omitted))
-            .font(.caption2).foregroundStyle(.secondary)
+          Spacer(minLength: 0)
+          HStack {
+            Text(note.modified, format: .dateTime.day().month().year())
+            Spacer()
+            if !note.wikiLinks.isEmpty {
+              Label("\(note.wikiLinks.count)", systemImage: "link")
+                .accessibilityLabel(note.wikiLinks.count == 1 ? "1 link" : "\(note.wikiLinks.count) links")
+            }
+          }.font(.caption).foregroundStyle(look.ink.opacity(0.66))
         }
-        .padding(13)
-        .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+        .padding(17)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: showExcerpts ? 192 : 140, alignment: .topLeading)
         .multilineTextAlignment(.leading)
       } else {
         HStack {
@@ -159,7 +267,7 @@ struct LibraryBrowser: View {
         .padding(10).padding(.trailing, 34)
       }
     }
-    .buttonStyle(LibraryCardStyle(tint: session.vaultStyle.theme?.paper.opacity(0.26)))
+    .buttonStyle(LibraryCardStyle(tint: tint))
     .overlay(alignment: useCards ? .topTrailing : .trailing) {
       Button { session.previewNote = note } label: {
         Image(systemName: "eye").font(.system(size: 12, weight: .medium))
@@ -177,7 +285,10 @@ struct LibraryBrowser: View {
       ) {
         session.togglePin(note.url)
       }
+      Divider()
+      TrashNoteButton(session: session, url: note.url)
     }
+    .transition(reduceMotion ? .identity : .scale(scale: 0.88).combined(with: .opacity))
   }
 }
 
@@ -192,19 +303,21 @@ private struct LibraryCardStyle: ButtonStyle {
     let tint: Color?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
+    @Environment(\.noteTheme) private var theme
 
     var body: some View {
+      let look = StudioLook(preset: theme)
       configuration.label
-        .workspaceGlass(radius: 13, tint: tint, interactive: !reduceMotion)
+        .modifier(StudioSurface(radius: look.radius - 3, tint: tint))
         .overlay {
-          RoundedRectangle(cornerRadius: 13)
-            .strokeBorder(hovered ? Color.accentColor.opacity(0.55) : .clear)
+          RoundedRectangle(cornerRadius: look.radius - 3, style: .continuous)
+            .strokeBorder(hovered ? look.accent.opacity(0.55) : .clear)
             .allowsHitTesting(false)
         }
         .scaleEffect(configuration.isPressed && !reduceMotion ? 0.982 : 1)
         .offset(y: hovered && !configuration.isPressed && !reduceMotion ? -2 : 0)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
+        .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.26), value: configuration.isPressed)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { hovered = $0 }
     }

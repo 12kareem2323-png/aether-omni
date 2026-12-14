@@ -30,6 +30,10 @@ struct WritingSuggestionCheck {
     precondition(WritingSuggestion.wantsWords("The force acts in the "))
     precondition(WritingSuggestion.proposedWords("The force acts in the opposite direction.",
       after: "The force acts in the ")?.insertion == "opposite direction.")
+    precondition(WritingSuggestion.local("The force ", context: ["The force causes acceleration. Next line."])?.insertion == "causes acceleration.")
+    precondition(WritingSuggestion.local("accel", context: ["The force causes acceleration."])?.accepting(in: "accel") == "acceleration")
+    precondition(WritingSuggestion.local("/accel", context: ["acceleration"]) == nil)
+    precondition(WritingSuggestion.local("https://accel", context: ["acceleration"]) == nil)
     guard CommandLine.arguments.count > 1 else { print("Writing suggestion rules passed."); return }
     let model = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
     let text = "The three primary colours are red, yellow and "

@@ -53,19 +53,23 @@ struct LectureSynopsis: Codable, Sendable {
     if let earliest = times.min(), let latest = times.max(), latest - earliest >= 20 * 60 {
       // On longer lectures use the model to choose supporting excerpts. Rendering validated
       // source sentences prevents the model combining a value with the wrong experiment.
-      let prompt = "Choose one passage that adds important information to the first two. Reply with its bracketed passage ID."
-      let ranking = try await engine.answer(AssistantContext(note: inputs.joined(separator: "\n"), question: prompt))
       var extracts = Array(sources.prefix(2))
-      if let supporting = sources.dropFirst(2).first(where: { ranking.text.contains("[\($0.id)]") }) {
-        extracts.append(supporting)
+      if inputs.count > 2 {
+        let pick = try await engine.preferredExcerpt(Array(inputs.dropFirst(2)), question: "Choose an additional class topic or important instruction.")
+        extracts.append(sources[pick + 2])
       } else if let note = sources.first(where: { $0.id.hasPrefix("N") && !extracts.contains($0) }) {
         extracts.append(note)
       }
       return LectureSynopsis(text: extracts.map(\.text).joined(separator: " "), sources: extracts)
     }
-    let request = "Choose the main factual passages from the recording, script and personal note. Prefer passages that name what was measured. Return only their bracketed IDs, most useful first."
-    let ranking = try await engine.answer(AssistantContext(note: inputs.joined(separator: "\n"), question: request))
-    return shortExcerpts(sources, ranking: ranking.text)
+    // Ask the small model to choose between accounts. A due date should not
+    // replace the subject of the lecture just because it contains a keyword.
+    let accountsByID = Set(points.filter { $0.topic == .account }.map(\.id))
+    let relevant = sources.indices.filter { accountsByID.contains(sources[$0].id) }
+    let choices = relevant.isEmpty ? Array(sources.indices) : relevant
+    let pick = try await engine.preferredExcerpt(choices.map { inputs[$0] }, question: "Which passage best captures what was measured or explained in class?")
+    let selected = choices[pick]
+    return shortExcerpts(sources, ranking: "[\(sources[selected].id)]" + relevant.map { "[\(sources[$0].id)]" }.joined())
   }
 
   /// Keep each claim attached to the speaker or writer who supplied it. Model-generated

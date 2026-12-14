@@ -9,6 +9,13 @@ struct WritingTopicIndex: Sendable {
     for note in notes { update(note) }
   }
 
+  mutating func remove(_ url: URL) {
+    for term in terms.removeValue(forKey: url) ?? [] {
+      postings[term]?.remove(url)
+      if postings[term]?.isEmpty == true { postings.removeValue(forKey: term) }
+    }
+  }
+
   mutating func update(_ note: NoteFile) {
     let current = Set(KnowledgeConnections.words(note.title + " " + note.summary + " " + note.topics.sorted().joined(separator: " ")).sorted().prefix(48))
     let previous = terms[note.url] ?? []
@@ -51,11 +58,37 @@ extension NotesSession {
     topicIndex.related(query, excluding: excluding, limit: limit).compactMap { indexedNote($0) }
   }
 
+  /// A single shared word ("water") must not pull an unrelated page
+  /// ("photosynthesis") into an engineering sentence.
+  private func writingReferences(_ query: String) -> [NoteFile] {
+    let terms = KnowledgeConnections.words(query)
+    guard !terms.isEmpty else { return [] }
+    return relatedTopics(for: query, excluding: note, limit: 8).filter { page in
+      let titleWords = KnowledgeConnections.words(page.title)
+      let shared = terms.intersection(titleWords.union(KnowledgeConnections.words(page.summary)).union(page.topics))
+      return shared.count >= 2 || (!titleWords.isEmpty && titleWords.isSubset(of: terms)) ||
+        (!page.topics.isEmpty && !page.topics.isDisjoint(with: terms)) || shared.contains { $0.count >= 9 }
+    }
+  }
+
+  func familiarText(paragraph: String, preceding: String, personalised: Bool) -> [String] {
+    var samples = [String(preceding.suffix(1040)), title]
+    if personalised {
+      if let examplesKey { samples.insert(contentsOf: UserDefaults.standard.stringArray(forKey: examplesKey) ?? [], at: 0) }
+      let query = title + " " + paragraph.suffix(180)
+      for page in writingReferences(String(query)).prefix(4) {
+        samples.append(page.title)
+        samples.append(page.ideaPassages.first ?? page.summary)
+      }
+    }
+    return samples
+  }
+
   func writingContext(paragraph: String, preceding: String, personalised: Bool) -> String {
     var parts = ["Note: " + title, "Preceding text: " + String(preceding.suffix(220))]
     let query = title + " " + paragraph.suffix(180)
     if personalised {
-      for page in relatedTopics(for: String(query), excluding: note, limit: 2) {
+      for page in writingReferences(String(query)).prefix(2) {
         parts.append("Related note: " + page.title + " — " + page.summary.prefix(115))
       }
       if let key = examplesKey, let examples = UserDefaults.standard.stringArray(forKey: key), !examples.isEmpty {
@@ -65,7 +98,7 @@ extension NotesSession {
           let b = terms.intersection(KnowledgeConnections.words(right.element)).count
           return a == b ? left.offset > right.offset : a < b
         }
-        if let best { parts.append("Example of this writer's phrasing: " + best.element) }
+        if let best, !terms.isDisjoint(with: KnowledgeConnections.words(best.element)) { parts.append("Example of this writer's phrasing: " + best.element) }
       }
     }
     return parts.joined(separator: "\n")

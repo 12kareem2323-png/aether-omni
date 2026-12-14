@@ -1,7 +1,16 @@
+import AppKit
 import Foundation
 
 @main struct StyleSettingsCheck {
-  static func main() {
+  static func luminance(_ rgb: UInt32) -> Double {
+    func channel(_ shift: UInt32) -> Double {
+      let c = Double((rgb >> shift) & 0xFF) / 255
+      return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0) + 0.05
+  }
+
+  @MainActor static func main() {
     let suite = "aether.style.test." + UUID().uuidString
     let first = UserDefaults(suiteName: suite)!
     defer { first.removePersistentDomain(forName: suite) }
@@ -9,8 +18,23 @@ import Foundation
     let legacy = Data(#"{"accent":"Indigo","measure":"Narrow","spacing":"Compact"}"#.utf8)
     let migrated = try! JSONDecoder().decode(VaultStyle.self, from: legacy)
     precondition(migrated.theme == nil && migrated.accent == .indigo)
-    precondition(NoteTheme.allCases.count == 24 && Set(NoteTheme.allCases.map { $0.design.lightPaper }).count == NoteTheme.allCases.count)
-    for preset in NoteTheme.allCases {
+    let all = NoteTheme.allCases
+    precondition(all.count == 28 && Set(all.map { $0.design.lightPaper }).count == all.count)
+    precondition(Set(all.map { $0.design.darkPaper }).count == all.count)
+    precondition(Set(all.map { StudioLook(preset: $0).badge }).count == all.count)
+    precondition(Set(all.map { StudioLook(preset: $0).icon("books.vertical") }).count == 6)
+    for preset in all {
+      let palette = preset.design
+      precondition(luminance(palette.lightPaper) / luminance(palette.lightInk) >= 7)
+      precondition(luminance(palette.darkInk) / luminance(palette.darkPaper) >= 7)
+      precondition(luminance(palette.lightPaper) / luminance(palette.lightAccent) >= 4.5)
+      precondition(luminance(palette.darkAccent) / luminance(palette.darkPaper) >= 4.5)
+      let look = StudioLook(preset: preset)
+      let controls = ["books.vertical", "folder.fill", "doc.text", "checklist", "square.and.pencil",
+                      "sparkles", "point.3.connected.trianglepath.dotted", "calendar"]
+      for identifier in [look.badge] + controls.map(look.icon) {
+        precondition(NSImage(systemSymbolName: identifier, accessibilityDescription: nil) != nil, identifier)
+      }
       var chosen = VaultStyle()
       chosen.choose(preset)
       chosen.save(for: vault, defaults: first)
@@ -25,6 +49,6 @@ import Foundation
     precondition(VaultStyle.load(for: other, defaults: first) == VaultStyle())
     VaultStyle().save(for: vault, defaults: first)
     precondition(VaultStyle.load(for: vault, defaults: first) == VaultStyle())
-    print("PASS obsidian-style-settings vault-scoped tokens, reload and reset")
+    print("PASS obsidian-style-settings 28 themes, contrast, native symbols, vault-scoped tokens, reload and reset")
   }
 }

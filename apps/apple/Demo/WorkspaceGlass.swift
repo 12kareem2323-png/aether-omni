@@ -31,8 +31,15 @@ struct WorkspaceBackdrop: View {
       }
     }.overlay {
       if contrast != .increased {
-        if let theme { theme.accent.opacity(frosted ? 0.09 : 0.13) }
-        else { NotebookPalette.chrome.opacity(frosted ? 0.64 : 0.84) }
+        let look = StudioLook(preset: theme)
+        let tone = theme?.paper ?? NotebookPalette.chrome
+        ZStack {
+          tone.opacity(frosted ? 0.53 : 0.66)
+          LinearGradient(colors: [look.accent.opacity(frosted ? 0.12 : 0.15), .clear, look.contrasting.opacity(0.085)],
+                         startPoint: .topLeading, endPoint: .bottomTrailing)
+          RadialGradient(colors: [look.contrasting.opacity(frosted ? 0.05 : 0.12), .clear],
+                         center: .topTrailing, startRadius: 4, endRadius: 430)
+        }
       }
     }.overlay {
       if frosted && reflections && !reduceMotion && !reduceTransparency && contrast != .increased {

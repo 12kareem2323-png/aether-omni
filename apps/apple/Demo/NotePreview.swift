@@ -99,17 +99,28 @@ struct NotePreview: View {
       }.padding(12)
     }
     .frame(minWidth: 470, idealWidth: 590, minHeight: 370, idealHeight: 510)
-    .task(id: "\(current.url.path):\(session.catalogRevision)") {
+    .task(id: "\(current.url.path):\(session.catalogRevision):\(session.semanticSuggestions)") {
       page = nil
       problem = nil
       guard let vault = session.vault else { problem = "The vault is closed."; return }
       let note = current, notes = session.catalog.notes
       let draft = session.note == note.url ? session.text : nil
-      let job = Task.detached(priority: .userInitiated) { try PreviewPage.load(note: note, draft: draft, vault: vault, notes: notes) }
+      let muted = session.dismissedLinks(for: note.url)
+      let job = Task.detached(priority: .userInitiated) {
+        try PreviewPage.load(note: note, draft: draft, vault: vault, notes: notes, dismissed: muted)
+      }
       do {
         let result = try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
         guard !Task.isCancelled, current.id == note.id else { return }
         page = result
+        if session.semanticSuggestions {
+          let ideas = (try? await session.ideas(for: note, draft: draft)) ?? []
+          guard !Task.isCancelled, current.id == note.id, !ideas.isEmpty else { return }
+          let combined = await Task.detached(priority: .utility) {
+            try PreviewPage.load(note: note, draft: draft, vault: vault, notes: notes, ideas: ideas, dismissed: muted)
+          }.result
+          if !Task.isCancelled, current.id == note.id, case .success(let updated) = combined { page = updated }
+        }
       } catch {
         if !Task.isCancelled && current.id == note.id { problem = error.localizedDescription }
       }

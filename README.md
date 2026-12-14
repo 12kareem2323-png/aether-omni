@@ -1,12 +1,15 @@
 # Aether Omni
 
-Aether is a local-first notes app. The Mac workspace is organised around folders, pages and an editor. Import, lecture recording and whiteboards support that workspace. See the [Mac notes workspace](apps/apple/Demo/README.md) for the 0.9.0 Mac preview. It opens Obsidian Markdown vaults in place and includes wiki-links, backlinks and a page editor with block controls.
+Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](apps/apple/Demo/README.md) to write, sketch with Velin, find a phrase in a recording or ask a question about a passage. Your pages remain editable with a text editor.
 
-[Project website](https://12kareem2323-png.github.io/aether-omni/) · [Download the Mac preview](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0)
+[Website](https://12kareem2323-png.github.io/aether-omni/) · [Published preview 0.9.0](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0) · [Research and design decisions](docs/Notebook-design.md)
 
-In an open paragraph, type `10 plus 5` and press **Tab** to add ` = 15`. Type `/today` and press **Tab** to insert the date. After a few words, type a space and pause for a short continuation from the bundled Qwen model. You can keep typing, dismiss the suggestion with Escape or turn it off under **Text style → Writing Suggestions**. The model runs on your Mac.
+The current Mac source builds 0.10.0 for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
 
-The Apple Silicon developer preview targets macOS 15 or later. Its ad-hoc signature has no Apple notarization ticket, so Gatekeeper may block a downloaded copy. The release includes a SHA-256 checksum. The [writing studio guide](apps/apple/Demo/README.md) covers linked whiteboards, local class briefs, vault tools and importing files.
+- Press **⇧⌘N** to start a class page. Recording stays off until you choose it.
+- Try **⌘K** and type `What is gravitational potential energy?`, `theme northern` or `find acceleration`. Highlight a phrase in the editor and press **⇧⌘J** to study it.
+- A suggestion appears as you write. **Tab** accepts it. **Escape** dismisses it. Try `10 plus 5` or `/today`.
+- With automatic links enabled, Aether can add a wiki-link to a saved page after an edit or class. **Why?** shows the source. Remove an unwanted link in its menu or switch off automatic linking in Settings. The linked files are ordinary Markdown.
 
 ## Build and run
 
@@ -23,6 +26,12 @@ cargo run --locked --bin aether -- reindex "$HOME/Aether Trial"
 Run `scripts/bootstrap_dev.sh` for tool setup with both models, or `--models-only` for the downloads alone. The two pinned files total 1,691,361,931 bytes. The script verifies SHA-256 before exposing a download, rechecks existing files on subsequent runs and preserves a mismatched file for inspection. Set `AETHER_MODEL_DIR` to select a local model folder outside cloud sync. The default for a development checkout is `.local/models`. The script installs the project's UniFFI generator into Cargo's binary directory. It builds sqlite-vec directly into the Rust library.
 
 On a Mac with the macOS 26 SDK or newer, run `scripts/build_mac_demo.sh` to build the ad-hoc signed Mac notes workspace for that Mac. Pass an absolute path ending in `.zip` to create a portable archive. The no-argument build uses the local user cache to avoid file-provider metadata on signed bundles. Use the ZIP for cloud folders. The demo unlocks a folder through the local file chooser and writes into it for the current session. The iOS package has a drop component, while the executable demo targets macOS.
+
+## Verify the Mac notebook
+
+Run `scripts/test_mac_notes.sh "/absolute/path/to/Aether Omni.app"` after a local build. The checks compile the current app sources against the generated Swift bindings, then exercise the packaged local models, Rust library and Velin bridge. The full suite uses a synthetic English voice and temporary vaults. The default build location also works with no argument. Keep `AETHER_BUILD_DIR` the same in both steps.
+
+On a Mac without downloaded models, `scripts/test_mac_notes.sh --no-models` builds the dependencies, compiles the same Swift app and reports which checks still require the models at runtime. For a focused check, set `AETHER_CHECK_PATTERN` to a regular expression matching check names. For example, `AETHER_CHECK_PATTERN='ClassPreview|NotePreview' scripts/test_mac_notes.sh --no-models` exercises class templates, dates, navigation and saved links.
 
 ## Input handling
 
@@ -54,12 +63,14 @@ actionlint .github/workflows/ci.yml
 shellcheck scripts/*.sh
 ```
 
+Use `scripts/test_mac_notes.sh --no-models` to check the Swift 6 notebook and Velin integration without staging weights. This variant compiles the tests which need weights and reports those skipped at runtime. Run `scripts/test_mac_notes.sh "/absolute/path/to/Aether Omni.app"` with the same build directory as the Mac build for the full run.
+
 The workflow builds the Rust core and generates native bindings on Linux, Windows and macOS. On the respective runners it also checks Kotlin, C# and Swift. Public repositories get the standard hosted matrix. Private repositories can enable it with the repository variable `AETHER_ENABLE_PRIVATE_CI=true`, subject to their own billing allowance. No hosted service is needed to use the import demo.
 
 See the [architecture diagram](docs/architecture.mmd) and [dependency decisions](docs/DEPENDENCIES.md). In the handoff archive, the four-part master prompt lives beside this workspace in the Notes directory.
 
-## Local build evidence
+## Earlier import preview checks
 
 On the development Apple Silicon Mac, 13 Rust integration tests passed. The project generated Swift, Kotlin and C# bindings. A Swift client imported the PDF fixture through the native library and found the expected text and lecture timestamp. A synthetic image also passed through Apple Vision and the Swift bridge. The saved note retained the lecture timestamp, and an FTS5 query found its recognized text. Kotlin compiled under Gradle and the generated C# library built with the .NET 8 SDK. The Mac drop view built with the macOS 26.5 SDK. The optional MLX target resolved, but compiling its shaders requires the Metal compiler, which is absent from the installed Command Line Tools. The desktop import app runs independently of MLX.
 
-A separate offline smoke test used the installed whisper.cpp and llama.cpp tools and the bootstrap weights. The synthetic speech described a 10 N force acting at 2 m. Whisper transcribed the numbers and Qwen summarized the result as 20 N·m. This test did not exercise a two-hour capture, speaker separation, class-time retrieval or native inference on a phone. The repository’s Actions tab shows current hosted CI results. The Mac demo is a local arm64 build, signed ad hoc.
+A separate offline smoke test used the installed whisper.cpp and llama.cpp tools and the bootstrap weights. The synthetic speech described a 10 N force acting at 2 m. Whisper transcribed the numbers and Qwen summarized the result as 20 N·m. This test did not exercise a two-hour capture, speaker separation, class-time retrieval or native inference on a phone. The repository’s Actions tab shows current hosted CI results. The original import preview was a local arm64 build, signed ad hoc.

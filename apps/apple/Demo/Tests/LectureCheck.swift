@@ -26,6 +26,21 @@ struct LectureCheck {
     try files.save(session)
     let audio = try files.file("audio.wav", for: session.id)
     try FileManager.default.copyItem(at: fixture, to: audio)
+    let fragments: [LectureUtterance] = [
+      .init(start: 0, text: "The water reached 20 degrees Celsius, the experiment"),
+      .init(start: 4.6, text: "used glass containers, remember to prepare a graph by Friday."),
+      .init(start: 5.5, text: "Incomplete first thought"),
+      .init(start: 35, text: "A new subject after silence.")
+    ]
+    let passages = LectureDocument.passages(fragments)
+    precondition(passages.count == 4 && passages[0].text.hasSuffix("experiment used glass containers"))
+    precondition(passages[1].start == 4.6 && passages[1].text.hasPrefix("remember"))
+    var example = LectureDocument()
+    example.points = LectureDocument.brief(note: "- [ ] Check the graph", script: "", voice: fragments)
+    example.synopsis = LectureSynopsis.shortExcerpts(example.points.map(\.source), ranking: "[V1.1]")
+    let export = example.markdown()
+    precondition(!export.contains("- - ") && export.contains("- [ ] Check the graph") &&
+      export.components(separatedBy: "20 degrees Celsius").count == 2 && export.contains("Recording · 00:04"))
     let voice = try await LectureTranscriber.read(audio, package: package) { _ in }
     let transcript = voice.map(\.text).joined(separator: " ")
     print("Offline English synthetic speech:", transcript)
@@ -36,7 +51,17 @@ struct LectureCheck {
     session.points = LectureDocument.brief(note: body, script: session.script, voice: voice)
     try files.save(session)
     let generated = try await LectureSynopsis.update(session, in: files, engine: AssistantEngine(package: package))
-    let summary = generated.synopsis!
+    guard let summary = generated.synopsis else {
+      fatalError(generated.summaryIssue ?? "No recording, note and script summary was returned")
+    }
+    // With this exact input Qwen3 sees the end of the user message at token
+    // 128. A short logical prompt batch causes llama-completion b11669 to exit.
+    let edge = try await AssistantEngine(package: package).preferredExcerpt([
+      "[V2.1] used glass containers.", "[V3.1] Remember to prepare a graph by Friday.",
+      "[N1.1] The group used a steel sample.", "[S1.1] The report must include the sample temperature.",
+      "[V1.1] The class measured the temperature of the water at 20 degrees Celsius, the experiment"
+    ], question: "Which passage best captures what was measured or explained in class?")
+    precondition((0..<5).contains(edge))
     precondition(summary.sources.contains(where: { $0.id.hasPrefix("V") })
       && summary.sources.contains(where: { $0.id.hasPrefix("N") }) && summary.sources.contains(where: { $0.id.hasPrefix("S") }))
     // Stone and steel, or water and its temperature, must never acquire each other's

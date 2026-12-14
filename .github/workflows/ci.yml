@@ -21,11 +21,6 @@ jobs:
         run: |
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --locked --all-targets --features collaboration -- -D warnings
-      - name: Test Mac writing suggestions
-        if: runner.os == 'macOS'
-        run: |
-          swiftc -swift-version 6 -parse-as-library apps/apple/Demo/{WritingSuggestion,AssistantEngine}.swift apps/apple/Demo/Tests/WritingSuggestionCheck.swift -o "$RUNNER_TEMP/writing-check"
-          "$RUNNER_TEMP/writing-check"
       - name: Test core
         run: cargo +stable test --workspace --locked
       - name: Build core and binding generator
@@ -39,6 +34,9 @@ jobs:
             Windows) lib=target/debug/aether_core.dll ;;
           esac
           cargo +stable run --locked --features bindgen --bin uniffi-bindgen -- generate --no-format --language swift --language kotlin --out-dir target/bindings "$lib"
+      - name: Compile Mac notebook and run native checks without model downloads
+        if: runner.os == 'macOS'
+        run: scripts/test_mac_notes.sh --no-models
       - name: Check Swift formatting and build the Mac drop destination
         if: runner.os == 'macOS'
         run: |
@@ -73,4 +71,4 @@ jobs:
         run: gradle --project-dir apps/android check
       - name: Check setup script
         if: runner.os == 'Linux'
-        run: shellcheck scripts/bootstrap_dev.sh
+        run: shellcheck scripts/*.sh

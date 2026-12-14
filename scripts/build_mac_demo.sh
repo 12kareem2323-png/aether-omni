@@ -55,10 +55,10 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.9.3</string>
-<key>CFBundleVersion</key><string>23</string>
+<key>CFBundleShortVersionString</key><string>0.10.0</string>
+<key>CFBundleVersion</key><string>29</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
-<key>NSMicrophoneUsageDescription</key><string>Record audio when you start a class session.</string>
+<key>NSMicrophoneUsageDescription</key><string>Use the microphone when you choose Dictate or Record microphone. Aether transcribes speech on this Mac.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

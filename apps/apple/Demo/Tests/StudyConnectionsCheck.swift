@@ -24,6 +24,24 @@ import Foundation
     precondition(updated.hasSuffix("Record a reading next.") && candidates(updated).isEmpty)
     precondition(candidates("~~~\n" + sentence + "\n~~~").isEmpty)
     precondition(candidates("# Closed circuit\n\nNo overlap here.").isEmpty)
+    let tool = NoteFile(url: vault.appendingPathComponent("Trolley test.md"), title: "Trolley test",
+                        summary: "A heavier trolley gains speed more slowly when the push stays the same.", modified: .now, wikiLinks: [])
+    let generic = KnowledgeConnections.matches(for: current, title: "Class notes",
+      body: "The glass container held warm water during the test.\n> Same idea · [[Water temperature]]",
+      in: vault, notes: [tool])
+    precondition(generic.isEmpty)
+    let unrelated = NoteFile(url: vault.appendingPathComponent("Water temperature.md"), title: "Water temperature",
+      summary: "In our experiment we checked how warm the water was in the glass container.", modified: .now, wikiLinks: [])
+    let classroom = KnowledgeConnections.matches(for: current, title: "Leaf experiment",
+      body: "Photosynthesis allows vegetation to produce sugar using light from the sun.",
+      in: vault, notes: [unrelated])
+    precondition(classroom.isEmpty, "A classroom label alone is insufficient evidence of shared ideas")
+    let hub = (1...18).map { NoteFile(url: vault.appendingPathComponent("Page \($0).md"),
+      title: "Page \($0)", summary: "", modified: .now, wikiLinks: []) }
+    let many = hub.map { "> Same idea · [[\($0.title)]]" }.joined(separator: "\n\n")
+    let preview = KnowledgeConnections.matches(for: current, title: "Hub", body: many, in: vault, notes: hub)
+    let fullMap = KnowledgeConnections.matches(for: current, title: "Hub", body: many, in: vault, notes: hub, includeAllSaved: true)
+    precondition(preview.count == 12 && fullMap.count == hub.count && fullMap.allSatisfy(\.isSaved))
     print("Study connections passed context placement, real targets, duplicate suppression, code fences and frontmatter.")
   }
 }

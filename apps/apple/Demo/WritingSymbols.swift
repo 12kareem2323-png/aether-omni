@@ -39,6 +39,7 @@ struct NoteCheckStyle: ToggleStyle {
       Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
         .font(.system(size: 16, weight: .medium))
         .foregroundStyle(configuration.isOn ? theme?.accent ?? Color.accentColor : .secondary)
+        .modifier(TaskTick(checked: configuration.isOn))
         .frame(minWidth: 20, minHeight: 20)
         .contentShape(Rectangle())
     }

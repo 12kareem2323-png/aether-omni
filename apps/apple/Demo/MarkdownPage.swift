@@ -14,7 +14,17 @@ struct MarkdownPage: View {
   private var visibleDraft: String { line.content(of: draft) }
   @State private var namingTitle: Int?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var selection: TextSelection?
+  @State private var caret = ParagraphCaret()
+  @State private var selection = NSRange(location: 0, length: 0)
+  @State private var isComposing = false
+  @State private var focusedBlock: Int?
+  @State private var pendingPrediction = false
+  @ObservedObject private var voice = QuickDictation.shared
+  @AppStorage("AetherNotes.autoFinishDictation") private var autoFinish = true
+  @AppStorage("AetherNotes.spelling") private var spelling = true
+  @AppStorage("AetherNotes.autocorrect") private var autocorrect = true
+  @Environment(\.undoManager) private var undo
+  let ink: Color
   @State private var hovered: Int?
   @State private var suggestion = 0
   @State private var hideSuggestions = false
@@ -28,11 +38,11 @@ struct MarkdownPage: View {
   }
   @State private var wordRequest: WordRequest?
   @State private var words: WritingSuggestion?
+  @State private var highlightedBlock: Int?
   @State private var showBacklinks = false
   @State private var visual: StudyVisualKind?
   @State private var visualSlash = false
   @State private var blockMotion: BlockDragAppearance = .idle
-  @FocusState private var focusedBlock: Int?
 
   var body: some View {
     let blocks = MarkdownBlock.parse(session.text)
@@ -49,6 +59,12 @@ struct MarkdownPage: View {
               VaultQueryResults(session: session, query: query)
             }
             blockRow(block, showPrompt: block.id == firstEmpty)
+              .background {
+                if highlightedBlock == block.id {
+                  RoundedRectangle(cornerRadius: 8).fill(session.vaultStyle.effectiveAccent.opacity(0.2)).padding(-4)
+                    .transition(.opacity).allowsHitTesting(false)
+                }
+              }
               .modifier(BlockDragRow(offset: block.id, appearance: $blockMotion))
               .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
               .id(block.id)
@@ -81,7 +97,19 @@ struct MarkdownPage: View {
             Image(systemName: "note.text").foregroundStyle(session.vaultStyle.effectiveAccent)
           }
           writingControls
-          Spacer(minLength: 12)
+          if active != nil && selection.length > 0 && !isComposing {
+            Button {
+              if let request = TutorRequest.selection(selection, in: visibleDraft) { session.tutorRequest = request }
+            } label: {
+              ViewThatFits(in: .horizontal) {
+                Label("Explain", systemImage: session.vaultStyle.look.icon("sparkles")).fixedSize()
+                Image(systemName: session.vaultStyle.look.icon("sparkles"))
+              }
+            }.buttonStyle(StudioActionStyle(prominent: true, small: true))
+              .accessibilityLabel("Explain selection").help("Explain only the selected words on this Mac (⇧⌘J)")
+              .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.94)))
+          }
+          Spacer(minLength: 8)
           if !headings.isEmpty {
             Menu {
               ForEach(headings) { heading in
@@ -104,11 +132,18 @@ struct MarkdownPage: View {
               .accessibilityLabel(session.isDirty ? "Unsaved edits" : "Saved locally")
           }
         }
+        .animation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.1), value: selection.length > 0)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .workspaceGlass(radius: 14)
         .padding(.horizontal, 10).padding(.vertical, 5)
       }
-      .font(.system(size: 15, design: typeface.design))
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        DictationBar(voice: voice, insert: insertSpeech)
+      }
+      .onChange(of: voice.state) { _, state in
+        if state == .review && voice.target == dictationTarget && !isComposing { insertSpeech() }
+      }
+      .font(.system(size: 16, design: typeface.design))
       .defaultScrollAnchor(.top)
       .onReceive(session.pageCommands) { handle($0) }
       .sheet(item: $visual) { kind in
@@ -117,7 +152,13 @@ struct MarkdownPage: View {
         }
       }
       .onAppear {
-        if session.firstTypingNote == note, let title = blocks.first {
+        session.pageEdits.connect(undo)
+        if session.firstClassNote == note,
+          let header = blocks.firstIndex(where: { $0.source == "## Key ideas" }),
+          let body = blocks.dropFirst(header + 1).first(where: { $0.source.isEmpty }) {
+          session.firstClassNote = nil
+          edit(body)
+        } else if session.firstTypingNote == note, let title = blocks.first {
           session.firstTypingNote = nil
           namingTitle = title.id
           draft = title.source
@@ -126,6 +167,21 @@ struct MarkdownPage: View {
       }
       .onDisappear { session.hasActiveParagraph = false }
       .environment(\.openURL, OpenURLAction { url in open(url) })
+      .task(id: session.searchReveal?.id) {
+        guard let result = session.searchReveal, result.note == note,
+              let target = blocks.last(where: { $0.id <= result.offset }) else { return }
+        active = nil
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
+          scroll.scrollTo(target.id, anchor: .center)
+          highlightedBlock = target.id
+        }
+        do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+        guard session.searchReveal?.id == result.id else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { highlightedBlock = nil }
+        session.searchReveal = nil
+      }
       .onChange(of: session.anchor, initial: true) { _, anchor in
         guard let anchor else { return }
         if let block = blocks.first(where: {
@@ -136,18 +192,23 @@ struct MarkdownPage: View {
         session.anchor = nil
       }
       .onChange(of: session.arrangementRevision) { _, _ in
+        if let position = session.pageEdits.restoredCaret,
+           let target = blocks.last(where: { $0.id <= position }) {
+          edit(target, selected: NSRange(location: min(target.length, position - target.id), length: 0))
+          hideSuggestions = true
+          return
+        }
         active = nil
-        selection = nil
+        selection = NSRange(location: 0, length: 0)
         draft = ""
       }
       .onChange(of: active) { _, id in
         if namingTitle != id { namingTitle = nil }
         session.editingLineOffset = id
         session.hasActiveParagraph = id != nil
-        if let id {
-          scroll.scrollTo(id, anchor: nil)
-          focusedBlock = id
-        }
+        if let id { scroll.scrollTo(id, anchor: nil) }
+        else { focusedBlock = nil }
+        isComposing = false
       }
     }
   }
@@ -168,23 +229,69 @@ struct MarkdownPage: View {
           Button(style.rawValue, systemImage: style.symbol) { handle(.inline(style)) }
         }.disabled(active == nil || activeCode)
         Divider()
-        Toggle("Writing Suggestions", isOn: $writingSuggestions)
+        Toggle("Writing suggestions", isOn: $writingSuggestions)
+        Toggle("Check spelling", isOn: $spelling)
+        Toggle("Correct spelling automatically", isOn: $autocorrect).disabled(!spelling)
+        Button("Check spelling now") {
+          if let view = NSApp.keyWindow?.firstResponder as? BlockTextView { view.checkSpelling(nil) }
+        }.disabled(active == nil || activeCode)
+        Divider()
+        Toggle("Finish dictation after a pause", isOn: $autoFinish)
+        Button("Dictate from an audio file…", systemImage: "waveform") {
+          let destination = dictationTarget
+          let picker = NSOpenPanel()
+          picker.title = "Dictate up to two minutes of speech"
+          picker.allowedContentTypes = [.audio]
+          picker.allowsMultipleSelection = false
+          guard picker.runModal() == .OK, let file = picker.url else { return }
+          voice.fromFile(file, at: destination)
+        }.disabled(voice.busy || voice.state == .review)
       } label: { Label("Text style", systemImage: "textformat").labelStyle(.iconOnly) }
       .accessibilityLabel("Text style").help("Choose a paragraph or text style")
       Button {
         applyStyle(.task)
       } label: { Image(systemName: "checklist") }
         .accessibilityLabel("Checklist").help("Start a checklist or change the active paragraph")
+      Button {
+        if voice.state == .listening { voice.finish() }
+        else { voice.start(at: dictationTarget, autoFinish: autoFinish) }
+      } label: {
+        Image(systemName: voice.state == .listening ? "stop.circle.fill" : "mic")
+          .foregroundStyle(voice.state == .listening ? Color.red : session.vaultStyle.effectiveAccent)
+      }
+      .keyboardShortcut("d", modifiers: [.command, .shift])
+      .disabled(isComposing || [.review, .requesting, .transcribing].contains(voice.state))
+      .accessibilityLabel(voice.state == .listening ? "Finish dictation" : "Dictate")
+      .help(voice.state == .listening ? "Finish and insert speech (⇧⌘D)" : "Dictate into this note, offline in English (⇧⌘D)")
       addMenu
     }.menuStyle(.borderlessButton).menuIndicator(.hidden).buttonStyle(.borderless)
       .fixedSize().foregroundStyle(session.vaultStyle.effectiveAccent)
+  }
+
+  private var dictationTarget: DictationTarget {
+    .init(note: note, block: active, draft: draft, range: selectedRange, revision: session.textRevision)
+  }
+
+  private func insertSpeech() {
+    guard session.note == note, !isComposing, voice.state == .review, !voice.transcript.isEmpty else { return }
+    let location = dictationTarget
+    if let id = active {
+      guard let (value, position) = location.inserting(voice.transcript),
+            let block = MarkdownBlock.parse(session.text).first(where: { $0.id == id }),
+            block.source.utf8.elementsEqual(draft.utf8) else { return }
+      updateDraft(value, action: "Insert Dictation")
+      setCaret(position)
+    } else {
+      put(voice.transcript, editAfter: true)
+    }
+    voice.cancel()
   }
 
   private func continueWriting(_ blocks: [MarkdownBlock]) {
     if let last = blocks.last, last.source.isEmpty { edit(last); return }
     let ending = lineEnding
     let separator = session.text.isEmpty ? "" : ending + ending
-    session.changeText(session.text + separator)
+    session.changeStructure(session.text + separator, undo: undo, action: "Continue Writing")
     draft = ""
     activeCode = false
     active = session.text.utf16.count
@@ -198,102 +305,21 @@ struct MarkdownPage: View {
   }
 
   @ViewBuilder private func blockRow(_ block: MarkdownBlock, showPrompt: Bool) -> some View {
-    if active == block.id, namingTitle == block.id {
-      TextField("Title", text: Binding(
-        get: { String(draft.dropFirst(2)) },
-        set: { updateDraft("# " + $0) }
-      ))
-      .textFieldStyle(.plain)
-      .font(font("# "))
-      .focused($focusedBlock, equals: block.id)
-      .padding(.leading, 21)
-      .accessibilityLabel("Page title")
-      .onAppear { focusedBlock = block.id }
-      .onSubmit {
-        namingTitle = nil
-        splitParagraph(block, at: NSRange(location: draft.utf16.count, length: 0))
-      }
-      .onExitCommand { active = nil }
-    } else if active == block.id {
+    if active == block.id {
       VStack(alignment: .leading, spacing: 4) {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .top, spacing: 6) {
           markerView(line, source: draft) { replacement in
             let caret = selectedRange
             updateDraft(replacement)
             setCaret(caret)
           }
-          TextField(
-            line.marker == .task(false) ? "Checklist item" : "Write something…",
-            text: Binding(get: { visibleDraft }, set: { updateDraft(line.prefix + $0) }),
-            selection: $selection, axis: .vertical
-          )
-          .textFieldStyle(.plain)
-          .font(font(block.source))
-          .focused($focusedBlock, equals: block.id)
-          .onAppear {
-            // The previous field is removed when Return splits a paragraph.
-            // Request focus after the new native field joins the responder chain.
-            let id = block.id
-            Task { @MainActor in
-              await Task.yield()
-              if active == id { focusedBlock = id }
-            }
-          }
-          .accessibilityLabel("Edit block")
-          .onKeyPress(keys: [.tab]) { press in
-            guard press.modifiers.intersection([.shift, .command, .control, .option]).isEmpty,
-                  let preview else { return .ignored }
-            accept(preview)
-            return .handled
-          }
-          .onKeyPress(.escape) {
-            if completion != nil || showsSlash || preview != nil { hideSuggestions = true } else { active = nil }
-            return .handled
-          }
-          .onKeyPress(.downArrow) {
-            guard !block.isCode, completion != nil || showsSlash else { return .ignored }
-            suggestion += 1
-            return .handled
-          }
-          .onKeyPress(.upArrow) {
-            guard !block.isCode, completion != nil || showsSlash else { return .ignored }
-            suggestion -= 1
-            return .handled
-          }
-          .background {
-            WritingBoundaryKeys(visibleText: visibleDraft) { key in
-              guard active == block.id, !showsSlash, completion == nil else { return false }
-              if key == 48 {
-                guard let preview else { return false }
-                accept(preview)
-                return true
-              }
-              if key != 51 { return moveCaret(from: block, forward: key == 124) }
-              guard !line.prefix.isEmpty else { return false }
-              updateDraft(visibleDraft)
-              setCaret(NSRange(location: 0, length: 0))
-              return true
-            }.allowsHitTesting(false).accessibilityHidden(true)
-          }
-          .onKeyPress(keys: [.return]) { press in
-            guard press.modifiers.intersection([.shift, .option, .command, .control]).isEmpty else { return .ignored }
-            if completion != nil, !block.isCode {
-              session.pickPage.send(.link)
-              return .handled
-            }
-            if showsSlash, let kind = selectedSlash {
-              insert(kind, replacingSlash: true)
-            } else {
-              splitParagraph(block)
-            }
-            return .handled
-          }
+          editor(for: block)
         }.padding(.leading, 21).padding(.vertical, 2)
         if let preview {
           Button { accept(preview) } label: {
             HStack(spacing: 7) {
             Image(systemName: "arrow.right.to.line")
-            Text(preview.insertion.trimmingCharacters(in: .whitespaces)).lineLimit(2)
+            Text(suggestionLabel(preview)).lineLimit(1)
             Text("Tab").font(.caption2.monospaced()).padding(.horizontal, 4)
               .overlay(RoundedRectangle(cornerRadius: 3).stroke(.secondary.opacity(0.45)))
           }
@@ -302,6 +328,9 @@ struct MarkdownPage: View {
           }.buttonStyle(.plain).foregroundStyle(session.vaultStyle.effectiveAccent).padding(.leading, 21)
           .accessibilityLabel("Suggestion: \(preview.insertion)")
           .accessibilityHint("Press Tab or click to insert.")
+        } else if pendingPrediction && pendingWords != nil {
+          Label("Suggesting…", systemImage: "sparkles").font(.caption).foregroundStyle(.secondary)
+            .padding(.leading, 21).accessibilityHidden(true)
         } else if showsSlash {
           slashPalette
         } else if let completion, !block.isCode {
@@ -315,26 +344,7 @@ struct MarkdownPage: View {
           .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
         }
       }
-      .task(id: pendingWords) {
-        let request = pendingWords
-        wordRequest = nil
-        words = nil
-        guard let request else { return }
-        do {
-          try await Task.sleep(for: .milliseconds(850))
-          let preceding = session.text as NSString
-          let end = min(request.block, preceding.length)
-          let start = max(0, end - 220)
-          let context = session.writingContext(paragraph: request.paragraph,
-            preceding: preceding.substring(with: NSRange(location: start, length: end - start)),
-            personalised: request.personalised)
-          let answer = try await AssistantEngine.shared.nextWords(before: context, paragraph: request.paragraph)
-          try Task.checkCancellation()
-          guard pendingWords == request else { return }
-          words = WritingSuggestion.proposedWords(answer, after: request.paragraph)
-          wordRequest = request
-        } catch { /* A busy assistant or a new keystroke simply leaves the field clear. */ }
-      }
+      .task(id: pendingWords) { await suggestWords(pendingWords) }
       .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
     } else if !block.isCode, let vault = session.vault,
       let board = VelinBoardLink.resolve(block.source, in: vault, beside: note) {
@@ -344,6 +354,13 @@ struct MarkdownPage: View {
           view.opacity(limitMotion || phase.isIdentity ? 1 : 0.87)
             .scaleEffect(limitMotion || phase.isIdentity ? 1 : 0.987)
         }
+    } else if let page = session.pageForReference(block, from: note) {
+      ReferenceRow(session: session, note: note, target: page, block: block) {
+        active = nil
+        draft = ""
+        session.removeGeneratedLink(block, from: note, to: page.url, undo: undo)
+      } edit: { edit(block) }
+      .padding(.leading, 21)
     } else if block.source.isEmpty {
       Button {
         edit(block)
@@ -384,6 +401,174 @@ struct MarkdownPage: View {
         if inside { hovered = block.id } else if hovered == block.id { hovered = nil }
       }
     }
+  }
+
+  private func editor(for block: MarkdownBlock) -> some View {
+    let title = namingTitle == block.id
+    let hint = title ? "Title" : (line.isTask ? "Checklist item" : "Write a note, or type /")
+    let writing = !block.isCode && !showsSlash && !draft.contains("[[") && !draft.contains("\u{60}") &&
+      !draft.contains("](") && !draft.contains("://") && !draft.contains("@")
+    let ghost = preview.flatMap { $0.removing.isEmpty ? $0.insertion : nil } ?? ""
+    return NativeParagraph(text: visibleDraft, font: editorFont, color: NSColor(ink), placeholder: hint,
+      label: title ? "Page title" : "Edit block", caret: caret, suffix: ghost,
+      spelling: spelling && writing, autocorrect: spelling && autocorrect && writing,
+      history: session.pageEdits, edit: { value, range, correcting in
+        guard active == block.id, session.note == note else { return }
+        let prefix = line.prefix
+        if value.contains(where: \.isNewline) {
+          // Paste, dictation services and Shift-Return may insert several lines
+          // into a single native view. Follow the caret into the new Markdown row.
+          let updated = prefix + value
+          let location = block.id + prefix.utf16.count + min(value.utf16.count, range.location)
+          updateDraft(updated, action: "Insert Text")
+          if let target = MarkdownBlock.parse(session.text).last(where: { $0.id <= location }) {
+            namingTitle = nil
+            edit(target, selected: NSRange(location: min(target.length, location - target.id), length: 0))
+          }
+          return
+        }
+        updateDraft(prefix + value, action: correcting ? "Correct Spelling" : "Typing")
+        if line.prefix != prefix {
+          setCaret(NSRange(location: prefix.utf16.count + range.location, length: range.length))
+        } else { selection = range }
+      }, selection: { range, composing in
+        guard active == block.id else { return }
+        if range.location != NSNotFound && NSMaxRange(range) <= visibleDraft.utf16.count { selection = range }
+        isComposing = composing
+      }, focus: { value in
+        guard active == block.id else { return }
+        focusedBlock = value ? block.id : nil
+      }, command: { key, range in
+        guard active == block.id, session.note == note else { return false }
+        selection = range
+        return perform(key, in: block)
+      })
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var editorFont: NSFont {
+    if activeCode { return .monospacedSystemFont(ofSize: 14, weight: .regular) }
+    let size: CGFloat
+    let weight: NSFont.Weight
+    switch line.marker {
+    case .heading(1): (size, weight) = (34, .bold)
+    case .heading(2): (size, weight) = (21, .semibold)
+    case .heading: (size, weight) = (17, .semibold)
+    default: (size, weight) = (16, .regular)
+    }
+    let base = NSFont.systemFont(ofSize: size, weight: weight)
+    let design: NSFontDescriptor.SystemDesign = switch typeface {
+    case .serif: .serif
+    case .round: .rounded
+    case .mono: .monospaced
+    default: .default
+    }
+    return base.fontDescriptor.withDesign(design).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+  }
+
+  private func perform(_ key: ParagraphKey, in block: MarkdownBlock) -> Bool {
+    switch key {
+    case .explain:
+      guard !isComposing, let request = TutorRequest.selection(selection, in: visibleDraft) else { return false }
+      session.tutorRequest = request
+    case .escape:
+      if completion != nil || showsSlash || preview != nil || pendingPrediction { hideSuggestions = true }
+      else { active = nil }
+    case .accept:
+      if let preview { accept(preview) }
+      else if completion != nil { session.pickPage.send(.link) }
+      else if showsSlash, let kind = selectedSlash { insert(kind, replacingSlash: true) }
+      else { return false }
+    case .enter:
+      if completion != nil && !block.isCode { session.pickPage.send(.link) }
+      else if showsSlash, let kind = selectedSlash { insert(kind, replacingSlash: true) }
+      else {
+        namingTitle = nil
+        splitParagraph(block, at: selectedRange)
+      }
+    case .up, .down:
+      if !block.isCode && (completion != nil || showsSlash) { suggestion += key == .down ? 1 : -1 }
+      else if selection.length == 0,
+              let view = NSApp.keyWindow?.firstResponder as? BlockTextView,
+              view.string == visibleDraft {
+        let target = key == .down ? visibleDraft.utf16.count : 0
+        let cursor = view.firstRect(forCharacterRange: selection, actualRange: nil)
+        let boundary = view.firstRect(forCharacterRange: NSRange(location: target, length: 0), actualRange: nil)
+        guard abs(cursor.midY - boundary.midY) < 1 else { return false }
+        return moveCaret(from: block, forward: key == .down)
+      } else { return false }
+    case .previous, .next:
+      return moveCaret(from: block, forward: key == .next)
+    case .backspace:
+      if !line.prefix.isEmpty {
+        namingTitle = nil
+        updateDraft(visibleDraft)
+        setCaret(NSRange(location: 0, length: 0))
+      } else { return joinParagraph(block, forward: false) }
+    case .delete: return joinParagraph(block, forward: true)
+    case .undoStructure: return session.undoStructure(redo: false)
+    case .redoStructure: return session.undoStructure(redo: true)
+    case .bold: handle(.inline(.bold))
+    case .italic: handle(.inline(.italic))
+    }
+    return true
+  }
+
+  private func joinParagraph(_ block: MarkdownBlock, forward: Bool) -> Bool {
+    let rows = MarkdownBlock.parse(session.text)
+    guard let i = rows.firstIndex(where: { $0.id == block.id }),
+          let change = WritingLine.join(rows, at: i, forward: forward, in: session.text) else { return false }
+    guard session.applyArrangement(note: note, expected: session.text, replacement: change.text, undo: undo, actionName: "Join Paragraphs") else { return false }
+    let revision = session.arrangementRevision
+    Task { @MainActor in
+      await Task.yield()
+      guard session.note == note, session.arrangementRevision == revision, session.text == change.text,
+            let new = MarkdownBlock.parse(change.text).first(where: { $0.id == change.start }) else { return }
+      edit(new, selected: NSRange(location: change.offset, length: 0))
+    }
+    return true
+  }
+
+  private func suggestionLabel(_ value: WritingSuggestion) -> String {
+    if !value.source.hasSuffix(" "), !value.insertion.hasPrefix(" "), value.removing.isEmpty,
+       let suffix = value.source.split(whereSeparator: \.isWhitespace).last, suffix.allSatisfy(\.isLetter) {
+      return String(suffix) + value.insertion
+    }
+    return value.insertion.trimmingCharacters(in: .whitespaces)
+  }
+
+  private func suggestWords(_ request: WordRequest?) async {
+    pendingPrediction = false
+    wordRequest = nil
+    words = nil
+    guard let request else { return }
+    do {
+      try await Task.sleep(for: .milliseconds(115))
+      guard !Task.isCancelled, request == pendingWords else { return }
+      let preceding = session.text as NSString
+      let end = min(request.block, preceding.length)
+      let window = NSRange(location: max(0, end - 1040), length: min(end, 1040))
+      let context = preceding.substring(with: preceding.rangeOfComposedCharacterSequences(for: window))
+      let samples = session.familiarText(paragraph: request.paragraph, preceding: context, personalised: request.personalised)
+      if let result = WritingSuggestion.local(request.paragraph, context: samples)
+           ?? BlockTextView.completePartialWord(request.paragraph) {
+        words = result; wordRequest = request
+        return
+      }
+      guard WritingSuggestion.wantsWords(request.paragraph) else { return }
+      try await Task.sleep(for: .milliseconds(235))
+      pendingPrediction = true
+      defer { if pendingWords == request { pendingPrediction = false } }
+      let prompt = session.writingContext(paragraph: request.paragraph, preceding: context, personalised: request.personalised)
+      let answer = try await AssistantEngine.shared.nextWords(before: prompt, paragraph: request.paragraph)
+      try Task.checkCancellation()
+      guard pendingWords == request else { return }
+      session.writingIssue = nil
+      words = WritingSuggestion.proposedWords(answer, after: request.paragraph)
+      wordRequest = request
+    } catch is CancellationError { }
+    catch AssistantFailure.busy { }
+    catch { if !Task.isCancelled { session.writingIssue = error.localizedDescription } }
   }
 
   @ViewBuilder private func display(_ block: MarkdownBlock) -> some View {
@@ -470,9 +655,9 @@ struct MarkdownPage: View {
 
   private func font(_ line: String) -> Font {
     if line.hasPrefix("# ") { return .system(size: 34, weight: .bold, design: typeface.design) }
-    if line.hasPrefix("## ") { return .system(.title2, design: typeface.design, weight: .semibold) }
-    if line.hasPrefix("###") { return .system(.headline, design: typeface.design) }
-    return .system(size: 15, weight: .regular, design: typeface.design)
+    if line.hasPrefix("## ") { return .system(size: 21, weight: .semibold, design: typeface.design) }
+    if line.hasPrefix("###") { return .system(size: 17, weight: .semibold, design: typeface.design) }
+    return .system(size: 16, weight: .regular, design: typeface.design)
   }
 
   private func inline(_ value: String) -> Text {
@@ -492,13 +677,13 @@ struct MarkdownPage: View {
       session.learnPhrase(paragraph: visibleDraft, insertion: suggestion.insertion)
     }
     let source = line.prefix + value
-    updateDraft(source)
+    updateDraft(source, action: "Accept Suggestion")
     setCaret(NSRange(location: source.utf16.count, length: 0))
     focusedBlock = active
   }
 
   private var canSuggest: Bool {
-    writingSuggestions && !activeCode && !hideSuggestions && active != nil &&
+    writingSuggestions && !voice.busy && !isComposing && !activeCode && !hideSuggestions && active != nil &&
       focusedBlock == active && namingTitle != active && completion == nil &&
       selectedRange == NSRange(location: draft.utf16.count, length: 0)
   }
@@ -511,7 +696,8 @@ struct MarkdownPage: View {
   }
 
   private var pendingWords: WordRequest? {
-    guard let active, canSuggest, WritingSuggestion.wantsWords(visibleDraft),
+    guard let active, canSuggest, visibleDraft.count <= 4096, !visibleDraft.hasPrefix("/"),
+          (WritingSuggestion.wantsWords(visibleDraft) || (visibleDraft.last?.isLetter == true && visibleDraft.count >= 3)),
           WritingSuggestion.instant(visibleDraft) == nil else { return nil }
     return WordRequest(note: note, block: active, paragraph: visibleDraft, personalised: personalised)
   }
@@ -536,9 +722,13 @@ struct MarkdownPage: View {
   }
 
   private var slashPalette: some View {
+    let options = slashMatches
+    let selected = selectedSlash
+    let index = selected.flatMap { options.firstIndex(of: $0) } ?? 0
+    let start = max(0, min(index - 2, options.count - 6))
     return VStack(alignment: .leading, spacing: 1) {
       if slashMatches.isEmpty { Text("No matching blocks").font(.callout).foregroundStyle(.secondary).padding(6) }
-      ForEach(slashMatches) { kind in
+      ForEach(options.dropFirst(start).prefix(6)) { kind in
         Button {
           insert(kind, replacingSlash: true)
         } label: {
@@ -551,6 +741,14 @@ struct MarkdownPage: View {
             .background(kind == selectedSlash ? session.vaultStyle.effectiveAccent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.borderless)
+      }
+      if options.count > 6 {
+        HStack {
+          Text("\(index + 1) of \(options.count)").monospacedDigit()
+          Spacer()
+          Button("Previous", systemImage: "chevron.up") { suggestion -= 1 }.labelStyle(.iconOnly)
+          Button("Next", systemImage: "chevron.down") { suggestion += 1 }.labelStyle(.iconOnly)
+        }.buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
       }
     }
     .padding(5).frame(maxWidth: 235)
@@ -632,10 +830,11 @@ struct MarkdownPage: View {
       do { value = try VelinBoardLink.create(in: vault, beside: note) }
       catch { session.error = error.localizedDescription; return }
     }
-    put(value, editAfter: ![.whiteboard, .recall, .table, .code, .divider].contains(kind), replacingSlash: replacingSlash)
+    let continueBelow = [.whiteboard, .recall, .table, .code, .divider].contains(kind)
+    put(value, editAfter: !continueBelow, replacingSlash: replacingSlash, continueBelow: continueBelow)
   }
 
-  private func put(_ value: String, editAfter: Bool, replacingSlash: Bool = false) {
+  private func put(_ value: String, editAfter: Bool, replacingSlash: Bool = false, continueBelow: Bool = false) {
     let source = session.text as NSString
     let rows = MarkdownBlock.parse(session.text)
     let row = rows.first { $0.id == active }
@@ -657,9 +856,21 @@ struct MarkdownPage: View {
       range = NSRange(location: source.length, length: 0)
       prefix = session.text.isEmpty || session.text.last?.isNewline == true ? "" : ending
     }
-    session.changeText(source.replacingCharacters(in: range, with: prefix + value))
+    // A board or table stays interactive. Its Markdown never becomes the active
+    // text field. Reuse an existing empty row when one follows the new block.
+    let next = range.location + prefix.utf16.count + value.utf16.count
+    let tail = source.substring(from: NSMaxRange(range))
+    let emptyAfter = tail == ending || tail.hasPrefix(ending + ending)
+    let separator = continueBelow && !emptyAfter ? ending : ""
+    session.changeStructure(source.replacingCharacters(in: range, with: prefix + value + separator), undo: undo, action: "Insert Block")
     namingTitle = nil
     activeCode = false
+    if continueBelow {
+      draft = ""
+      active = next + ending.utf16.count
+      setCaret(NSRange(location: 0, length: 0))
+      return
+    }
     draft = editAfter ? value : ""
     active = editAfter ? range.location + prefix.utf16.count : nil
     if editAfter { setCaret(NSRange(location: value.utf16.count, length: 0)) }
@@ -667,14 +878,11 @@ struct MarkdownPage: View {
 
   private var selectedRange: NSRange {
     let text = visibleDraft
-    if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.string == text {
+    if let view = NSApp.keyWindow?.firstResponder as? BlockTextView, view.string == text {
       let range = view.selectedRange()
       if range.location != NSNotFound && NSMaxRange(range) <= text.utf16.count { return line.sourceRange(range) }
     }
-    if let selection, case .selection(let range) = selection.indices,
-       range.lowerBound >= text.startIndex, range.upperBound <= text.endIndex {
-      return line.sourceRange(NSRange(range, in: text))
-    }
+    if selection.location != NSNotFound, NSMaxRange(selection) <= text.utf16.count { return line.sourceRange(selection) }
     return NSRange(location: draft.utf16.count, length: 0)
   }
 
@@ -701,7 +909,7 @@ struct MarkdownPage: View {
     let separator = keepTogether ? ending : ending + ending
     // The SwiftUI row captured by the Return key can predate the final keystroke.
     let updated = source.replacingCharacters(in: current, with: left + separator + next + right)
-    session.changeText(updated)
+    session.changeStructure(updated, undo: undo, action: "New Paragraph")
     active = block.id + left.utf16.count + separator.utf16.count
     activeCode = block.isCode
     draft = next + right
@@ -718,25 +926,11 @@ struct MarkdownPage: View {
   }
 
   private func setCaret(_ range: NSRange, mouse: NSPoint? = nil) {
-    guard let id = active else { return }
-    let expectedDraft = draft
+    guard active != nil, range.location != NSNotFound else { return }
+    let actual = line.visibleRange(range, contentLength: visibleDraft.utf16.count)
+    selection = actual
+    caret = ParagraphCaret(range: actual, point: mouse)
     focusedBlock = active
-    Task { @MainActor in
-      await Task.yield()
-      guard active == id, draft == expectedDraft, NSMaxRange(range) <= draft.utf16.count else { return }
-      let content = visibleDraft
-      var actual = line.visibleRange(range, contentLength: content.utf16.count)
-      if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.string == content {
-        if let mouse, let window = view.window {
-          let point = view.convert(window.convertPoint(fromScreen: mouse), from: nil)
-          actual = NSRange(location: min(view.characterIndexForInsertion(at: point), content.utf16.count), length: 0)
-        }
-        view.setSelectedRange(actual)
-      }
-      if let selected = Range(actual, in: content) {
-        selection = selected.isEmpty ? TextSelection(insertionPoint: selected.lowerBound) : TextSelection(range: selected)
-      }
-    }
   }
 
   private var completion: WikiCompletion? {
@@ -758,15 +952,17 @@ struct MarkdownPage: View {
     setCaret(NSRange(location: offset, length: 0))
   }
 
-  private func updateDraft(_ value: String, continueOnNextLine: Bool = false) {
+  private func updateDraft(_ value: String, continueOnNextLine: Bool = false, action: String? = nil) {
     guard let active else { return }
     let source = session.text as NSString
     let range = NSRange(location: active, length: draft.utf16.count)
     guard NSMaxRange(range) <= source.length, source.substring(with: range).utf8.elementsEqual(draft.utf8) else { return }
     hideSuggestions = false
     suggestion = 0
+    let delta = PageEdits.Edit(before: draft, after: value, offset: active)
     draft = value
-    session.changeText(source.replacingCharacters(in: range, with: value))
+    let replacement = source.replacingCharacters(in: range, with: value)
+    session.changeStructure(replacement, undo: undo, action: action ?? "Edit Paragraph", edit: delta)
     if continueOnNextLine {
       draft = ""
       self.active = range.location + value.utf16.count

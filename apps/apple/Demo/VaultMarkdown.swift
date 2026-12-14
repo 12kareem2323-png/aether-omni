@@ -6,6 +6,13 @@ struct WikiLink: Equatable, Sendable {
   let label: String
   let embedded: Bool
 
+  fileprivate init(relativePath: String) {
+    target = relativePath
+    anchor = nil
+    label = relativePath
+    embedded = false
+  }
+
   init(_ value: String, embedded: Bool = false) {
     let alias = value.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
     let reference = alias[0].split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
@@ -93,6 +100,16 @@ struct WikiLinkIndex {
     return (unique(nearest) ?? unique(matches))?.url
   }
 
+  // References generated for file names containing brackets or '#' use a relative Markdown URL.
+  // Resolve against the vault catalog only, never follow an arbitrary URL from the document.
+  func resolveGenerated(_ markup: String, from source: URL) -> URL? {
+    if let link = WikiLink.references(in: markup).first { return resolve(link.target, from: source) }
+    guard let opening = markup.range(of: "](<./", options: .backwards), markup.hasSuffix(">)"),
+          let path = markup[opening.upperBound...].dropLast(2).removingPercentEncoding,
+          path.lowercased().hasSuffix(".md") else { return nil }
+    return resolve("./" + path, from: source)
+  }
+
   private func unique(_ notes: [NoteFile]) -> NoteFile? { notes.count == 1 ? notes.first : nil }
 
   private static func key(_ value: String) -> String {
@@ -149,8 +166,81 @@ struct MarkdownBlock: Identifiable {
     return lines
   }
 
+  /// Quick Class writes this scaffold into ordinary Markdown. Keep the lines
+  /// for editing, dates, tasks, search and citation offsets. Exclude them only
+  /// when identifying the student's words. No month names or locale assumptions.
+  static func classScaffold(in blocks: [Self]) -> Set<Int> {
+    guard let header = blocks.firstIndex(where: { !$0.isCode && $0.source == "## Key ideas" }),
+          blocks.contains(where: { !$0.isCode && $0.source == "## Next actions" }) else { return [] }
+    let builtIn: Set<String> = ["## Key ideas", "## Questions", "## Next actions",
+      "- [ ] Review these notes", "- [x] Review these notes", "- [X] Review these notes"]
+    var offsets = Set(blocks.lazy.filter { !$0.isCode && builtIn.contains($0.source) }.map(\.id))
+    // Only a short timestamp directly under the title can be a template date.
+    // Preserve later dated observations, measurements and user-entered prose.
+    let intro = blocks[..<header].filter { !$0.source.trimmingCharacters(in: .whitespaces).isEmpty }
+    if intro.count == 2, intro[0].source.hasPrefix("# "), !intro[1].isCode, intro[1].length <= 100 {
+      let date = intro[1].source
+      if date.firstMatch(of: /\p{N}{4}/) != nil,
+         date.firstMatch(of: /(?:^|[^\p{N}])\p{N}{1,2}[:.：]\p{N}{2}(?:[^\p{N}]|$)/) != nil {
+        offsets.insert(intro[1].id)
+      }
+    }
+    return offsets
+  }
+
+  var ideaText: String? {
+    guard !isCode, (16...4000).contains(length) else { return nil }
+    let text = source.trimmingCharacters(in: .whitespaces)
+    guard let first = text.first, !"#>|<!".contains(first), !text.contains("]("), !text.contains("[["),
+          !text.contains("`"), !text.contains("://"), text.split(whereSeparator: \.isWhitespace).count >= 4 else { return nil }
+    // The default Quick Class task and datestamp are the same on many pages.
+    // They must never be the reason to add a permanent reference.
+    guard text.firstMatch(of: /^(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s/) == nil,
+          text.firstMatch(of: /^\d{1,2}\s+\w+\s+\d{4}\s+at\s+/) == nil,
+          text.firstMatch(of: /^\w+\s+\d{1,2},\s+\d{4}\s+at\s+/) == nil else { return nil }
+    return String(text.prefix(560))
+  }
+
+  /// Keep source offsets for insertion and sample throughout longer documents.
+  static func ideaBlocks(in blocks: [Self], limit: Int = 6) -> [Self] {
+    guard limit > 0 else { return [] }
+    let scaffold = classScaffold(in: blocks)
+    let prose = blocks.filter { !scaffold.contains($0.id) && $0.ideaText != nil }
+    if limit == 1 { return Array(prose.prefix(1)) }
+    guard prose.count > limit else { return prose }
+    return (0..<limit).map { prose[$0 * (prose.count - 1) / (limit - 1)] }
+  }
+
+  static let semanticMarker = "> Same idea · "
+  static let referenceMarker = "> See also · "
+
+  var generatedReference: String? {
+    for prefix in [Self.semanticMarker, Self.referenceMarker] where !isCode && source.hasPrefix(prefix) {
+      let ref = String(source.dropFirst(prefix.count))
+      // A student can turn an automatic link into an ordinary quote by
+      // adding their own words. Never hide or remove those words as a card.
+      guard ref.wholeMatch(of: /\[\[[^\[\]#\r\n]+\]\]/) != nil ||
+              ref.wholeMatch(of: /\[(?:\\.|[^\[\]\\])*\]\(<\.\/[a-zA-Z0-9_.~%\/-]+\.md>\)/) != nil
+      else { continue }
+      return ref
+    }
+    return nil
+  }
+
+  static func references(in blocks: [Self]) -> [WikiLink] {
+    blocks.filter { !$0.isCode }.flatMap { block -> [WikiLink] in
+      let links = WikiLink.references(in: block.source)
+      if links.isEmpty, let ref = block.generatedReference, let open = ref.range(of: "](<./", options: .backwards),
+         ref.hasSuffix(">)"), let path = ref[open.upperBound...].dropLast(2).removingPercentEncoding,
+         path.lowercased().hasSuffix(".md") {
+        return [WikiLink(relativePath: "./" + path)]
+      }
+      return links
+    }
+  }
+
   static func wikiLinks(in document: String) -> [WikiLink] {
-    parse(document).filter { !$0.isCode }.flatMap { WikiLink.references(in: $0.source) }
+    references(in: parse(document))
   }
 }
 

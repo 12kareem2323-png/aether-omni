@@ -23,27 +23,40 @@ struct WritingDesk: View {
 
   var body: some View {
     GeometryReader { available in
-      HStack(spacing: 0) {
+      let radius = session.vaultStyle.look.radius
+      HStack(spacing: 11) {
         writingPage.frame(minWidth: 0, maxWidth: .infinity)
+          .clipShape(RoundedRectangle(cornerRadius: session.writingFocus ? 0 : radius, style: .continuous))
+          .overlay {
+            if !session.writingFocus {
+              RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(.primary.opacity(0.09)).allowsHitTesting(false)
+            }
+          }
         if let tab = session.researchTab, available.size.width >= 640 {
-          Divider()
           research(tab).frame(width: min(480, available.size.width * 0.46))
         } else if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
-          Divider()
           WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
-            .frame(width: min(258, max(212, available.size.width * 0.29)))
+            .frame(width: min(310, max(263, available.size.width * 0.31)))
+            .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
         }
       }
+      .padding(session.writingFocus ? 0 : 11)
+      .background { WorkspaceBackdrop().ignoresSafeArea() }
+      .animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.06), value: session.inspectorOpen)
       .safeAreaInset(edge: .bottom, spacing: 0) {
         if session.inspectorOpen && !session.writingFocus && available.size.width < 610 {
           HStack {
             Button("Page Tools", systemImage: "slider.horizontal.3") { compactTools.toggle() }
+              .buttonStyle(StudioActionStyle(small: true))
               .popover(isPresented: $compactTools) {
                 WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
-                  .frame(width: 245, height: min(420, max(250, available.size.height - 80)))
+                  .frame(width: 276, height: min(420, max(250, available.size.height - 80)))
               }
             Spacer()
-          }.padding(9).background(.bar)
+            Button("Ask tutor", systemImage: session.vaultStyle.look.icon("sparkles")) { session.openTutor() }
+              .buttonStyle(StudioActionStyle(small: true))
+          }.padding(.horizontal, 12).padding(.bottom, 8)
         }
       }
       .sheet(isPresented: Binding(get: { available.size.width < 640 && session.researchTab != nil }, set: { if !$0 && available.size.width < 640 { session.researchTab = nil } })) {
@@ -72,7 +85,7 @@ struct WritingDesk: View {
                   ?? page.deletingPathExtension().lastPathComponent
                 HStack(spacing: 5) {
                   Button { session.openLinkedPage(page) } label: {
-                    Label(title, systemImage: "doc.text").lineLimit(1).frame(maxWidth: 170)
+                    Label(title, systemImage: session.vaultStyle.look.icon("doc.text")).lineLimit(1).frame(maxWidth: 170)
                   }.buttonStyle(.plain).help(page.path)
                   Button("Close \(title)", systemImage: "xmark") { session.closePage(page) }
                     .labelStyle(.iconOnly).font(.caption2).buttonStyle(.plain)
@@ -80,19 +93,20 @@ struct WritingDesk: View {
                 .padding(.horizontal, 9).padding(.vertical, 6)
                 .background {
                   if page == note {
-                    Capsule().fill(Color.accentColor.opacity(0.14))
+                    Capsule().fill(session.vaultStyle.effectiveAccent.opacity(0.2))
                       .matchedGeometryEffect(id: "selectedPage", in: selectionMotion)
                   }
                 }
                 .id(page)
               }
-            }.animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: note)
+            }.animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.15), value: note)
+              .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: session.openPages)
               .padding(.horizontal, 10).padding(.vertical, 4)
           }.scrollIndicators(.hidden)
             .onAppear { proxy.scrollTo(note) }
-        }.background { WorkspaceBackdrop(frosted: true) }
+        }.padding(.top, 4).background(session.vaultStyle.look.paper)
       }
-      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle.theme), wide: wide)
+      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle.theme), wide: wide, ink: colors.ink)
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)

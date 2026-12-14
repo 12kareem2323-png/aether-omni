@@ -1,5 +1,24 @@
 # Aether Omni for Mac
 
+## Try the 0.10.0 notebook
+
+Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Class** and press **Return** or use **⇧⌘N**. Aether places the caret beneath Key ideas. Starting a page leaves the microphone off.
+
+| What you want to do | Where to go |
+|---|---|
+| Accept a completion | Type `10 plus 5`, `/today` or the start of a word. **Tab** accepts, **Escape** dismisses. Typing normally replaces the suggestion. Spelling, personalisation and dictation are in **Settings → Writing & voice**. |
+| Ask about a passage | Highlight a phrase in a paragraph and press **⇧⌘J**. For a fresh question, press **⌘K**, type “What acceleration does 12 N give a 4 kg trolley?” and press **Return**. Slide the mass up and down, or ask “What if the mass was 8 kg?” to keep the 12 N force. **Reset** returns to the start of that slider range. |
+| Revise the lesson | Press **⌘K**, type `quiz me`, then **Return**. The tutor can draw on your sentences, flashcards, script, recording excerpts and worked lessons. Reveal the source or a hint. Retry the questions you missed. |
+| Understand a link | Click **Why?** beside an automatic link or press **⌥⌘M**. Choose a recording time or script line on the map to open the source. Select **Explain link** to compare just the two passages locally. **Quiz these passages** gives you a private practice round on this pair. |
+| Capture a spoken sentence | **⇧⌘D** starts or finishes short English dictation. You can also use **Aa → Dictate from an audio file**. A changed insertion point triggers a review. |
+| Record a class with permission | Open **⇧⌘L**, then choose recording or import. **⇧⌘B** marks an important moment while recording. A finished class has a brief, sources and a short review. **⇧⌘F** finds words across notes and classes. |
+| Change the whole workspace | **⌘K** then `theme northern`, `theme koi`, `theme halo` or `theme copper`. The 28 presets vary the artwork, symbols, ink, reading surface, type, spacing and controls. |
+| Recover a deleted page | Choose **Recently Deleted** or click **Undo** immediately after moving the note. Keep a separate backup of your vault. |
+
+Aether stores the local model files in the application bundle. Open the [design notes](../../../docs/Notebook-design.md) for the linking rules, privacy details and source references. To test with synthetic data, run `scripts/build_mac_demo.sh` and then `scripts/test_mac_notes.sh` in the same environment. A custom output path should be passed to both commands as a quoted absolute .app path.
+
+## Working with Markdown
+
 Aether is a notes app. The workspace opens with folders on the left, a central writing page and a collapsible inspector on the right. The first run offers sample notes. Open Vault switches to any folder containing Markdown notes.
 
 Use Command–N to create a page and Command–S to save. Click a paragraph to write, or use the pencil beside a block. Return splits the paragraph and continues a list. Return on an empty list item ends the list. Use Add Block or type / in a block to pick a heading, list, to-do, quote or divider. Command–E switches between the page and its Markdown source. Edits also save after a brief pause. Pages stay in the chosen vault. New Folder adds a folder under the current selection. The page list can filter note titles, filenames and first excerpts.
@@ -32,9 +51,9 @@ Type **/** and use the arrow keys and Return to insert a block. **Continue writi
 
 ### Themes and previews in 0.8.4
 
-Click **Themes** in the library to choose one of 20 vault presets. Each has light and dark colors, a typeface, paper texture, reading width and block spacing. The editor, library, preview and mind map use the preset. An explicit page paper or typeface takes precedence in the writing studio. The vault’s Style Settings also let you adjust the accent, width and spacing separately.
+Click **Themes** in the library to choose one of 28 vault presets. Each has light and dark colors, a typeface, paper texture, reading width and block spacing. The editor, library, preview and mind map use the preset. An explicit page paper or typeface takes precedence in the writing studio. The vault’s Style Settings also let you adjust the accent, width and spacing separately.
 
-Click the **eye** on a card or list row to read a preview. **Next related** follows the highest-ranked page you haven’t visited in that preview. Use **Back** to retrace your steps, **Done** to return to the library or **Open note** to open the current page. Aether checks saved wiki-links and backlinks first, then shared tags and words. Previewing never adds links to your files. Long notes show their first 12,000 characters in the preview.
+Click the **eye** on a card or list row to read a preview. **Next related** follows the highest-ranked page you haven’t visited in that preview. Use **Back** to retrace your steps, **Done** to return to the library or **Open note** to open the current page. Aether checks saved links, backlinks and topics. When local topic suggestions are active, it compares passages by meaning too. Quick Class cards skip the template date and default review task. Dismissed suggestions stay hidden on this Mac. Previewing leaves your Markdown unchanged. Long notes show their first 12,000 characters in the preview.
 
 ### Study tools in 0.8.3
 
@@ -60,12 +79,10 @@ If Aether or the Mac stops during recording, reopen the same note and choose **R
 
 The [Obsidian compatibility register](../../../compatibility/obsidian/README.md) lists individual features already available, their upstream projects and limitations.
 
-Run the disk smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/NoteFilesCheck.swift -o /tmp/aether-note-test && /tmp/aether-note-test`. It checks name collisions, UTF-8 and frontmatter handling, saving, and recovery after an external edit.
-
 ## Obsidian vaults
 
 Choose the existing Obsidian vault directory with Open Vault. Aether reads and writes the Markdown files in place and leaves the hidden .obsidian settings directory alone. In the page view, wiki-links resolve by filename, vault-relative path or explicit relative path. Links can have an alias and can jump to a heading or block marker. Backlinks list the notes in the current vault that link to this page. When names are duplicated, Aether checks the source folder first and asks for a qualified path if the reference stays ambiguous.
 
 Aether includes a focused page editor and a source editor for the same Markdown. The inspector includes individual native adaptations of selected Obsidian features. The app does not load arbitrary Obsidian JavaScript plugins.
 
-Run the wiki-link smoke check with `swiftc -swift-version 6 -parse-as-library apps/apple/Demo/NoteFiles.swift apps/apple/Demo/VaultMarkdown.swift apps/apple/Demo/Tests/VaultMarkdownCheck.swift -o /tmp/aether-vault-check && /tmp/aether-vault-check`.
+The native checks include filename collisions, UTF-8, frontmatter, recovery after external changes, link resolution, study cards and live-class fixtures. The test runner compiles the Mac sources and links to the built application’s frameworks.

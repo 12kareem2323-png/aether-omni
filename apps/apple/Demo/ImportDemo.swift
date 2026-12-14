@@ -11,6 +11,7 @@ struct AetherNotesApp: App {
   var body: some Scene {
     Window("Aether Omni", id: "notes") {
       NotesWorkspace(session: session)
+        .modifier(NotebookEntrance(delegate: appDelegate))
         .tint(session.vaultStyle.effectiveAccent)
         .environment(\.noteTheme, session.vaultStyle.theme)
         .preferredColorScheme(theme.scheme)
@@ -27,6 +28,9 @@ struct AetherNotesApp: App {
         Button("New Note", systemImage: "square.and.pencil") { session.newNote() }
           .keyboardShortcut("n")
           .disabled(session.vault == nil)
+        Button("Quick Class", systemImage: "graduationcap") { session.quickClass() }
+          .keyboardShortcut("n", modifiers: [.command, .shift])
+          .disabled(session.vault == nil)
       }
       CommandMenu("Vault Tools") {
         ForEach(VaultTool.allCases) { tool in
@@ -38,11 +42,24 @@ struct AetherNotesApp: App {
         Button("Quick Open…", systemImage: "magnifyingglass") { session.showFinder(.pages) }
           .keyboardShortcut("o")
           .disabled(session.vault == nil)
+        Button("Search Notes and Classes…", systemImage: "text.magnifyingglass") { session.showVaultSearch() }
+          .keyboardShortcut("f", modifiers: [.command, .shift])
+          .disabled(session.vault == nil)
+        Button("Study Tutor…", systemImage: "sparkles") { session.openTutor() }
+          .keyboardShortcut("j", modifiers: [.command, .shift])
+          .disabled(session.vault == nil)
         Button("Command Palette…", systemImage: "command") { session.showFinder(.commands) }
           .keyboardShortcut("k")
           .disabled(session.vault == nil)
       }
       CommandGroup(after: .saveItem) {
+        Button("Recently Deleted…", systemImage: "trash") { session.showingBin = true }
+          .disabled(session.vault == nil)
+        Divider()
+        Button("Mind Map", systemImage: "point.3.connected.trianglepath.dotted") { session.showingMindMap = true }
+          .keyboardShortcut("m", modifiers: [.option, .command]).disabled(session.note == nil)
+        Button("Class Session", systemImage: "waveform") { session.showingLecture = true }
+          .keyboardShortcut("l", modifiers: [.command, .shift]).disabled(session.note == nil)
         Button("Save Note", systemImage: "checkmark") { _ = session.save() }
           .keyboardShortcut("s")
           .disabled(session.note == nil)
@@ -77,14 +94,20 @@ struct AetherNotesApp: App {
 @MainActor
 final class NotesAppDelegate: NSObject, NSApplicationDelegate {
   weak var session: NotesSession?
+  weak var window: NSWindow?
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard session?.save() != false else { return .terminateCancel }
+    QuickDictation.shared.cancel()
     let capture = LectureCapture.shared
-    guard capture.needsShutdown else { return .terminateNow }
     Task {
-      let ready = await capture.prepareForQuit()
-      sender.reply(toApplicationShouldTerminate: ready)
+      if capture.needsShutdown {
+        guard await capture.prepareForQuit() else {
+          sender.reply(toApplicationShouldTerminate: false)
+          return
+        }
+      }
+      closeAfterSaving(sender)
     }
     return .terminateLater
   }
@@ -96,7 +119,7 @@ private struct NotesWorkspace: View {
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @Environment(\.openSettings) private var openSettings
   @State private var pendingCommand: WorkspaceCommand?
-  @State private var showTasks = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showFilePicker = false
   @State private var requestURL = false
   @Environment(\.undoManager) private var documentUndo
@@ -158,9 +181,36 @@ private struct NotesWorkspace: View {
         session.showingSwitcher = false
       }
     }
-    .sheet(isPresented: $showTasks) { VaultTasks(session: session) }
+    .sheet(isPresented: $session.showingVaultSearch, onDismiss: {
+      if session.classReveal != nil { session.showingLecture = true }
+    }) { VaultSearchPanel(session: session) }
+    .sheet(isPresented: $session.showingTasks) { VaultTasks(session: session) }
+    .sheet(isPresented: $session.showingBin) { RecentlyDeletedView(session: session) }
+    .sheet(item: $session.tutorRequest) { request in
+      TutorView(session: session, request: request)
+    }
+    .sheet(isPresented: $session.showingMindMap, onDismiss: {
+      if session.classReveal != nil { session.showingLecture = true }
+      else if let next = session.afterMap {
+        session.afterMap = nil
+        session.tutorRequest = next
+      }
+    }) {
+      if let note = session.note { NoteMindMap(session: session, note: note) }
+    }
+    .sheet(isPresented: $session.showingLecture, onDismiss: { session.classReveal = nil }) {
+      if let note = session.note {
+        LecturePanel(text: NoteFiles.body(session.text), noteURL: note, initialSession: session.classReveal?.lecture,
+                     session: session, searchMatch: session.classReveal)
+      }
+    }
     .sheet(item: $session.previewNote) { NotePreview(session: session, first: $0) }
-    .sheet(item: $session.vaultTool) { tool in
+    .sheet(item: $session.vaultTool, onDismiss: {
+      if let next = session.afterMap {
+        session.afterMap = nil
+        session.tutorRequest = next
+      }
+    }) { tool in
       switch tool {
       case .atlas: VaultAtlas(session: session)
       case .copilot: VaultCopilotPanel(session: session)
@@ -190,7 +240,7 @@ private struct NotesWorkspace: View {
           .disabled(session.historyDestination(1) == nil).help("Forward (⌘])")
       }
       ToolbarItemGroup {
-        LectureRecordingIndicator()
+        LectureRecordingIndicator(session: session)
         Button("Quick Open", systemImage: "doc.text.magnifyingglass") {
           session.showFinder(.pages)
         }
@@ -200,6 +250,10 @@ private struct NotesWorkspace: View {
           .help("New Note (⌘N)")
           .disabled(session.vault == nil)
         if let note = session.note {
+          Button("Mind map", systemImage: "point.3.connected.trianglepath.dotted") { session.showingMindMap = true }
+            .help("Compare related notes (⌥⌘M)")
+          Button("Class session", systemImage: "waveform") { session.showingLecture = true }
+            .help("Record, transcribe or review this class (⇧⌘L)")
           Button {
             session.toggleWritingFocus()
           } label: {
@@ -224,6 +278,8 @@ private struct NotesWorkspace: View {
             Button(session.isEditing ? "Show Page" : "Markdown Source", systemImage: "text.alignleft") {
               if !session.isEditing || session.save() { session.isEditing.toggle() }
             }
+            Divider()
+            TrashNoteButton(session: session, url: note)
           }
         }
       }
@@ -255,6 +311,11 @@ private struct NotesWorkspace: View {
       Button("Cancel", role: .cancel) {}
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
+      if let receipt = session.undoDeletion {
+        DeletionToast(session: session, row: receipt)
+          .id(receipt.id)
+          .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+      }
       if importing {
         ProgressView("Importing…").controlSize(.small).padding(9)
       }
@@ -275,7 +336,23 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .tutor(let prompt): session.tutorRequest = TutorRequest(prompt: prompt)
+    case .find(let term): session.showVaultSearch(term)
+    case .connect:
+      if session.save() { session.connectTopics(manual: true) }
+      session.showingMindMap = true
+    case .tasks: session.showingTasks = true
+    case .themed: session.vaultTool = .styleSettings
+    case .applyTheme(let preset):
+      var style = session.vaultStyle
+      style.choose(preset)
+      session.setVaultStyle(style)
     case .newNote: session.newNote()
+    case .quickClass: session.quickClass()
+    case .recording: session.showingLecture = true
+    case .search: session.showVaultSearch()
+    case .recentlyDeleted: session.showingBin = true
+    case .mindMap: session.showingMindMap = true
     case .allNotes: session.showFolder(nil)
     case .star: if let note = session.note { session.togglePin(note) }
     case .focus: session.toggleWritingFocus()
@@ -287,79 +364,126 @@ private struct NotesWorkspace: View {
     }
   }
 
+  private func sidebarTitle(_ label: String, look: StudioLook) -> some View {
+    Text(verbatim: label).font(.system(size: 12, weight: .semibold, design: look.design))
+      .foregroundStyle(look.ink.opacity(0.78)).accessibilityAddTraits(.isHeader)
+  }
+
   private var sidebar: some View {
     let selection = Binding<URL?>(
       get: { session.folder ?? session.vault },
       set: { session.showFolder($0 == session.vault ? nil : $0) })
     let folderCounts = session.folderCounts
-    return List(selection: selection) {
-      Section(session.vault?.lastPathComponent ?? "Workspace") {
-        Button { session.showFinder(.commands) } label: {
-          Label("Command Palette", systemImage: "command").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-          .disabled(session.vault == nil)
-        if let vault = session.vault {
-          Label("All Notes", systemImage: "books.vertical").tag(vault)
-        }
-      }
-      Section("Tools") {
-        Button { session.vaultTool = .atlas } label: {
-          Label("Vault Map", systemImage: VaultTool.atlas.symbol)
-            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-        Button { showTasks = true } label: {
-          Label("Tasks", systemImage: "checklist").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-        Button { session.vaultTool = .calendar } label: {
-          Label("Calendar", systemImage: VaultTool.calendar.symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-      }.disabled(session.vault == nil)
-      if !session.pinnedNotes.isEmpty {
-        Section("Starred") {
-          ForEach(session.pinnedNotes) { page in
-            Button {
-              session.openLinkedPage(page.url)
-            } label: {
-              Label(page.title, systemImage: "star.fill").lineLimit(1)
-            }.buttonStyle(.plain)
+    let look = session.vaultStyle.look
+    return VStack(spacing: 0) {
+      List(selection: selection) {
+        Section {
+          Button { session.showVaultSearch(session.search) } label: {
+            Label("Search", systemImage: "magnifyingglass").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain).help("Find text in notes, scripts and recordings (⇧⌘F)").disabled(session.vault == nil)
+          Button { session.showFinder(.commands) } label: {
+            Label("Command Palette", systemImage: "command").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+            .disabled(session.vault == nil)
+          if let vault = session.vault {
+            Label("All Notes", systemImage: look.icon("books.vertical")).tag(vault)
           }
         }
-      }
-      if showRecents && !session.recentNotes.isEmpty {
-        Section("Recent Notes") {
-          ForEach(session.recentNotes) { page in
-            Button { session.openLinkedPage(page.url) } label: {
-              Label(page.title, systemImage: page.url == session.note ? "doc.text.fill" : "doc.text")
-                .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(session.relativePath(page))
-          }
-        }
-      }
-      Section("Folders") {
-        if let vault = session.vault {
-          OutlineGroup(
-            LibraryFolderBranch.tree(session.catalog.folders, root: vault), children: \.children
-          ) { entry in
-            Label {
-              HStack {
-                Text(entry.folder.title).lineLimit(1)
-                Spacer()
-                Text(String(folderCounts[entry.folder.url.path, default: 0]))
-                  .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
-              }
-            } icon: {
-              Image(systemName: "folder.fill")
-                .foregroundStyle(FolderAccent.color(for: entry.folder, in: session.catalog.folders))
+        Section {
+          Button { session.openTutor() } label: {
+            Label("Study Tutor", systemImage: look.icon("sparkles"))
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain).help("Ask about a topic or try a physics lesson (⇧⌘J)")
+          Button { session.vaultTool = .atlas } label: {
+            Label("Vault Map", systemImage: look.icon(VaultTool.atlas.symbol))
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+          Button { session.showingTasks = true } label: {
+            Label("Tasks", systemImage: look.icon("checklist")).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+          Button { session.vaultTool = .calendar } label: {
+            Label("Calendar", systemImage: look.icon(VaultTool.calendar.symbol)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+          Button { session.showingBin = true } label: {
+            Label("Recently Deleted", systemImage: "trash")
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        } header: { sidebarTitle("Tools", look: look) }
+        .disabled(session.vault == nil)
+        if !session.pinnedNotes.isEmpty {
+          Section {
+            ForEach(session.pinnedNotes) { page in
+              Button {
+                session.openLinkedPage(page.url)
+              } label: {
+                Label(page.title, systemImage: "star.fill").lineLimit(1)
+              }.buttonStyle(.plain)
             }
-            .tag(entry.folder.url)
-          }
+          } header: { sidebarTitle("Starred", look: look) }
         }
+        if showRecents && !session.recentNotes.isEmpty {
+          Section {
+            ForEach(session.recentNotes) { page in
+              Button { session.openLinkedPage(page.url) } label: {
+                Label(page.title, systemImage: page.url == session.note ? "doc.text.fill" : look.icon("doc.text"))
+                  .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+              }.buttonStyle(.plain).help(session.relativePath(page))
+            }
+          } header: { sidebarTitle("Recent Notes", look: look) }
+        }
+        Section {
+          if let vault = session.vault {
+            OutlineGroup(
+              LibraryFolderBranch.tree(session.catalog.folders, root: vault), children: \.children
+            ) { entry in
+              Label {
+                HStack {
+                  Text(entry.folder.title).lineLimit(1)
+                  Spacer()
+                  Text(String(folderCounts[entry.folder.url.path, default: 0]))
+                    .font(.caption).foregroundStyle(look.ink.opacity(0.64)).monospacedDigit()
+                }
+              } icon: {
+                Image(systemName: look.icon("folder.fill"))
+                  .foregroundStyle(look.preset == nil ? FolderAccent.color(for: entry.folder, in: session.catalog.folders) : look.contrasting)
+              }
+              .tag(entry.folder.url)
+            }
+          }
+        } header: { sidebarTitle("Folders", look: look) }
       }
-    }
-    .listStyle(.sidebar)
-    .scrollContentBackground(.hidden)
-    .navigationTitle(session.vault?.lastPathComponent ?? "Aether Omni")
-    .safeAreaInset(edge: .bottom, spacing: 0) {
+      .listStyle(.sidebar)
+      .labelStyle(StudioNavLabel(look: look))
+      .font(.system(size: 13, weight: .medium, design: look.design))
+      .scrollContentBackground(.hidden)
+      .safeAreaInset(edge: .top, spacing: 1) {
+        Button { session.vaultTool = .styleSettings } label: {
+          HStack(spacing: 10) {
+            if let preset = look.preset {
+              Image(systemName: look.badge).font(.title3)
+                .foregroundStyle(preset.accent)
+                .frame(width: 35, height: 35)
+                .background(preset.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .contentTransition(.symbolEffect(.replace))
+            } else {
+              Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+              Text(session.vault?.lastPathComponent ?? "Aether Omni")
+                .font(.system(size: 15, weight: .semibold, design: look.design))
+                .lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.88)
+                .fixedSize(horizontal: false, vertical: true)
+              Text(look.name).font(.caption.weight(.medium)).foregroundStyle(look.ink.opacity(0.67)).lineLimit(1)
+            }
+            Spacer(minLength: 1)
+            Image(systemName: "paintpalette").foregroundStyle(look.accent).font(.callout)
+          }.padding(.horizontal, 11).padding(.vertical, 9).contentShape(Rectangle())
+        }.buttonStyle(.plain).workspaceGlass(radius: look.radius - 4, tint: look.accent.opacity(0.07), interactive: !reduceMotion)
+          .padding(.horizontal, 11).padding(.top, 6).padding(.bottom, 6)
+          .accessibilityLabel("Change theme, " + look.name)
+          .accessibilityValue(session.vault?.lastPathComponent ?? "Aether Omni")
+          .help("Change the theme for " + (session.vault?.lastPathComponent ?? "this vault"))
+      }
       HStack {
         Button("Open Vault", systemImage: "folder") { chooseVault() }
         Spacer()
@@ -388,6 +512,7 @@ private struct NotesWorkspace: View {
       .workspaceGlass(radius: 14)
       .padding(9)
     }
+    .navigationTitle(session.vault?.lastPathComponent ?? "Aether Omni")
     .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
   }
 
@@ -418,7 +543,10 @@ private struct NotesWorkspace: View {
         }
         .padding(.vertical, 5)
         .tag(note.url)
-        .contextMenu { Button("Preview note", systemImage: "eye") { session.previewNote = note } }
+        .contextMenu {
+          Button("Preview note", systemImage: "eye") { session.previewNote = note }
+          TrashNoteButton(session: session, url: note.url)
+        }
       }
       .listStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
@@ -503,9 +631,12 @@ struct DocumentStatus: View {
   let note: URL
 
   var body: some View {
-    Label(session.isDirty ? "Unsaved edits" : "Saved locally",
-          systemImage: session.isDirty ? "pencil.circle" : "checkmark.circle")
-      .font(.caption).foregroundStyle(.secondary)
+    let failed = session.isDirty && session.error != nil
+    Label(failed ? "Save failed" : session.isDirty ? "Saving…" : "Saved locally",
+          systemImage: failed ? "exclamationmark.triangle.fill" : session.isDirty ? "pencil.circle" : "checkmark.circle")
+      .foregroundStyle(failed ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+      .help(failed ? (session.error ?? "") : note.path)
+      .font(.caption)
       .contentTransition(reduceMotion ? .identity : .opacity)
       .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: session.isDirty)
       .lineLimit(1)

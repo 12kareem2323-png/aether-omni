@@ -3,22 +3,36 @@ import SwiftUI
 enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Commands" }
 
 enum WorkspaceCommand: Hashable {
+  case quickClass, recording, search, recentlyDeleted, mindMap
+  case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
-    var items: [Self] = [.newNote, .allNotes]
+    var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .tasks, .themed]
     if session.note != nil {
-      items += [.star, .focus, .source]
+      items += [.recording, .mindMap, .connect, .star, .focus, .source]
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
+    items += [.allNotes, .recentlyDeleted]
     items += VaultTool.allCases.filter { tool in
-      session.note != nil || (tool != .claudian && tool != .tables)
+      tool != .styleSettings && (session.note != nil || (tool != .claudian && tool != .tables))
     }.map(Self.tool)
     return items + [.settings]
   }
 
   @MainActor func label(in session: NotesSession) -> String {
     switch self {
+    case .tutor(let question): question.isEmpty ? "Study Tutor" : "Ask “" + question + "”"
+    case .find(let term): "Search for “" + term + "”"
+    case .connect: "Link Related Notes"
+    case .tasks: "Show Tasks"
+    case .themed: "Change Theme"
+    case .applyTheme(let theme): "Apply " + theme.rawValue
+    case .quickClass: "Quick Class"
+    case .recording: "Class Session"
+    case .search: "Search Notes and Classes"
+    case .recentlyDeleted: "Recently Deleted"
+    case .mindMap: "Mind Map"
     case .newNote: "New Note"
     case .allNotes: "Show All Notes"
     case .star: session.note.map { session.pins.contains($0.path) } == true ? "Unstar Note" : "Star Note"
@@ -32,6 +46,17 @@ enum WorkspaceCommand: Hashable {
 
   var symbol: String {
     switch self {
+    case .tutor: "sparkles"
+    case .find: "magnifyingglass"
+    case .connect: "link.badge.plus"
+    case .tasks: "checklist"
+    case .themed: "paintpalette"
+    case .applyTheme(let theme): StudioLook(preset: theme).badge
+    case .quickClass: "graduationcap"
+    case .recording: "waveform"
+    case .search: "text.magnifyingglass"
+    case .recentlyDeleted: "trash"
+    case .mindMap: "point.3.connected.trianglepath.dotted"
     case .newNote: "square.and.pencil"
     case .allNotes: "books.vertical"
     case .star: "star"
@@ -43,8 +68,70 @@ enum WorkspaceCommand: Hashable {
     }
   }
 
+  var shortcut: String? {
+    switch self {
+    case .tutor: "⇧⌘J"
+    case .search, .find: "⇧⌘F"
+    case .mindMap: "⌥⌘M"
+    case .quickClass: "⇧⌘N"
+    case .newNote: "⌘N"
+    case .recording: "⇧⌘L"
+    case .settings: "⌘,"
+    case .source: "⌘E"
+    case .pageTools: "⌥⌘I"
+    case .focus: "⌥⌘↩"
+    default: nil
+    }
+  }
+
+  @MainActor static func ranked(_ input: String, in session: NotesSession) -> [Self] {
+    let query = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    let all = available(in: session)
+    guard !query.isEmpty else { return all }
+    let lower = query.localizedLowercase
+    let ask = lower.hasPrefix("ask ") || lower.hasPrefix("tutor ")
+    let question = ask ? String(query.drop(while: { !$0.isWhitespace }).drop(while: \.isWhitespace)) : query
+    let find = lower.hasPrefix("find ") || lower.hasPrefix("search ")
+    let prefix = lower.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+    let educational = ask || query.hasSuffix("?") || ["explain","why","what","how","when","which","teach","quiz","where"].contains(prefix)
+    let terms = lower.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    let matches = all.enumerated().compactMap { offset, command -> (Self, Int)? in
+      let label = command.label(in: session).localizedLowercase
+      let tokens = label + " " + command.searchTerms
+      guard !terms.isEmpty, terms.allSatisfy({ tokens.contains($0) }) else { return nil }
+      let score = label == lower ? 4 : label.hasPrefix(lower) ? 3 : label.contains(lower) ? 2 : 1
+      return (command, score * 100 - offset)
+    }.sorted { $0.1 > $1.1 }.map(\.0)
+    if find {
+      let term = String(query.drop(while: { !$0.isWhitespace }).drop(while: \.isWhitespace))
+      return [.find(term)] + matches
+    }
+    if educational || TutorRoute.explicit(query) != nil {
+      return [.tutor(question)] + matches.filter { $0 != .tutor("") } + [.find(query)]
+    }
+    if query.count < 2 { return matches }
+    let explicitTheme = ["theme", "themes", "apply", "style"].contains(prefix)
+    let name = explicitTheme ? terms.dropFirst().filter { $0 != "theme" }.joined(separator: " ") : lower
+    let themes = NoteTheme.allCases.filter { theme in
+      (name.isEmpty && explicitTheme) || theme.rawValue.lowercased().contains(name)
+    }.map(Self.applyTheme)
+    if explicitTheme && !name.isEmpty && !themes.isEmpty { return themes + matches + [.find(query)] }
+    return matches + themes + [.find(query), .tutor(question)]
+  }
+
   var searchTerms: String {
     switch self {
+    case .tutor: "assistant ask ai explain help study learn lesson quiz physics homework question"
+    case .find: ""
+    case .connect: "link automatically by meaning ai find connections same topic related concepts"
+    case .tasks: "checklist to do items unfinished"
+    case .themed: "themes appearance glass styles colour dark light typeface"
+    case .applyTheme(let theme): theme.rawValue
+    case .quickClass: "create lecture study template"
+    case .recording: "microphone audio record transcript class import brief"
+    case .search: "full text find words paragraph recordings speech scripts"
+    case .recentlyDeleted: "undo restore recover trash bin"
+    case .mindMap: "connections link related notes ideas topic"
     case .newNote: "create page document"
     case .allNotes: "library folder home"
     case .star: "favourite favorite bookmark pin"

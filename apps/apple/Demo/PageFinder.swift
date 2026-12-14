@@ -30,7 +30,7 @@ struct PageFinder: View {
           activate(page)
         } label: {
           HStack(spacing: 11) {
-            Image(systemName: "doc.text").foregroundStyle(Color.accentColor)
+            Image(systemName: session.vaultStyle.look.icon("doc.text")).foregroundStyle(session.vaultStyle.effectiveAccent)
             VStack(alignment: .leading, spacing: 2) {
               Text(page.title).font(.body.weight(.medium)).lineLimit(1)
               Text(session.relativePath(page))
@@ -91,27 +91,23 @@ struct QuickSwitcher: View {
     _tab = State(initialValue: session.finderTab)
   }
 
-  private var commands: [WorkspaceCommand] {
-    let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
-    return WorkspaceCommand.available(in: session).filter { command in
-      let text = command.label(in: session) + " " + command.searchTerms
-      return terms.allSatisfy { text.localizedCaseInsensitiveContains($0) }
-    }
-  }
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Namespace private var focus
+  private var look: StudioLook { session.vaultStyle.look }
+  private var commands: [WorkspaceCommand] { WorkspaceCommand.ranked(query, in: session) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Picker("Find", selection: $tab) {
-          ForEach(FinderTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.segmented).labelsHidden().frame(width: 190)
+        StudioTabs(items: FinderTab.allCases, selected: $tab, title: { $0.rawValue })
+          .frame(width: 182)
         Spacer()
         Button("Close", systemImage: "xmark.circle.fill") { dismiss() }
           .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
       }
       HStack(spacing: 10) {
-        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-        TextField(tab == .pages ? "Find a note by title or folder" : "Find a command", text: $query)
+        Image(systemName: tab == .pages ? "magnifyingglass" : "command").foregroundStyle(look.accent)
+        TextField(tab == .pages ? "Find a note by title or folder" : "Find an action or ask a question", text: $query)
           .textFieldStyle(.plain).font(.title3).focused($focused)
           .onSubmit {
             if tab == .pages { session.pickPage.send(.switcher) }
@@ -122,7 +118,7 @@ struct QuickSwitcher: View {
             selected = tab == .commands ? min(selected + 1, max(0, commands.count - 1)) : selected + 1
             return .handled
           }
-      }.padding(11).workspaceGlass(radius: 10)
+      }.padding(13).modifier(StudioSurface(radius: 17, tint: look.accent))
       if tab == .pages {
         PageFinder(session: session, query: query, compact: false, selected: $selected) { page in
           session.openLinkedPage(page.url)
@@ -132,8 +128,13 @@ struct QuickSwitcher: View {
         commandList
       }
       Spacer(minLength: 0)
+      HStack {
+        Text("↑ ↓   Move     ↩   Open")
+        Spacer()
+        Text(tab == .pages ? "Search contents   ⇧⌘F" : "Try “theme koi” or “What is GPE?”")
+      }.font(.caption).foregroundStyle(.secondary)
     }
-    .padding(16).frame(width: 500, height: 435, alignment: .topLeading)
+    .padding(17).frame(width: 526, height: 465, alignment: .topLeading)
     .background { WorkspaceBackdrop() }
     .onAppear { focused = true }
     .onChange(of: tab) { _, _ in query = ""; selected = 0; focused = true }
@@ -150,17 +151,49 @@ struct QuickSwitcher: View {
           ForEach(Array(matches.enumerated()), id: \.element) { i, command in
             Button { run(command) } label: {
               HStack(spacing: 10) {
-                Image(systemName: command.symbol).foregroundStyle(session.vaultStyle.effectiveAccent).frame(width: 21)
-                Text(command.label(in: session))
-                Spacer()
-                if i == selected { Image(systemName: "return").foregroundStyle(.secondary) }
-              }.padding(8).contentShape(Rectangle())
-                .background(i == selected ? session.vaultStyle.effectiveAccent.opacity(0.15) : .clear,
-                            in: RoundedRectangle(cornerRadius: 7))
+                if case .applyTheme(let theme) = command {
+                  let proposed = StudioLook(preset: theme)
+                  Image(systemName: proposed.badge).font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(proposed.accent).frame(width: 30, height: 28)
+                    .background(proposed.paper, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(proposed.accent.opacity(0.32)) }
+                } else {
+                  Image(systemName: look.icon(command.symbol))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(i == selected ? look.accent : look.ink.opacity(0.76))
+                    .frame(width: 28, height: 28)
+                    .background(look.accent.opacity(i == selected ? 0.15 : 0.07), in: RoundedRectangle(cornerRadius: 9))
+                }
+                Text(command.label(in: session)).lineLimit(1)
+                  .font(.system(size: 13, weight: i == selected ? .semibold : .regular, design: look.design))
+                Spacer(minLength: 2)
+                if case .applyTheme(let preset) = command {
+                  if look.preset == preset { Image(systemName: "checkmark").foregroundStyle(look.accent) }
+                  HStack(spacing: 4) {
+                    ForEach([preset.paper, preset.accent, preset.ink], id: \.self) { tint in
+                      Circle().fill(tint).frame(width: 13, height: 13)
+                        .overlay { Circle().strokeBorder(.primary.opacity(0.18), lineWidth: 0.6) }
+                    }
+                  }.accessibilityHidden(true)
+                }
+                if let key = command.shortcut {
+                  Text(key).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).fixedSize()
+                }
+                Image(systemName: "return").foregroundStyle(look.accent).opacity(i == selected ? 1 : 0)
+              }.padding(.horizontal, 9).padding(.vertical, 5)
+                .background {
+                  if i == selected {
+                    RoundedRectangle(cornerRadius: 13).fill(look.accent.opacity(0.14))
+                      .matchedGeometryEffect(id: "active", in: focus)
+                  }
+                }.contentShape(Rectangle())
             }.buttonStyle(.plain).id(i)
+              .accessibilityAddTraits(i == selected ? .isSelected : [])
+              .onHover { if $0 { selected = i } }
           }
-        }
+        }.animation(reduced ? nil : .snappy(duration: 0.16), value: selected)
       }.onChange(of: selected) { _, index in proxy.scrollTo(index) }
+        .onChange(of: query) { proxy.scrollTo(0, anchor: .top) }
     }
   }
 }
@@ -172,9 +205,9 @@ struct PageArrival: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .opacity(arrived || reduceMotion ? 1 : 0.65)
+      .opacity(arrived || reduceMotion ? 1 : 0.78)
       .offset(x: folder && !arrived && !reduceMotion ? 12 : 0,
               y: !folder && !arrived && !reduceMotion ? 6 : 0)
-      .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.23)) { arrived = true } }
+      .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.27, bounce: 0.08)) { arrived = true } }
   }
 }

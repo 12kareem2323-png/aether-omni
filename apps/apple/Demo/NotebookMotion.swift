@@ -1,0 +1,87 @@
+import AppKit
+import SwiftUI
+
+/// Leave title bar, window state restoration, Cmd-W and the red button to
+/// AppKit. No delegate replacement, window snapshots or polling.
+struct NotebookWindow: NSViewRepresentable {
+  let delegate: NotesAppDelegate
+  let reduced: Bool
+
+  final class Probe: NSView {
+    weak var owner: NotesAppDelegate?
+    var reduced = false
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      guard let window else { return }
+      owner?.window = window
+      window.animationBehavior = reduced ? .none : .documentWindow
+      window.isMovableByWindowBackground = false
+      window.alphaValue = 1
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+
+  func makeNSView(context: Context) -> Probe {
+    let control = Probe()
+    control.owner = delegate
+    control.reduced = reduced
+    return control
+  }
+
+  func updateNSView(_ view: Probe, context: Context) {
+    guard view.reduced != reduced else { return }
+    view.reduced = reduced
+    view.window?.animationBehavior = reduced ? .none : .documentWindow
+  }
+}
+
+struct NotebookEntrance: ViewModifier {
+  let delegate: NotesAppDelegate
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var visible = false
+  func body(content: Content) -> some View {
+    content.background(NotebookWindow(delegate: delegate, reduced: reduced))
+      .opacity(visible || reduced ? 1 : 0.72)
+      .scaleEffect(visible || reduced ? 1 : 0.987, anchor: .center)
+      .onAppear {
+        withAnimation(reduced ? nil : .spring(duration: 0.32, bounce: 0.12)) { visible = true }
+      }
+  }
+}
+
+extension NotesAppDelegate {
+  /// Called only after saving successfully and checkpointing open recordings.
+  /// Avoid frame changes because macOS remembers a window's final resting size.
+  func closeAfterSaving(_ sender: NSApplication) {
+    guard let window, window.isVisible, !window.isMiniaturized,
+          !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+          !window.styleMask.contains(.fullScreen) else {
+      sender.reply(toApplicationShouldTerminate: true)
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0.13
+      context.timingFunction = .init(name: .easeIn)
+      window.animator().alphaValue = 0
+    } completionHandler: {
+      Task { @MainActor in sender.reply(toApplicationShouldTerminate: true) }
+    }
+  }
+}
+
+/// A short elastic response for checking an item, a quieter one for clearing it.
+struct TaskTick: ViewModifier {
+  let checked: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduced
+
+  func body(content: Content) -> some View {
+    let peak: CGFloat = checked ? 1.20 : 0.86
+    content
+      .keyframeAnimator(initialValue: CGFloat(1), trigger: reduced ? false : checked) { glyph, scale in
+        glyph.scaleEffect(scale)
+      } keyframes: { _ in
+        CubicKeyframe(peak, duration: 0.09)
+        SpringKeyframe(1, duration: 0.19, spring: .snappy)
+      }
+  }
+}

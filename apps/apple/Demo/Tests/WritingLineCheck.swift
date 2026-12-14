@@ -30,6 +30,13 @@ import Foundation
     precondition(line.visibleRange(inFile, contentLength: visible.length) == range)
     precondition(line.visibleRange(NSRange(location: 0, length: 0), contentLength: visible.length).location == 0)
     precondition(WritingLine(source, code: true).content(of: source) == source)
+    let page = "Café 📝\r\n\r\n- [ ] Learn\r\n"
+    let rows = MarkdownBlock.parse(page)
+    let joined = WritingLine.join(rows, at: 0, forward: true, in: page)
+    precondition(joined?.text == "Café 📝Learn\r\n" && joined?.offset == "Café 📝".utf16.count)
+    precondition(WritingLine.join(rows, at: 2, forward: false, in: page)?.text == joined?.text)
+    let fenced = "Contents\n\n\u{60}\u{60}\u{60}\ncode\n\u{60}\u{60}\u{60}"
+    precondition(WritingLine.join(MarkdownBlock.parse(fenced), at: 0, forward: true, in: fenced) == nil)
     print("PASS writing lines: heading and list markers, exact source restoration, checkbox case and indentation, code and Unicode caret mapping")
   }
 }

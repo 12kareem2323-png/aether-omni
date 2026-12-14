@@ -7,6 +7,7 @@ pub mod index;
 pub mod markdown_ast;
 mod page_arrangement;
 mod page_search;
+pub mod vault_search;
 
 pub(crate) const MAX_FILE: u64 = 64 * 1024 * 1024;
 

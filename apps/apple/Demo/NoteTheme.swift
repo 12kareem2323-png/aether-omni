@@ -1,6 +1,7 @@
 import Foundation
 
 enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
+  case halo = "Halo", dusk = "Copper Dusk", fjord = "Northern Lights", koi = "Koi Pond"
   case manuscript = "Manuscript", blueprint = "Blueprint", field = "Field Journal", graphite = "Graphite"
   case sakura = "Sakura", marine = "Marine Log", espresso = "Espresso", nord = "Nord"
   case arcade = "Arcade", citrus = "Citrus", mulberry = "Mulberry", desert = "Desert Atlas"
@@ -9,6 +10,7 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   case observatory = "Observatory", herbarium = "Herbarium", drafting = "Drafting Room", zine = "Print Studio"
   var emblem: String? {
     switch self {
+    case .halo: "🪐"; case .dusk: "🌆"; case .fjord: "🌠"; case .koi: "🪷"
     case .observatory: "🌙"; case .herbarium: "🌿"; case .drafting: "📐"; case .zine: "🖋️"
     case .manuscript: "📜"; case .blueprint: "📏"; case .field: "🧭"; case .graphite: "✏️"
     case .sakura: "🌸"; case .marine: "⚓"; case .espresso: "☕"; case .nord: "🌌"
@@ -36,6 +38,10 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   }
   var design: Design {
     switch self {
+    case .halo: Design(0xF4F4FF, 0x212338, 0x5346BA, 0x191930, 0xF0F0FF, 0xBEB7FF, .round, .plain, .normal, .relaxed)
+    case .dusk: Design(0xFCF1E7, 0x41271E, 0x963816, 0x2A1D24, 0xFDEAE1, 0xFFA576, .serif, .plain, .normal, .relaxed)
+    case .fjord: Design(0xEFFAF8, 0x173839, 0x036259, 0x0C232B, 0xDAF5F3, 0x72E2D6, .sans, .dots, .generous, .normal)
+    case .koi: Design(0xFFF5F2, 0x3E242F, 0xA33646, 0x2C1925, 0xFFE8EC, 0xFF9EA4, .round, .plain, .normal, .relaxed)
     case .observatory: Design(0xF6F1FF, 0x332B48, 0x684497, 0x201C30, 0xF2E8FF, 0xD2B5FF, .serif, .dots, .normal, .relaxed)
     case .herbarium:   Design(0xF1F4DE, 0x263220, 0x456039, 0x1D2B22, 0xE6EEDB, 0xAED996, .serif, .ruled, .compact, .relaxed)
     case .drafting:    Design(0xE7F5FC, 0x1C354C, 0x16597F, 0x152631, 0xDCECF5, 0x75D7F6, .mono, .grid, .generous, .compact)

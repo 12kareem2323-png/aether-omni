@@ -24,6 +24,10 @@ struct NoteFile: Identifiable, Sendable {
   let wikiLinks: [WikiLink]
   var topics: Set<String> = []
   var catalogStamp: CatalogFileStamp? = nil
+  var ideaPassages: [String] = []
+  var classPassages: [ClassPassage] = []
+  var semanticReferences: [String] = []
+  var tasks = ChecklistProgress()
 
   var id: URL { url }
 }
@@ -87,7 +91,15 @@ enum NoteFiles {
 
           Aether keeps your pages as Markdown files in a folder you choose.
 
-          Select a folder on the left and open a page from the list. Use Edit to write, or press Command–N to start a page. Aether saves your edits as you type.
+          Click any paragraph to write. Press ⌘N to start a note, or ⇧⌘N for a class page. Aether saves as you type.
+
+          ## Try it
+
+          Use /whiteboard on an empty line to draw here. Type 10 plus 5 and press Tab to accept a suggested result.
+
+          Press ⌘K and ask “What is gravitational potential energy?” Try a practice question or change a value on the graph.
+
+          Strong matches can add links as you write or after a class. Review the evidence with ⌥⌘M. You can remove links or turn off automatic linking in Settings.
 
           ## Make it yours
 
@@ -157,11 +169,13 @@ enum NoteFiles {
             depth: url.pathComponents.count - vault.pathComponents.count - 1))
       } else if values.isRegularFile == true && url.pathExtension.lowercased() == "md" {
         let stamp = CatalogFileStamp(url)
-        if let stamp, let prior = previous[url], prior.catalogStamp == stamp {
+        if let stamp, var prior = previous[url], prior.catalogStamp == stamp {
+          prior.classPassages = ClassPassage.recent(note: url)
           result.notes.append(prior)
         } else {
           var record = describe(url, modified: values.contentModificationDate ?? .distantPast)
           if stamp == CatalogFileStamp(url) { record.catalogStamp = stamp }
+          record.classPassages = ClassPassage.recent(note: url)
           result.notes.append(record)
         }
       }
@@ -189,20 +203,29 @@ enum NoteFiles {
   }
 
   static func describe(_ url: URL, modified: Date) -> NoteFile {
-    let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? limit + 1
+    let stamp = CatalogFileStamp(url)
+    let size = stamp.map { Int($0.size) } ?? limit + 1
     let data =
       size <= limit ? (try? Data(contentsOf: url, options: .mappedIfSafe)) ?? Data() : Data()
     let source = String(validating: data, as: UTF8.self) ?? ""
-    let lines = body(String(source.prefix(16_384)))
-      .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-    let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
-    let summary = lines.first { !$0.hasPrefix("#") && !$0.hasPrefix("![") } ?? ""
     let blocks = MarkdownBlock.parse(source)
+    let scaffold = MarkdownBlock.classScaffold(in: blocks)
+    let lines = blocks.lazy.prefix { $0.id < 16_384 }.filter {
+      !$0.isCode && !scaffold.contains($0.id) && $0.generatedReference == nil
+    }.map { String($0.source.prefix(16_384)).trimmingCharacters(in: .whitespaces) }
+    let title = lines.first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) }
+    let summary = lines.first {
+      !$0.isEmpty && !$0.hasPrefix("#") && !$0.hasPrefix("![") && !$0.hasPrefix("<!--")
+    } ?? ""
     return NoteFile(
       url: url, title: title.map(displayText) ?? url.deletingPathExtension().lastPathComponent,
       summary: displayText(summary), modified: modified,
-      wikiLinks: blocks.filter { !$0.isCode }.flatMap { WikiLink.references(in: $0.source) },
-      topics: topics(in: source, blocks: blocks))
+      wikiLinks: MarkdownBlock.references(in: blocks),
+      topics: topics(in: source, blocks: blocks),
+      catalogStamp: stamp == CatalogFileStamp(url) ? stamp : nil,
+      ideaPassages: MarkdownBlock.ideaBlocks(in: blocks).compactMap(\.ideaText),
+      semanticReferences: blocks.filter { $0.source.hasPrefix(MarkdownBlock.semanticMarker) }.compactMap(\.generatedReference),
+      tasks: ChecklistProgress(in: blocks))
   }
 
   // Recognize ordinary Obsidian tags and simple scalar/list topic fields.
@@ -342,6 +365,9 @@ enum NoteFiles {
   /// For identity-bearing filenames such as daily notes, concurrent callers share the first file.
   static func create(_ vault: URL, in folder: URL, name: String, text: String, useExisting: Bool) throws -> URL {
     try validate(folder, in: vault)
+    guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains("\0") else {
+      throw NoteFileError.outsideVault
+    }
     let bytes = Data(text.utf8)
     guard bytes.count <= limit else { throw NoteFileError.tooLarge }
     let temporary = folder.appendingPathComponent(".aether-note-" + UUID().uuidString)
@@ -351,6 +377,18 @@ enum NoteFiles {
     for number in 1...10_000 {
       let filename = number == 1 ? name : "\(name) \(number)"
       let url = folder.appendingPathComponent(filename + ".md")
+      // A trashed page may still own a recording folder. A new page must not
+      // acquire a previous student's sessions by reusing an available filename.
+      let sidecar = folder.appendingPathComponent(filename + ".assets")
+      if FileManager.default.fileExists(atPath: sidecar.path) {
+        if !useExisting { continue }
+        // Daily notes use a fixed filename. Reopen an existing daily note but
+        // never create a new one over the retained audio of a deleted page.
+        try validate(url, in: vault)
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw NoteFileError.outsideVault }
+        return url
+      }
       if Darwin.link(temporary.path, url.path) == 0 { return url }
       if errno != EEXIST {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))

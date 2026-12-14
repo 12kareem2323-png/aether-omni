@@ -29,6 +29,33 @@ struct LecturePoint: Codable, Identifiable, Sendable, Equatable {
   var id: String { source.id }
 }
 
+extension LectureEvidence {
+  /// Preserve the raw text and IDs for transcript playback and reminder
+  /// deduplication. Do not show two list markers for a Markdown task.
+  var body: String {
+    text.replacingOccurrences(of: #"^[-*]\s+(\[[ xX]\]\s+)?"#, with: "", options: .regularExpression)
+  }
+}
+
+struct LectureMoment: Codable, Sendable, Identifiable, Equatable {
+  let id: UUID
+  let seconds: Double
+  let title: String
+
+  init(at seconds: Double, label: String) {
+    id = UUID()
+    self.seconds = seconds.isFinite ? max(0, min(86_400, seconds)) : 0
+    let words = label.prefix(500).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    title = String((words.isEmpty ? "Review this part" : words).prefix(120))
+  }
+}
+
+struct LectureCheckpoint: Codable, Sendable {
+  let fingerprint: String
+  let nextFrame: Int64
+  let transcript: [LectureUtterance]
+}
+
 struct LectureDocument: Codable, Identifiable, Sendable {
   var id = UUID()
   var started = Date()
@@ -37,7 +64,12 @@ struct LectureDocument: Codable, Identifiable, Sendable {
   var points: [LecturePoint] = []
   var reminderIDs: [String: String] = [:]
   var audioSeconds: Double = 0
+  // Optional so older session.json files remain readable.
+  var moments: [LectureMoment]?
   var transcriptionPending: Bool?
+  var checkpoint: LectureCheckpoint?
+  var recordingIssue: String?
+  var importedAudioName: String?
   var usesRecoveredAudio: Bool?
   var needsAudioRecovery: Bool { transcriptionPending == true && audioSeconds == 0 }
   var noteSnapshot = ""
@@ -47,6 +79,54 @@ struct LectureDocument: Codable, Identifiable, Sendable {
   static func time(_ seconds: Double) -> String {
     let value = Int(max(0, min(60 * 60 * 24, seconds)))
     return String(format: "%02d:%02d", value / 60, value % 60)
+  }
+
+  /// Whisper cuts at acoustic boundaries, including the middle of a sentence.
+  /// Join adjacent fragments for analysis only. Keep raw lines for playback,
+  /// and attach each sentence to the chunk containing its first spoken words.
+  static func passages(_ voice: [LectureUtterance]) -> [LectureUtterance] {
+    var results: [LectureUtterance] = []
+    var buffer = ""
+    // Offsets, not string indices, survive mutation of the buffer.
+    var times: [(Int, Double)] = []
+    func flush() {
+      guard !buffer.isEmpty else { return }
+      var offset = 0
+      let source = buffer as NSString
+      for line in sentences(buffer) {
+        let range = source.range(of: line, options: .literal, range: NSRange(location: offset, length: source.length - offset))
+        guard range.location != NSNotFound else { continue }
+        offset = NSMaxRange(range)
+        // An English instruction after a comma can belong to the next topic.
+        // Split at the command, leaving the original numerical values intact.
+        let slices = line.split(separator: /,\s+(?=(?:remember to|you need to|we need to|please submit|please bring)\b)/.ignoresCase())
+        var start = range.location
+        for part in slices {
+          let clean = String(part).trimmingCharacters(in: .whitespacesAndNewlines)
+          guard !clean.isEmpty else { continue }
+          let found = source.range(of: clean, options: .literal, range: NSRange(location: start, length: offset - start))
+          let at = found.location == NSNotFound ? start : found.location
+          let begin = times.last(where: { $0.0 <= at })?.1 ?? 0
+          results.append(.init(start: begin, text: clean))
+          start = min(offset, at + clean.utf16.count)
+        }
+      }
+      times.removeAll(keepingCapacity: true)
+      buffer.removeAll(keepingCapacity: true)
+    }
+    for chunk in voice {
+      let value = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !value.isEmpty, chunk.start.isFinite, chunk.start >= 0 else { continue }
+      if let prior = times.last, chunk.start - prior.1 > 15 || chunk.start < prior.1 ||
+        buffer.utf8.count + value.utf8.count > 700 || buffer.last.map({ ".!?。！？".contains($0) }) == true {
+        flush()
+      }
+      if !buffer.isEmpty { buffer += " " }
+      times.append((buffer.utf16.count, chunk.start))
+      buffer += value
+    }
+    flush()
+    return results
   }
 
   static func brief(note: String, script: String, voice: [LectureUtterance]) -> [LecturePoint] {
@@ -65,6 +145,23 @@ struct LectureDocument: Codable, Identifiable, Sendable {
       Set(text.lowercased().split { !$0.isLetter }.lazy.filter { $0.count >= 4 }.map(String.init)).subtracting(stop)
     }
     typealias Visit = (String, String, String, String, Double?, Double) -> Void
+    let spoken = passages(voice)
+    // Ignore navigation rows and the blank Quick Class scaffold. A wiki-link,
+    // date or a "submit" inside a code block is not a teacher instruction.
+    // Retain one newline per omitted line so source numbers remain useful.
+    let raw = MarkdownBlock.parse(note)
+    let scaffold = MarkdownBlock.classScaffold(in: raw)
+    var inComment = false
+    let workingNote = raw.map { block -> String in
+      let clean = block.source.trimmingCharacters(in: .whitespaces)
+      guard !block.isCode, block.generatedReference == nil else { return "" }
+      if inComment || clean.contains("<!--") {
+        inComment = !clean.contains("-->")
+        return ""
+      }
+      if scaffold.contains(block.id) { return "" }
+      return block.source
+    }.joined(separator: "\n")
     func visit(_ action: @escaping Visit) {
       func lines(_ text: String, prefix: String, name: String) {
         var n = 0
@@ -81,16 +178,14 @@ struct LectureDocument: Codable, Identifiable, Sendable {
           }
         }
       }
-      let first = voice.first?.start ?? 0
-      let duration = max(0, (voice.last?.start ?? 0) - first)
-      for (n, phrase) in voice.enumerated() {
-        let fraction = duration > 0 ? (phrase.start - first) / duration : Double(n) / Double(max(1, voice.count - 1))
-        for (part, sentence) in sentences(phrase.text).enumerated() {
-          action("V", "V\(n + 1).\(part + 1)", "Recording · \(time(phrase.start))", sentence, phrase.start, min(1, max(0, fraction)))
-        }
+      let first = spoken.first?.start ?? 0
+      let duration = max(0, (spoken.last?.start ?? 0) - first)
+      for (n, phrase) in spoken.enumerated() {
+        let fraction = duration > 0 ? (phrase.start - first) / duration : Double(n) / Double(max(1, spoken.count - 1))
+        action("V", "V\(n + 1).1", "Recording · \(time(phrase.start))", phrase.text, phrase.start, min(1, max(0, fraction)))
       }
       lines(script, prefix: "S", name: "Script")
-      lines(note, prefix: "N", name: "Note")
+      lines(workingNote, prefix: "N", name: "Note")
     }
     var frequency: [String: Int] = [:]
     visit { _, _, _, text, _, _ in
@@ -160,17 +255,32 @@ struct LectureDocument: Codable, Identifiable, Sendable {
 
   func markdown() -> String {
     var output = "# Lecture brief\n"
+    var included = Set<String>()
     if let synopsis {
-      output += "\n## Summary\n\n" + synopsis.text + "\n"
-      for source in synopsis.sources {
-        output += "\n- \(source.label): \(source.text)\n"
+      // Actions and instructions get their own sections below, even when
+      // selected by the model. A fact appears once in the exported document.
+      let accounts = Set(points.filter { $0.topic == .account }.map(\.id))
+      let lead = synopsis.sources.filter { accounts.contains($0.id) }
+      if !lead.isEmpty {
+        output += "\n## Summary\n\n"
+        for source in lead {
+          output += "- \(source.body) (\(source.label))\n"
+          included.insert(source.id)
+        }
       }
     }
+    if let moments, !moments.isEmpty {
+      output += "\n## Marked moments\n\n"
+      for moment in moments { output += "- [\(Self.time(moment.seconds))] \(moment.title)\n" }
+    }
     for group in LectureTopic.allCases {
-      output += "\n## \(group.rawValue)\n"
-      for point in points where point.topic == group {
+      let extra = points.filter { $0.topic == group && !included.contains($0.id) }
+      guard !extra.isEmpty else { continue }
+      output += "\n## \(group.rawValue)\n\n"
+      for point in extra {
         let source = point.source
-        output += "\n- \(source.text) (\(source.label))\n"
+        let marker = group == .action ? "- [ ] " : "- "
+        output += marker + source.body + " (\(source.label))\n"
       }
     }
     return output
@@ -205,14 +315,21 @@ struct LectureFiles {
     try file(doc.usesRecoveredAudio == true ? "Recovered audio.wav" : "audio.wav", for: doc.id)
   }
 
-  func save(_ doc: LectureDocument) throws {
+  func save(_ doc: LectureDocument, progressOnly: Bool = false) throws {
     let path = try file("session.json", for: doc.id)
     try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(doc).write(to: path, options: .atomic)
-    if !doc.points.isEmpty {
+    let data = try encoder.encode(doc)
+    guard data.count <= 16_000_000 else { throw CocoaError(.fileWriteOutOfSpace) }
+    try data.write(to: path, options: .atomic)
+    if progressOnly { return }
+    if !doc.points.isEmpty || doc.moments?.isEmpty == false {
       try Data(doc.markdown().utf8).write(to: file("Brief.md", for: doc.id), options: .atomic)
+    } else if let url = try? file("Brief.md", for: doc.id), FileManager.default.fileExists(atPath: url.path) {
+      // A previous brief may have been edited outside Aether. Keep it visible in Finder.
+      let former = url.deletingLastPathComponent().appendingPathComponent("Previous brief " + UUID().uuidString + ".md")
+      try FileManager.default.moveItem(at: url, to: former)
     }
     NotificationCenter.default.post(name: .lectureFilesDidSave, object: note)
   }

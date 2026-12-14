@@ -9,10 +9,10 @@ enum NotebookPalette {
                      blue: CGFloat(code & 255) / 255, alpha: 1)
     })
   }
-  static let paper = color(0xFFFBF1, 0x24232D)
-  static let ink = color(0x302C32, 0xF4EDFF)
-  static let accent = color(0x684574, 0xDFC5FF)
-  static let chrome = color(0xEEE7EF, 0x27232F)
+  static let paper = color(0xFDFDFE, 0x191B24)
+  static let ink = color(0x202334, 0xF0F1F9)
+  static let accent = color(0x5146B5, 0xB7B4FF)
+  static let chrome = color(0xEDF0FA, 0x171923)
 }
 
 extension NoteTheme {

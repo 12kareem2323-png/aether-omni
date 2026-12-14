@@ -34,7 +34,7 @@ struct AssistantPanel: View {
           Text(verbatim: sources).font(.callout).textSelection(.enabled)
         }
       }
-      Text("Qwen 0.5B · On this Mac").font(.caption).foregroundStyle(.secondary)
+      Text("Qwen3 0.6B · On this Mac").font(.caption).foregroundStyle(.secondary)
     }
     .onDisappear { stop() }
     .onChange(of: text) { _, _ in

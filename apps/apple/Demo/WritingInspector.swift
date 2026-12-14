@@ -58,19 +58,15 @@ struct WritingInspector: View {
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.undoManager) private var undo
-  @State private var lectureShown = false
   @State private var tab = StudioTab.insert
   @State private var filter = ""
-  @State private var assistantShown = false
   @Environment(\.colorScheme) private var scheme
   private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Picker("Page tools", selection: $tab.animation(reduceMotion ? nil : .easeInOut(duration: 0.15))) {
-        ForEach(StudioTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden().padding(12)
-      Divider()
+      StudioTabs(items: StudioTab.allCases, selected: $tab, title: { $0.rawValue })
+        .padding(.horizontal, 10).padding(.vertical, 12)
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
           switch tab {
@@ -84,28 +80,27 @@ struct WritingInspector: View {
       }
       Divider()
       HStack {
-        Button("Ask", systemImage: "sparkles") { assistantShown = true }
-          .help("Ask this note")
+        Button("Ask tutor", systemImage: session.vaultStyle.look.icon("sparkles")) { session.openTutor() }
+          .help("Ask about this note or try a worked example (⇧⌘J)")
         Spacer()
-        Button("Class session", systemImage: "waveform") { lectureShown = true }
+        Button("Class session", systemImage: "waveform") { session.showingLecture = true }
           .help("Record a class or combine a transcript with this note")
       }.buttonStyle(.borderless).padding(14)
     }
-    .background { WorkspaceBackdrop(frosted: true) }
-    .sheet(isPresented: $lectureShown) {
-      LecturePanel(text: NoteFiles.body(session.text), noteURL: note)
-    }
-    .sheet(isPresented: $assistantShown) {
-      VStack(alignment: .trailing, spacing: 0) {
-        Button("Done") { assistantShown = false }.keyboardShortcut(.cancelAction).padding(12)
-        ScrollView { AssistantPanel(text: NoteFiles.body(session.text)).id(note).padding(18) }
-      }.frame(minWidth: 440, idealWidth: 490, minHeight: 330, idealHeight: 450)
-    }
+    .modifier(StudioSurface(radius: session.vaultStyle.look.radius))
   }
 
   private var insertTools: some View {
     VStack(alignment: .leading, spacing: 15) {
-      TextField("Find a block", text: $filter).textFieldStyle(.roundedBorder)
+      HStack(spacing: 7) {
+        Image(systemName: "magnifyingglass").font(.callout).foregroundStyle(.secondary)
+        TextField("Find a block", text: $filter).textFieldStyle(.plain)
+        if !filter.isEmpty {
+          Button("Clear", systemImage: "xmark.circle.fill") { filter = "" }
+            .buttonStyle(.plain).labelStyle(.iconOnly)
+        }
+      }.padding(.vertical, 8).padding(.horizontal, 11)
+        .background(.primary.opacity(0.065), in: Capsule())
       let groups: [(String, [BlockKind])] = [
         ("Writing", [.text, .heading, .task, .bullet, .numbered, .quote]),
         ("Study", [.definition, .example, .recall, .diagram, .illustration, .browser]),
@@ -172,13 +167,11 @@ struct WritingInspector: View {
       .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
       label("Workspace appearance")
       Button("Vault Style Settings…", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
-      Picker("Workspace appearance", selection: $theme) {
-        ForEach(WorkspaceTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden()
-      label("Page color")
-      Picker("Page color", selection: $paper) {
-        ForEach(PagePaper.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden()
+      StudioTabs(items: WorkspaceTheme.allCases, selected: $theme, title: { $0.rawValue })
+        .accessibilityElement(children: .contain).accessibilityLabel("Workspace appearance")
+      label("Page colour")
+      StudioTabs(items: PagePaper.allCases, selected: $paper, title: { $0.rawValue })
+        .accessibilityElement(children: .contain).accessibilityLabel("Page colour")
       label("Typeface")
       Picker("Typeface", selection: $typeface) {
         ForEach(PageTypeface.allCases, id: \.self) { face in
@@ -222,15 +215,40 @@ struct WritingInspector: View {
   }
 
   private func tile(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
+    let look = session.vaultStyle.look
+    let secondary = ["To-do", "Checklist", "Numbered", "Bullet list", "Whiteboard", "Example", "Diagram", "Quote", "Recall", "Table"]
+    let tint = look.preset == nil ? tint : secondary.contains(title) ? look.contrasting : session.vaultStyle.effectiveAccent
+    return Button(action: action) {
       VStack(spacing: 5) {
-        WritingSymbol(symbol: symbol, tint: tint, size: 29)
+        WritingSymbol(symbol: session.vaultStyle.look.icon(symbol),
+                      tint: tint, size: 30)
         Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
       }.frame(maxWidth: .infinity, minHeight: 58)
-        .background(.background.opacity(0.48), in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.5)) }
-        .contentShape(RoundedRectangle(cornerRadius: 10))
-    }.buttonStyle(.plain).accessibilityLabel(title)
+        .contentShape(RoundedRectangle(cornerRadius: 14))
+    }.buttonStyle(InsertTileStyle()).accessibilityLabel(title)
   }
 }
 
+private struct InsertTileStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View { Cell(configuration: configuration) }
+  private struct Cell: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.noteTheme) private var theme
+    @State private var over = false
+    var body: some View {
+      let look = StudioLook(preset: theme)
+      let shape = RoundedRectangle(cornerRadius: look.radius * 0.64, style: .continuous)
+      configuration.label
+        .padding(.vertical, 4)
+        .foregroundStyle(look.ink)
+        .background(look.paper.opacity(0.35), in: shape)
+        .background(look.accent.opacity(over ? 0.19 : 0.025), in: shape)
+        .overlay { shape.strokeBorder(look.accent.opacity(over ? 0.43 : 0.10)).allowsHitTesting(false) }
+        .onHover { over = $0 }
+        .scaleEffect(reduced ? 1 : configuration.isPressed ? 0.955 : over ? 1.032 : 1)
+        .animation(reduced ? nil : .spring(duration: 0.21, bounce: 0.20), value: configuration.isPressed)
+        .animation(reduced ? nil : .spring(duration: 0.21, bounce: 0.20), value: over)
+    }
+  }
+}

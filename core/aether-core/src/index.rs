@@ -18,6 +18,7 @@ type Entry = unsafe extern "C" fn(
 static VEC: OnceLock<c_int> = OnceLock::new();
 
 pub fn open(vault: &Path) -> Result<Connection> {
+    ensure!(vault.is_dir(), "Vault is not an existing directory");
     // sqlite-vec exports SQLite's documented extension entry point. Its Rust crate
     // erases the parameter types. Keep the ABI cast here, once per process.
     let rc = VEC.get_or_init(|| unsafe {
@@ -27,6 +28,7 @@ pub fn open(vault: &Path) -> Result<Connection> {
     });
     ensure!(*rc == ffi::SQLITE_OK, "Could not register sqlite-vec");
     let dir = vault.join(".aether");
+    ensure!(!dir.is_symlink(), "Cache directory is a symbolic link");
     fs::create_dir_all(&dir)?;
     ensure!(
         dir.canonicalize()?.starts_with(vault.canonicalize()?),
@@ -45,13 +47,19 @@ pub fn open(vault: &Path) -> Result<Connection> {
     Ok(db)
 }
 
-fn markdown_files(root: &Path) -> impl Iterator<Item = Result<PathBuf>> + '_ {
+pub(crate) fn markdown_files(root: &Path) -> impl Iterator<Item = Result<PathBuf>> + '_ {
     WalkDir::new(root)
         .into_iter()
         .filter_entry(|entry| {
             entry.depth() == 0
-                || !(entry.file_name().to_string_lossy().starts_with('.')
-                    || (entry.file_type().is_dir() && entry.file_name() == "_assets"))
+                || !(entry.file_type().is_symlink()
+                    || entry.file_name().to_string_lossy().starts_with('.')
+                    || entry.file_name() == "_assets"
+                    || (entry.file_type().is_dir()
+                        && entry
+                            .path()
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("assets"))))
         })
         .filter_map(|entry| match entry {
             Err(e) => Some(Err(e.into())),
