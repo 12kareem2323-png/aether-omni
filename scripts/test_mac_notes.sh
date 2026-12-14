@@ -68,12 +68,18 @@ for test in apps/apple/Demo/Tests/*Check.swift compatibility/obsidian/tests/*Che
   esac
   if ! "$with_models"; then
     case "$name" in
-      WritingSuggestion*|Claudian*|VaultCopilot*) set -- ;;
+      Claudian*|VaultCopilot*)
+        if [[ -n "${AETHER_TEST_MODEL_DIR:-}" ]]; then set -- "$AETHER_TEST_MODEL_DIR"; else set --; fi ;;
+      WritingSuggestion*) set -- ;;
       Lecture*|Voice*|Assistant*|Semantic*|ClassLink*|Tutor*)
         echo "Compiled $name. Its runtime check requires packaged models."
         skipped=$((skipped+1))
         continue ;;
     esac
+  fi
+  if [[ "$name" == NativePortChecks && -n "${AETHER_PORT_IDS:-}" ]]; then
+    read -r -a plugin_ids <<< "$AETHER_PORT_IDS"
+    set -- "${plugin_ids[@]}"
   fi
   if "$scratch/$name" "$@"; then count=$((count+1)); else failures=$((failures+1)); fi
 done
