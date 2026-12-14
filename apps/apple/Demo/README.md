@@ -1,11 +1,15 @@
 # Aether Omni for Mac
 
-## Try the 0.10.0 notebook
+## Try the 0.11.0 notebook
 
 Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Class** and press **Return** or use **⇧⌘N**. Aether places the caret beneath Key ideas. Starting a page leaves the microphone off.
 
 | What you want to do | Where to go |
 |---|---|
+| See the whole notebook | Choose **Vault Map → Brain** or **Network**. Use **Layers** to compare saved links and topic matches. Drag a dot in a small map. Select **1 hop** or **2 hops** to study one area. |
+| Link a storage provider | Open **Linked folders** and choose a folder that your provider keeps downloaded. **Copy this notebook** creates a separate copy. [Folder and account setup](../../../docs/Connections.md) |
+| Ask ChatGPT online | Open **Ask ChatGPT**, choose up to five notes, review the exact text and connect your own account. Save a reply in a separate draft. No account is required for local study. |
+| Personalise your library | Choose the icon on a page or right-click a folder. Try an emoji or a coloured symbol. **Settings → Workspace** includes colour and motion controls. |
 | Ask across all notes | Type a question ending in **?** in All Notes and press Return. In **⇧⌘F**, use **⌘Return** for a local answer to any search. Select a source to jump to the original words or recording. |
 | Look it up on the web | Click **Google** or **Scholar** to send the typed search to that service. **⌥⌘B** opens the research browser. Keep a link or selected passage with your note. |
 | Collect next steps | Open **Note Recap** with **⌘K**. Review the highlighted sentences and turn a next step into a task. **⌘Z** undoes the change. |

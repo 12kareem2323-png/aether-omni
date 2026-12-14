@@ -4,20 +4,23 @@ Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](ap
 
 [Website](https://12kareem2323-png.github.io/aether-omni/) · [Mac releases](https://github.com/12kareem2323-png/aether-omni/releases) · [Research and design decisions](docs/Notebook-design.md)
 
-The current Mac source builds 0.10.0 for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
+The current Mac source builds 0.11.0 for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
 
+- Choose **Linked folders** for a folder kept offline in Google Drive, OneDrive, iCloud Drive, Dropbox or another local sync service. Review a copy before transferring a notebook.
+- Pick **Vault Map** for a brain-shaped overview. Select a dot, drag it, zoom in or use **1 hop** to see its closest neighbours. **Network** spreads the same notes out by their links.
+- Use **Study Tutor** on this Mac. For optional online help, **Ask ChatGPT** lets you select up to five notes, edit the exact question and excerpts, and send them through your own Codex connection. [Connection and privacy guide](docs/Connections.md)
+- Choose an emoji or a coloured symbol beside a note title, or right-click a folder. In **Settings → Workspace**, change sidebar colours and reduce motion independently.
 - Press **⇧⌘N** to start a class page. Recording stays off until you choose it.
 - Try **⌘K** and type `What is gravitational potential energy?`, `theme northern` or `find acceleration`. Highlight a phrase in the editor and press **⇧⌘J** to study it.
 - A suggestion appears as you write. **Tab** accepts it. **Escape** dismisses it. Try `10 plus 5` or `/today`.
 - With automatic links enabled, Aether can add a wiki-link to a saved page after an edit or class. **Why?** shows the source. Remove an unwanted link in its menu or switch off automatic linking in Settings. The linked files are ordinary Markdown.
-
 - Ask a question ending in **?** from the library, or press **⇧⌘F** and **⌘Return** for answers from your own sources. **Google** and **Scholar** are separate web searches you choose explicitly.
 - Type `/whiteboard` to draw between paragraphs. Use the page menu to export a standalone HTML file with optional drawings. Exporting saves a local copy.
 - See [Mac distribution and verification](docs/Mac-release.md) for checksum, signature and model checks.
 
 ## Build and run
 
-Use stable Rust, an OS C/C++ toolchain and Git. The shell bootstrap runs on macOS or Linux. On Windows use the MSVC Rust toolchain, Visual Studio C++ Build Tools and the Cargo commands below. Put the development checkout and test vault on a local disk. The starter keeps its derived SQLite database under the vault’s hidden `.aether` folder.
+Use stable Rust, an OS C/C++ toolchain and Git. The shell bootstrap runs on macOS or Linux. On Windows use the MSVC Rust toolchain, Visual Studio C++ Build Tools and the Cargo commands below. Put the development checkout and test vault on a local disk. The command-line tool keeps its SQLite database in the vault’s hidden `.aether` folder. The Mac app uses a separate search cache on each Mac.
 
 ```sh
 scripts/bootstrap_dev.sh --no-models

@@ -1,6 +1,6 @@
 # Aether Omni for Mac • Notebook design
 
-14 December 2026 • Version 0.10.0
+14 December 2026 • Version 0.11.0
 
 ## What makes a notes app useful in class?
 
@@ -54,7 +54,8 @@ Small searches start on the CPU. On Apple silicon, sustained indexing can ask Co
 ## What stays on your Mac
 
 - Aether stores notes, boards and class files inside the vault. If you choose a synced folder, your provider may upload them. Recently Deleted also lives in the vault.
-- Keyword search uses a rebuildable SQLite index in the vault’s hidden .aether folder. This can contain private text. Avoid publishing the folder. Class search uses a bounded in-memory cache while its sheet is open.
+- The Mac app keeps its rebuildable SQLite search index in the user cache on each device. Older versions and the command-line tool can leave a hidden `.aether` index with private text in a vault. Class search uses a bounded in-memory cache while its sheet is open.
+- Study Tutor works on this Mac. **Ask ChatGPT** is a separate online action. Check the exact text you send. See [how folders, browser research and ChatGPT work](Connections.md).
 - The semantic cache uses passage hashes and vectors under the Mac cache directory. Treat embeddings as sensitive derived data. Writing preferences and dismissed suggestions are local to this Mac.
 - The tutor uses Qwen3 0.6B for open questions and MiniLM for topic matching. Physics lessons use checked equations and fixed practice answers. General answers can contain mistakes. Inspect the passages or textbook link before relying on them. Related passages in the tutor are opt-in.
 - Quiz history stores up to 512 question IDs with dates and intervals per vault. IDs use hashes of the page location and exact card content. Typed answers are never stored in the history. Turn off remembering or clear this vault’s history in **Settings → On this Mac**.

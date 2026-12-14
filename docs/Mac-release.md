@@ -9,8 +9,8 @@ The preview is ad hoc signed. Apple has not notarised it. Gatekeeper may block a
 Put the ZIP and its matching .sha256 file together. Use the actual filenames for your version and processor.
 
 ```sh
-shasum -a 256 -c Aether-Omni-0.10.0-build-32-macOS-arm64.zip.sha256
-ditto -x -k Aether-Omni-0.10.0-build-32-macOS-arm64.zip ./Aether-check
+shasum -a 256 -c Aether-Omni-0.11.0-build-33-macOS-arm64.zip.sha256
+ditto -x -k Aether-Omni-0.11.0-build-33-macOS-arm64.zip ./Aether-check
 codesign --verify --deep --strict --verbose "Aether-check/Aether Omni.app"
 ```
 
