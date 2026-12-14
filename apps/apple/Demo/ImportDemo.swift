@@ -358,6 +358,8 @@ private struct NotesWorkspace: View {
     case .web(let engine, let text): session.openResearch(.init(engine: engine, query: text))
     case .tutor(let prompt): session.tutorRequest = TutorRequest(prompt: prompt)
     case .find(let term): session.showVaultSearch(term)
+    case .recap:
+      if session.save() { session.recapRequest = UUID() }
     case .connect:
       if session.save() { session.connectTopics(manual: true) }
       session.showingMindMap = true

@@ -21,6 +21,22 @@ enum LectureTopic: String, CaseIterable, Codable, Sendable {
   case account = "What happened"
   case expectation = "Instructions and expectations"
   case action = "Next actions"
+
+  /// Shared by the lecture timeline and note recap. The matcher only labels
+  /// a passage. It never creates reminders or changes a task on its own.
+  static func classify(_ words: String) -> Self {
+    let key = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if key.firstMatch(of: /^(?:[-+*]|\d+[.)])\s+\[x\]/) != nil { return .account }
+    if key.firstMatch(of: /^(?:[-+*]|\d+[.)])\s+\[ \]\s*\S/) != nil { return .action }
+    let content = key.replacingOccurrences(of: #"^(?:[-+*]|\d+[.)])\s+"#, with: "", options: .regularExpression)
+    if content.firstMatch(of: /^(?:please\s+)?(?:submit|complete|read|review|prepare|write|check|bring|practise|practice|revise|finish|hand in|remember to|upload|measure|calculate|email|send|compare|summarise|summarize|collect|schedule|book a|follow up|return the|draft the|research the|print the|todo)\b|\b(?:action item|homework|next step|(?:we|you|i) (?:need|have) to)\b/) != nil {
+      return .action
+    }
+    if key.firstMatch(of: /\b(?:should|must|required|expect|expects|expected|deadline|due|will be on|criteria|remember|you will need)\b/) != nil {
+      return .expectation
+    }
+    return .account
+  }
 }
 
 struct LecturePoint: Codable, Identifiable, Sendable, Equatable {
@@ -198,12 +214,7 @@ struct LectureDocument: Codable, Identifiable, Sendable {
       let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !words.isEmpty, words.rangeOfCharacter(from: .letters) != nil else { return }
       let key = words.lowercased()
-      let topic: LectureTopic
-      if key.hasPrefix("- [x]") || key.hasPrefix("* [x]") { topic = .account }
-      else if key.hasPrefix("- [ ]") || key.hasPrefix("* [ ]") ||
-        key.range(of: #"^(please\s+)?(submit|complete|read|review|prepare|write|check|bring|practise|practice|revise|finish|hand in|remember to|upload|measure|calculate)\b|\b(action item|homework|next step|we need to|you need to)\b"#, options: .regularExpression) != nil { topic = .action }
-      else if key.range(of: #"\b(should|must|required|expect|expects|expected|deadline|due|will be on|criteria|remember|you will need)\b"#, options: .regularExpression) != nil { topic = .expectation }
-      else { topic = .account }
+      let topic = LectureTopic.classify(key)
       let vocabulary = terms(words)
       var score = vocabulary.reduce(0.0) { $0 + 1 / sqrt(Double(frequency[$1] ?? 1)) } / sqrt(Double(max(1, vocabulary.count)))
       let phase = min(2, Int(position * 3))

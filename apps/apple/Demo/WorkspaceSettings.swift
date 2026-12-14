@@ -68,6 +68,8 @@ struct WorkspaceSettings: View {
     }.formStyle(.grouped)
   }
 
+  @AppStorage("AetherNotes.automaticRecap") private var automaticRecap = true
+
   private var intelligence: some View {
     Form {
       Section("Connections") {
@@ -80,6 +82,11 @@ struct WorkspaceSettings: View {
         if let note = session.note, !session.dismissedLinks(for: note).isEmpty {
           Button("Restore hidden suggestions for this page") { session.resetConnections(for: note) }
         }
+      }
+      Section("Note recap") {
+        Toggle("Pick key passages automatically after writing", isOn: $automaticRecap)
+        Text("Aether looks for ideas, next steps and questions on this Mac. Click a passage at the bottom of the note to find its source. You can also run Note Recap from ⌘K.")
+          .font(.caption).foregroundStyle(.secondary)
       }
       Section("Quick review") {
         Toggle("Remember quiz progress on this Mac", isOn: $rememberQuiz)

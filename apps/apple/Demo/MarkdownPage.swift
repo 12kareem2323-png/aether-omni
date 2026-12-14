@@ -39,6 +39,7 @@ struct MarkdownPage: View {
   @State private var wordRequest: WordRequest?
   @State private var words: WritingSuggestion?
   @State private var highlightedBlock: Int?
+  @State private var recap: RecapResult?
   @State private var showBacklinks = false
   private struct InsertRequest: Identifiable {
     let id = UUID()
@@ -88,6 +89,7 @@ struct MarkdownPage: View {
               .padding(.leading, 21).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Place the cursor at the end of the note")
           ClassBriefCard(session: session, note: note)
+          NoteRecapCard(session: session, note: note, result: recap).id("note-recap")
           DisclosureGroup("Backlinks", isExpanded: $showBacklinks) {
             if showBacklinks { backlinks }
           }
@@ -194,6 +196,17 @@ struct MarkdownPage: View {
       }
       .onDisappear { session.hasActiveParagraph = false }
       .environment(\.openURL, OpenURLAction { url in open(url) })
+      .background { RecapPreparation(session: session, note: note, output: $recap) }
+      .task(id: session.recapRequest) {
+        guard session.recapRequest != nil else { return }
+        active = nil
+        await Task.yield()
+        if !Task.isCancelled {
+          withAnimation(reduceMotion ? nil : .smooth(duration: 0.27)) {
+            scroll.scrollTo("note-recap", anchor: .center)
+          }
+        }
+      }
       .task(id: session.searchReveal?.id) {
         guard let result = session.searchReveal, result.note == note,
               let target = blocks.last(where: { $0.id <= result.offset }) else { return }

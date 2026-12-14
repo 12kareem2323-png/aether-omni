@@ -34,7 +34,7 @@ struct StudySearch: Sendable {
   private static let stop: Set<String> = [
     "is","am","in","it","of","on","to","an","as","or","be","at","do","if","by","we","my","so",
     "has","had","then","they","that","them","those","but","its","who","him","from","get","got",
-    "last","with","their","was","give","want","know","use","learn","using","tell","saying",
+    "last","their","want","know","learn","saying","happens","happened","happen",
     "how","what","which","that","from","the","why","did","can","will","was","should","could",
     "would","does","where","were","when","for","any","with","and","into","this","about","tell",
     "says","said","find","are","our","you","have","your","more","these","during","there","me",
@@ -72,7 +72,10 @@ struct StudySearch: Sendable {
       let source = StudySource(page: page, stamp: stamp, title: title,
         path: String(page.path.dropFirst(root.count)), excerpt: visible, offset: offset, lesson: lesson,
         semantic: meaning != nil, lookup: lookup)
-      let score = (exact ? 2.0 : 0) + overlap * 0.85 + Double(meaning ?? 0)
+      // A very similar revision question rarely explains the answer. Keep it
+      // reachable, below passages with a statement or a worked example.
+      let questionOnly = visible.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
+      let score = (exact ? 2.0 : 0) + overlap * 0.85 + Double(meaning ?? 0) - (questionOnly ? 1.8 : 0)
       candidates.append((score, source))
     }
     var tried = Set<String>()
@@ -111,14 +114,15 @@ struct StudySearch: Sendable {
         }
       }
     }
-    var seen = Set<String>(), pages = [URL: Int]()
+    var seen = Set<String>(), pages = [URL: Int](), excerpts = Set<String>()
     var result = [StudySource]()
     for (_, item) in candidates.sorted(by: {
       $0.score == $1.score ? $0.source.path < $1.source.path : $0.score > $1.score
     }) {
       try Task.checkCancellation()
       let identity = item.path + "|" + (item.lesson.map { $0.lecture.uuidString + "/" + $0.label } ?? String(item.offset))
-      guard !seen.contains(identity), pages[item.page, default: 0] < 2,
+      let textKey = item.excerpt.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !seen.contains(identity), !excerpts.contains(textKey), pages[item.page, default: 0] < 2,
             (try? item.validate(in: vault)) != nil else { continue }
       if let lookup = item.lookup {
         // Index text is plain text (even for bold, links, tables and wrapped
@@ -131,6 +135,7 @@ struct StudySearch: Sendable {
               CatalogFileStamp(item.page) == item.stamp else { continue }
       }
       seen.insert(identity)
+      excerpts.insert(textKey)
       result.append(item)
       pages[item.page, default: 0] += 1
       if result.count >= 5 { break }
@@ -141,7 +146,12 @@ struct StudySearch: Sendable {
   func answer(_ query: String, using sources: [StudySource], engine: AssistantEngine = .shared) async throws -> Reply {
     guard !sources.isEmpty else { return Reply(sources: [], answer: nil, followUp: nil, message: nil) }
     try sources.forEach { try $0.validate(in: vault) }
-    let context = sources.prefix(3).map { AssistantContext.prefix($0.excerpt, bytes: 330) }.joined(separator: "\n")
+    let match = sources.prefix(3)
+    guard match.contains(where: { !$0.excerpt.hasSuffix("?") }) else {
+      return Reply(sources: sources, answer: nil, followUp: nil,
+                   message: "I found other questions, but no explanation. Ask the tutor or try a web search.")
+    }
+    let context = match.map { AssistantContext.prefix($0.excerpt, bytes: 330) }.joined(separator: "\n")
     do {
       let answer = try await TutorTurn.make(question: query, context: context, previous: nil, grounded: true, engine: engine)
       try Task.checkCancellation()

@@ -70,7 +70,7 @@ struct PluginNoteInsights: Sendable {
 
   private init() {}
 
-  private static func excludingComments(_ line: String, inside: inout Bool) -> String {
+  static func excludingComments(_ line: String, inside: inout Bool) -> String {
     guard inside || line.contains("<!--") else { return line }
     var rest = line[...]
     var visible = ""

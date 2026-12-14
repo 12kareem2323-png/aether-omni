@@ -151,7 +151,7 @@ actor AssistantEngine {
 
   /// Keep class summaries extractive. A constrained numeric response always
   /// maps to a supplied excerpt, even on a small memory-limited Mac.
-  func preferredExcerpt(_ passages: [String], question: String) async throws -> Int {
+  func preferredExcerpt(_ passages: [String], question: String, background: Bool = false) async throws -> Int {
     guard !passages.isEmpty, passages.count <= 9 else { throw AssistantFailure.generation }
     let numbered = passages.enumerated().map {
       "\($0.offset + 1). " + $0.element.replacingOccurrences(of: "<|", with: "< |")
@@ -168,7 +168,7 @@ actor AssistantEngine {
 
       """
     let options = (1...passages.count).map { "\"\($0)\"" }.joined(separator: " | ")
-    let answer = try await generate(prompt: prompt, contextSize: 1536, tokens: 4, grammar: "root ::= " + options)
+    let answer = try await generate(prompt: prompt, contextSize: 1536, tokens: 4, grammar: "root ::= " + options, prediction: background)
     guard let value = Int(answer.text), (1...passages.count).contains(value) else { throw AssistantFailure.generation }
     return value - 1
   }
@@ -288,7 +288,7 @@ actor AssistantEngine {
 
   private func generate(prompt: String, contextSize: Int, tokens: Int, grammar: String? = nil,
                         prediction: Bool = false) async throws -> AssistantReply {
-    // A low-priority completion can finish just as someone asks a question
+    // A background recap or completion can finish just as someone asks a question
     // or ends a lecture. Let it drain while checking task cancellation.
     if !prediction && completingWord {
       let deadline = ContinuousClock.now.advanced(by: .seconds(3))

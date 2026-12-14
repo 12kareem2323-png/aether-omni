@@ -205,6 +205,7 @@ final class NotesSession: ObservableObject {
   @Published private(set) var text = "" {
     didSet {
       renderedPage = nil
+      if recapRequest != nil { recapRequest = nil }
       textRevision &+= 1
     }
   }
@@ -308,6 +309,7 @@ final class NotesSession: ObservableObject {
   }
 
   var afterMap: TutorRequest?
+  @Published var recapRequest: UUID?
   @Published var tutorRequest: TutorRequest?
   func openTutor() {
     if note != nil, !isEditing, let view = NSApp.keyWindow?.firstResponder as? BlockTextView,

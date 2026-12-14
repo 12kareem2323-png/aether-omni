@@ -4,7 +4,7 @@ enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Command
 
 enum WorkspaceCommand: Hashable {
   case web(ResearchEngine, String)
-  case quickClass, recording, search, recentlyDeleted, mindMap
+  case recap, quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
@@ -12,6 +12,7 @@ enum WorkspaceCommand: Hashable {
     var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .web(.google, ""), .tasks, .themed]
     if session.note != nil {
       items += [.recording, .mindMap, .connect, .star, .focus, .source]
+      if !session.isEditing { items.append(.recap) }
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
     items += [.allNotes, .recentlyDeleted]
@@ -26,6 +27,7 @@ enum WorkspaceCommand: Hashable {
     case .web(let provider, let term): term.isEmpty ? "Research in Aether" : provider.rawValue + " • “" + term + "”"
     case .tutor(let question): question.isEmpty ? "Study Tutor" : "Ask “" + question + "”"
     case .find(let term): "Search for “" + term + "”"
+    case .recap: "Note Recap"
     case .connect: "Link Related Notes"
     case .tasks: "Show Tasks"
     case .themed: "Change Theme"
@@ -51,6 +53,7 @@ enum WorkspaceCommand: Hashable {
     case .web(let provider, _): provider.symbol
     case .tutor: "sparkles"
     case .find: "magnifyingglass"
+    case .recap: "text.badge.star"
     case .connect: "link.badge.plus"
     case .tasks: "checklist"
     case .themed: "paintpalette"
@@ -133,6 +136,7 @@ enum WorkspaceCommand: Hashable {
     case .web: "research web browser google webkit wikipedia scholar internet sources"
     case .tutor: "assistant ask ai explain help study learn lesson quiz physics homework question"
     case .find: ""
+    case .recap: "summarise summarize summary study recap ai next steps questions actions deadline"
     case .connect: "link automatically by meaning ai find connections same topic related concepts"
     case .tasks: "checklist to do items unfinished"
     case .themed: "themes appearance glass styles colour dark light typeface"
