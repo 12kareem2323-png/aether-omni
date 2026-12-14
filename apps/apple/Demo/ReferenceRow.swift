@@ -9,7 +9,7 @@ struct ReferenceRow: View {
   let block: MarkdownBlock
   let remove: () -> Void
   let edit: () -> Void
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var hovered = false
 
   var body: some View {

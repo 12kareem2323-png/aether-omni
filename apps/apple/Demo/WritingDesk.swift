@@ -11,7 +11,7 @@ struct WritingDesk: View {
   @Environment(\.undoManager) private var history
   @State private var compactTools = false
   @Namespace private var selectionMotion
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var scheme
 
   init(session: NotesSession, note: URL) {

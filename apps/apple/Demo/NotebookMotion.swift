@@ -1,6 +1,23 @@
 import AppKit
 import SwiftUI
 
+private enum CalmNotebookKey: EnvironmentKey { static let defaultValue = false }
+private enum ColourfulToolsKey: EnvironmentKey { static let defaultValue = true }
+
+extension EnvironmentValues {
+  var calmNotebook: Bool {
+    get { self[CalmNotebookKey.self] }
+    set { self[CalmNotebookKey.self] = newValue }
+  }
+  var colourfulTools: Bool {
+    get { self[ColourfulToolsKey.self] }
+    set { self[ColourfulToolsKey.self] = newValue }
+  }
+
+  // macOS always wins. A student can also quiet the notebook independently.
+  var notebookReduceMotion: Bool { accessibilityReduceMotion || calmNotebook }
+}
+
 /// Leave title bar, window state restoration, Cmd-W and the red button to
 /// AppKit. No delegate replacement, window snapshots or polling.
 struct NotebookWindow: NSViewRepresentable {
@@ -37,7 +54,7 @@ struct NotebookWindow: NSViewRepresentable {
 
 struct NotebookEntrance: ViewModifier {
   let delegate: NotesAppDelegate
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var visible = false
   func body(content: Content) -> some View {
     content.background(NotebookWindow(delegate: delegate, reduced: reduced))
@@ -55,6 +72,7 @@ extension NotesAppDelegate {
   func closeAfterSaving(_ sender: NSApplication) {
     guard let window, window.isVisible, !window.isMiniaturized,
           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+          !UserDefaults.standard.bool(forKey: "AetherNotes.reduceMotion"),
           !window.styleMask.contains(.fullScreen) else {
       sender.reply(toApplicationShouldTerminate: true)
       return
@@ -72,7 +90,7 @@ extension NotesAppDelegate {
 /// A short elastic response for checking an item, a quieter one for clearing it.
 struct TaskTick: ViewModifier {
   let checked: Bool
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
 
   func body(content: Content) -> some View {
     let peak: CGFloat = checked ? 1.20 : 0.86

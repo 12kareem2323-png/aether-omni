@@ -8,7 +8,7 @@ struct VaultSearchPanel: View {
   @FocusState private var focused: Bool
   @State private var selected = 0
   @State private var question: String?
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   private var term: String { model.query.trimmingCharacters(in: .whitespacesAndNewlines) }
   private var look: StudioLook { session.vaultStyle.look }
   @State private var classSearch = ClassSearch()

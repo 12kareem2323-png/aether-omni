@@ -41,7 +41,7 @@ struct InsertGesture: ViewModifier {
 struct InsertDragPreview: View {
   @ObservedObject var drag: InsertDrag
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   var body: some View {
     GeometryReader { area in
       if let pointer = drag.pointer {
@@ -68,7 +68,7 @@ struct InsertGuide: View {
   let groups: [PageBlockSummary]
   let scroll: (CGFloat) -> Void
   let place: (BlockKind, Int) -> Void
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   private struct Target {
     let offset: Int
     let rect: CGRect

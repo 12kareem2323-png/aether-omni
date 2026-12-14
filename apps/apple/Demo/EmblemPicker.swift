@@ -4,7 +4,7 @@ struct EmblemPicker: View {
   @ObservedObject var session: NotesSession
   let target: EmblemTarget
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @FocusState private var focused: Bool
   @State private var mode = Mode.emoji
   @State private var query = ""
@@ -132,7 +132,7 @@ private struct EmblemSwatch: View {
   let current: Bool
   let action: () -> Void
   @State private var over = false
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   var body: some View {
     Button(action: action) {
       Group {

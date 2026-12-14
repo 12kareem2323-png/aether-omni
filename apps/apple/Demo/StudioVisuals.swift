@@ -120,7 +120,7 @@ struct StudioActionStyle: ButtonStyle {
     let prominent: Bool
     let small: Bool
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.notebookReduceMotion) private var reduced
     @Environment(\.noteTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     @State private var hovered = false
@@ -161,7 +161,7 @@ struct StudioTabs<Item: Hashable>: View {
   var size: CGFloat = 12
   var symbol: ((Item) -> String)? = nil
   @Namespace private var spring
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @Environment(\.noteTheme) private var theme
   var body: some View {
     let look = StudioLook(preset: theme)
@@ -193,6 +193,91 @@ struct StudioTabs<Item: Hashable>: View {
           .help(title(item))
       }
     }.padding(3).background(.primary.opacity(0.06), in: shape)
+  }
+}
+
+/// Vary the tool colours while letting the active vault supply the shape and
+/// accent. Recent notes and folders keep their own glyphs and emoji.
+struct ToolLabel: View {
+  let title: LocalizedStringKey
+  let systemImage: String
+  let tone: PageEmblem.Tint
+
+  @Environment(\.noteTheme) private var theme
+  @Environment(\.notebookReduceMotion) private var reduced
+  @Environment(\.colourfulTools) private var colours
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.isEnabled) private var enabled
+  @State private var hovered = false
+
+  init(_ title: LocalizedStringKey, systemImage: String, tone: PageEmblem.Tint) {
+    self.title = title
+    self.systemImage = systemImage
+    self.tone = tone
+  }
+
+  var body: some View {
+    let look = StudioLook(preset: theme)
+    let vivid = colours && contrast != .increased
+    let active = enabled && hovered
+    let color = vivid ? tone.color(in: look) : look.ink
+    Label {
+      Text(title)
+    } icon: {
+      Image(systemName: systemImage)
+        .symbolRenderingMode(.hierarchical)
+        .font(.system(size: vivid ? 13 : 15, weight: .semibold))
+        .foregroundStyle(color)
+        .frame(width: 22, height: 22)
+        .background(color.opacity(vivid ? active ? 0.24 : 0.115 : 0), in: look.tile(7))
+        .scaleEffect(active && !reduced ? 1.10 : 1)
+        .offset(y: active && !reduced ? -1 : 0)
+        .animation(reduced ? nil : .spring(duration: 0.26, bounce: 0.24), value: active)
+    }
+    .contentShape(Rectangle())
+    .onHover { hovered = $0 }
+  }
+}
+
+struct WorkspaceBadge: View {
+  let look: StudioLook
+  @Environment(\.notebookReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceTransparency) private var opaque
+  @State private var entered = false
+  @State private var hover = false
+
+  var body: some View {
+    let lifted = hover && !reduced
+    Group {
+      if let preset = look.preset {
+        Image(systemName: look.badge).font(.title3)
+          .foregroundStyle(preset.accent)
+          .frame(width: 35, height: 35)
+          .background(preset.accent.opacity(0.14), in: look.tile(13))
+          .contentTransition(reduced ? .identity : .symbolEffect(.replace))
+      } else {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+      }
+    }
+    .frame(width: 38, height: 38)
+    .rotationEffect(.degrees(reduced ? 0 : lifted ? -7 : entered ? 0 : 9))
+    .scaleEffect(reduced ? 1 : lifted ? 1.09 : entered ? 1 : 0.78)
+    .animation(reduced ? nil : .spring(duration: 0.38, bounce: 0.29), value: hover)
+    .overlay {
+      if !reduced && !opaque {
+        LinearGradient(colors: [.clear, .white.opacity(0.36), .clear], startPoint: .leading, endPoint: .trailing)
+          .frame(width: 18, height: 54).rotationEffect(.degrees(26))
+          .offset(x: hover ? 40 : -40)
+          .animation(.easeInOut(duration: 0.42), value: hover)
+          .allowsHitTesting(false)
+      }
+    }
+    .clipShape(look.tile(11))
+    .onAppear {
+      withAnimation(reduced ? nil : .spring(duration: 0.48, bounce: 0.29)) { entered = true }
+    }
+    .onHover { hover = $0 }
+    .accessibilityHidden(true)
   }
 }
 

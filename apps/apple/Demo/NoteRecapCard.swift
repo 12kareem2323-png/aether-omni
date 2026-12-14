@@ -59,7 +59,7 @@ struct NoteRecapCard: View {
   let note: URL
   let result: RecapResult?
   @Environment(\.undoManager) private var undo
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var expanded = false
   private var look: StudioLook { session.vaultStyle.look }
 

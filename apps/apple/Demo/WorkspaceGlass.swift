@@ -17,7 +17,7 @@ private struct DesktopMaterial: NSViewRepresentable {
 struct WorkspaceBackdrop: View {
   var frosted = false
   @AppStorage("AetherNotes.windowReflections") private var reflections = true
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.noteTheme) private var theme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
@@ -68,6 +68,7 @@ private struct WorkspaceGlassSurface: ViewModifier {
   let radius: CGFloat
   let tint: Color?
   let interactive: Bool
+  @Environment(\.notebookReduceMotion) private var reduced
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -78,7 +79,7 @@ private struct WorkspaceGlassSurface: ViewModifier {
         .overlay { shape.strokeBorder(Color.primary.opacity(0.38)).allowsHitTesting(false) }
     } else if #available(macOS 26.0, *) {
       let glass = Glass.regular.tint(tint)
-      content.glassEffect(glass.interactive(interactive), in: shape)
+      content.glassEffect(glass.interactive(interactive && !reduced), in: shape)
     } else {
       content.background(tint ?? .clear, in: shape)
         .background(.regularMaterial, in: shape)

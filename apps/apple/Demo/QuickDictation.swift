@@ -173,7 +173,7 @@ struct DictationTarget: Equatable {
 struct AudioMeterView: View {
   @ObservedObject var meter: InputMeter
   var paused = false
-  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.notebookReduceMotion) private var reduce
   var body: some View {
     HStack(spacing: 8) {
       Text(LectureDocument.time(meter.seconds)).font(.body.monospacedDigit().weight(.medium))

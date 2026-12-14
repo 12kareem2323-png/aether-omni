@@ -4,7 +4,7 @@ struct NotePreview: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
   @AppStorage("AetherNotes.paperRuling") private var showRuling = true
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var history: [NoteFile]
   @State private var page: PreviewPage?
   @State private var problem: String?

@@ -3,6 +3,9 @@ import SwiftUI
 struct WorkspaceSettings: View {
   @ObservedObject var session: NotesSession
   @AppStorage("AetherNotes.personaliseWriting") private var personalised = true
+  @AppStorage("AetherNotes.reduceMotion") private var calm = false
+  @AppStorage("AetherNotes.colourfulTools") private var colours = true
+  @Environment(\.accessibilityReduceMotion) private var systemCalm
   @AppStorage("AetherNotes.windowReflections") private var reflections = true
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
@@ -33,7 +36,13 @@ struct WorkspaceSettings: View {
         Picker("Appearance", selection: $theme) {
           ForEach(WorkspaceTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)
+        Toggle("Coloured sidebar icons", isOn: $colours)
+        Toggle("Reduce motion in Aether", isOn: $calm)
+        if systemCalm {
+          Text("Reduce Motion is on in macOS.").font(.caption).foregroundStyle(.secondary)
+        }
         Toggle("Glass reflections as the window moves", isOn: $reflections)
+          .disabled(systemCalm || calm)
       }
       Section("Navigation") {
         Toggle("Quick Class and task widgets", isOn: $widgets)

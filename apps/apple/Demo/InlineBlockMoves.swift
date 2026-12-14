@@ -17,7 +17,7 @@ enum BlockDragAppearance: Equatable {
 struct BlockDragRow: ViewModifier {
   let offset: Int
   @Binding var appearance: BlockDragAppearance
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
     var dimmed = false
@@ -203,7 +203,7 @@ struct InlineBlockMoves: ViewModifier {
 }
 
 private struct PageMoveGutter: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   let map: BlockMap
   let frames: [Int: CGRect]
   let size: CGSize
@@ -386,7 +386,7 @@ private struct DragCard: View {
   let width: CGFloat
   let height: CGFloat
   @State private var lifted = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
 
   static func taskLines(in source: String, block: PageBlockSummary) -> [TaskLine] {
     guard block.kind == .checklist else { return [] }

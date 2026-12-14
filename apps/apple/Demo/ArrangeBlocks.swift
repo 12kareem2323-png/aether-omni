@@ -5,7 +5,7 @@ struct ArrangeBlocks: View {
   let note: URL
   let documentUndo: UndoManager?
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var original: String
   @State private var model: PageArrangement?
   @State private var summaries: [PageBlockSummary] = []

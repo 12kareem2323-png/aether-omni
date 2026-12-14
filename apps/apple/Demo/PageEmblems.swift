@@ -147,7 +147,7 @@ struct EmblemMark: View {
   let icon: PageEmblem?
   let fallback: String
   let look: StudioLook
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   var body: some View {
     Group {
       if let icon {

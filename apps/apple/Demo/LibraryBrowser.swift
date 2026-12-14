@@ -35,7 +35,7 @@ struct LibraryBrowser: View {
     }
   }
   @ObservedObject var session: NotesSession
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @AppStorage("AetherNotes.libraryCards") private var useCards = true
   @AppStorage("AetherNotes.libraryOrder") private var order = Order.updated
@@ -345,7 +345,7 @@ struct LibraryBrowser: View {
 private struct NoteProgress: View {
   let progress: ChecklistProgress
   let tint: Color
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
 
   var body: some View {
     if progress.total > 0 {
@@ -380,7 +380,7 @@ private struct LibraryCardStyle: ButtonStyle {
   private struct CardSurface: View {
     let configuration: ButtonStyle.Configuration
     let tint: Color?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.notebookReduceMotion) private var reduceMotion
     @State private var hovered = false
     @Environment(\.noteTheme) private var theme
 

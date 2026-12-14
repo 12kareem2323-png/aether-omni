@@ -57,7 +57,8 @@ struct StudySearch: Sendable {
 
   func retrieve(_ query: String) async throws -> [StudySource] {
     let text = AssistantContext.prefix(String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(440)), bytes: 1800)
-    let words = Self.terms(text)
+    let intent = StudyIntent(text)
+    let words = intent.terms
     guard !text.isEmpty, !words.isEmpty || text.count < 5 else { return [] }
     var candidates = [(score: Double, source: StudySource)]()
     let root = vault.path.hasSuffix("/") ? vault.path : vault.path + "/"
@@ -75,7 +76,8 @@ struct StudySearch: Sendable {
       // A very similar revision question rarely explains the answer. Keep it
       // reachable, below passages with a statement or a worked example.
       let questionOnly = visible.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
-      let score = (exact ? 2.0 : 0) + overlap * 0.85 + Double(meaning ?? 0) - (questionOnly ? 1.8 : 0)
+      let score = (exact ? 2.0 : 0) + overlap * 0.85 + Double(meaning ?? 0)
+        + intent.relevance(visible) - (questionOnly ? 1.8 : 0)
       candidates.append((score, source))
     }
     var tried = Set<String>()

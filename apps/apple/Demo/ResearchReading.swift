@@ -50,16 +50,18 @@ struct ResearchReading: Sendable {
     let query = AssistantContext.prefix(question.trimmingCharacters(in: .whitespacesAndNewlines), bytes: 320)
     var limited = source.limited || slice.utf8.count < source.text.utf8.count
     let tokenizer = NLTokenizer(unit: .sentence)
-    let terms = Array(StudySearch.terms(query).prefix(10))
+    let intent = StudyIntent(query)
+    let terms = Array(intent.terms.prefix(10))
     let summary = query.isEmpty
     var words = Set<String>()
     struct Excerpt {
       let text: String
       let index: Int
       let coverage: Double
+      let relevance: Double
       var similarity: Double = 0
       var score: Double {
-        coverage * 1.4 + similarity + (text.hasSuffix("?") ? -0.45 : 0)
+        coverage * 1.4 + similarity + relevance + (text.hasSuffix("?") ? -0.45 : 0)
           + (text.count < 55 ? -0.1 : 0) + 0.04 / Double(index + 1)
       }
     }
@@ -76,7 +78,7 @@ struct ResearchReading: Sendable {
         let lexemes = Set(excerpt.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
         let overlap = terms.filter { lexemes.contains($0) }.count
         let coverage = Double(overlap) / Double(max(1, terms.count))
-        candidates.append(Excerpt(text: excerpt, index: candidates.count, coverage: coverage))
+        candidates.append(Excerpt(text: excerpt, index: candidates.count, coverage: coverage, relevance: intent.relevance(excerpt)))
         if candidates.count >= 320 { limited = true; break outer }
       }
     }

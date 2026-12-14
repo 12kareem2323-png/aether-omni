@@ -4,7 +4,7 @@ import SwiftUI
 struct StorageShelf: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var roots = [StorageProvider.Location]()
   @State private var stored = LinkedNotebook.all()
   @State private var transferring = false

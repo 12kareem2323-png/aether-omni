@@ -2,7 +2,7 @@ import SwiftUI
 
 struct MindMapPortView: View {
   @ObservedObject var session: NotesSession
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var tree: MindMapPort?
   @State private var collapsed: Set<Int> = []
 

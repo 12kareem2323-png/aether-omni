@@ -34,7 +34,7 @@ struct StudyInsert: View {
   let submit: (String) -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var title = ""
   @State private var address = ""
   @State private var detail = ""

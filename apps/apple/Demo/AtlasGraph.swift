@@ -195,7 +195,7 @@ struct AtlasGraph: View {
   let select: (URL) -> Void
   let showLabels: Bool
   let colorFolders: Bool
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var zoom: CGFloat = 1
   @State private var center = CGPoint(x: 0.5, y: 0.5)
   @GestureState private var dragging = Motion()

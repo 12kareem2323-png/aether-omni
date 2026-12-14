@@ -19,7 +19,7 @@ struct ChatGPTStudySheet: View {
   @State private var packet: Task<Void, Never>?
   @State private var phase: Phase = .choose
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @FocusState private var writing: Bool
   private var look: StudioLook { session.vaultStyle.look }
   private enum Phase: String { case choose = "Choose notes", review = "Review", answer = "Answer" }

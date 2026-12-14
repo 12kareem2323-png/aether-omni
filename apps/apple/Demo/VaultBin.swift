@@ -129,7 +129,7 @@ enum VaultBin {
 struct RecentlyDeletedView: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var entries: [VaultBin.Receipt] = []
   @State private var issue: String?
   @State private var loading = true
@@ -194,7 +194,7 @@ struct RecentlyDeletedView: View {
 struct TrashNoteButton: View {
   @ObservedObject var session: NotesSession
   let url: URL
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
 
   var body: some View {
     Button("Move to Recently Deleted", systemImage: "trash", role: .destructive) {
@@ -206,7 +206,7 @@ struct TrashNoteButton: View {
 struct DeletionToast: View {
   @ObservedObject var session: NotesSession
   let row: VaultBin.Receipt
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @State private var hovering = false
   private func hide() {

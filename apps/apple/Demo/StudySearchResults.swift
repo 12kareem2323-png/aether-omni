@@ -11,7 +11,7 @@ struct StudySearchResults: View {
   @State private var error: String?
   @State private var running = true
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
 
   var body: some View {
     let look = StudioLook(preset: theme)

@@ -53,7 +53,7 @@ struct KnowledgeMap: View {
   @State private var chosen = Set<URL>()
   @State private var context: String?
   @State private var problem: String?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {

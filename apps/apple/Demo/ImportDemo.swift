@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 @main
 struct AetherNotesApp: App {
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
+  @AppStorage("AetherNotes.reduceMotion") private var calm = false
+  @AppStorage("AetherNotes.colourfulTools") private var colours = true
   @StateObject private var session = NotesSession()
   @NSApplicationDelegateAdaptor(NotesAppDelegate.self) private var appDelegate
 
@@ -12,6 +14,8 @@ struct AetherNotesApp: App {
     Window("Aether Omni", id: "notes") {
       NotesWorkspace(session: session)
         .modifier(NotebookEntrance(delegate: appDelegate))
+        .environment(\.calmNotebook, calm)
+        .environment(\.colourfulTools, colours)
         .tint(session.vaultStyle.effectiveAccent)
         .environment(\.noteTheme, session.vaultStyle.theme)
         .preferredColorScheme(theme.scheme)
@@ -96,7 +100,7 @@ struct AetherNotesApp: App {
         .disabled(session.note == nil)
       }
     }
-    Settings { WorkspaceSettings(session: session) }
+    Settings { WorkspaceSettings(session: session).environment(\.calmNotebook, calm) }
   }
 }
 
@@ -129,7 +133,7 @@ private struct NotesWorkspace: View {
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @Environment(\.openSettings) private var openSettings
   @State private var pendingCommand: WorkspaceCommand?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var showFilePicker = false
   @State private var requestURL = false
   @Environment(\.undoManager) private var documentUndo
@@ -440,41 +444,41 @@ private struct NotesWorkspace: View {
       List(selection: selection) {
         Section {
           Button { session.showVaultSearch(session.search) } label: {
-            Label("Search", systemImage: "magnifyingglass").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            ToolLabel("Search", systemImage: "magnifyingglass", tone: .blue).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Find text in notes, scripts and recordings (⇧⌘F)").disabled(session.vault == nil)
           Button { session.showFinder(.commands) } label: {
-            Label("Command Palette", systemImage: "command").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            ToolLabel("Command Palette", systemImage: "command", tone: .theme).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
             .disabled(session.vault == nil)
           Button { session.showingStorage = true } label: {
-            Label("Linked folders", systemImage: session.isLinked ? "checkmark.icloud.fill" : "icloud")
+            ToolLabel("Linked folders", systemImage: session.isLinked ? "checkmark.icloud.fill" : "icloud", tone: .teal)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Choose a Google Drive, OneDrive, iCloud Drive or Dropbox folder")
           if let vault = session.vault {
-            Label("All Notes", systemImage: look.icon("books.vertical")).tag(vault)
+            ToolLabel("All Notes", systemImage: look.icon("books.vertical"), tone: .theme).tag(vault)
           }
         }
         Section {
           Button { session.openTutor() } label: {
-            Label("Study Tutor", systemImage: look.icon("sparkles"))
+            ToolLabel("Study Tutor", systemImage: look.icon("sparkles"), tone: .orange)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Ask about a topic or try a physics lesson (⇧⌘J)")
           Button { session.showingChatStudy = true } label: {
-            Label("Ask ChatGPT", systemImage: WorkspaceCommand.chatStudy.symbol)
+            ToolLabel("Ask ChatGPT", systemImage: WorkspaceCommand.chatStudy.symbol, tone: .green)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Review up to five notes and ask ChatGPT online")
           Button { session.vaultTool = .atlas } label: {
-            Label("Vault Map", systemImage: look.icon(VaultTool.atlas.symbol))
+            ToolLabel("Vault Map", systemImage: look.icon(VaultTool.atlas.symbol), tone: .lilac)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
           Button { session.showingTasks = true } label: {
-            Label("Tasks", systemImage: look.icon("checklist")).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            ToolLabel("Tasks", systemImage: look.icon("checklist"), tone: .teal).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
           Button { session.vaultTool = .calendar } label: {
-            Label("Calendar", systemImage: look.icon(VaultTool.calendar.symbol)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            ToolLabel("Calendar", systemImage: look.icon(VaultTool.calendar.symbol), tone: .rose).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
           Button { session.showingBin = true } label: {
-            Label("Recently Deleted", systemImage: "trash")
+            ToolLabel("Recently Deleted", systemImage: "trash", tone: .theme)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
         } header: { sidebarTitle("Tools", look: look) }
@@ -535,15 +539,7 @@ private struct NotesWorkspace: View {
       .safeAreaInset(edge: .top, spacing: 1) {
         Button { session.vaultTool = .styleSettings } label: {
           HStack(spacing: 10) {
-            if let preset = look.preset {
-              Image(systemName: look.badge).font(.title3)
-                .foregroundStyle(preset.accent)
-                .frame(width: 35, height: 35)
-                .background(preset.accent.opacity(0.14), in: look.tile(15))
-                .contentTransition(.symbolEffect(.replace))
-            } else {
-              Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
-            }
+            WorkspaceBadge(look: look)
             VStack(alignment: .leading, spacing: 2) {
               Text(session.vault?.lastPathComponent ?? "Aether Omni")
                 .font(.system(size: 15, weight: .semibold, design: look.design))
@@ -714,7 +710,7 @@ private struct NotesWorkspace: View {
 
 struct DocumentStatus: View {
   @ObservedObject var session: NotesSession
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   let note: URL
 
   var body: some View {

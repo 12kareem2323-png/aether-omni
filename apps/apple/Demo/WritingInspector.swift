@@ -56,7 +56,7 @@ struct WritingInspector: View {
   @Binding var paper: PagePaper
   @Binding var wide: Bool
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.undoManager) private var undo
   @State private var tab = StudioTab.insert
   @Environment(\.colorScheme) private var scheme
@@ -214,7 +214,7 @@ struct InsertTileStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View { Cell(configuration: configuration) }
   private struct Cell: View {
     let configuration: ButtonStyle.Configuration
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.notebookReduceMotion) private var reduced
     @Environment(\.noteTheme) private var theme
     @State private var over = false
     var body: some View {

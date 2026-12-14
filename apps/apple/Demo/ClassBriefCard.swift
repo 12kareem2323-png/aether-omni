@@ -48,7 +48,7 @@ struct ClassBriefCard: View {
   @ObservedObject var session: NotesSession
   @ObservedObject private var capture = LectureCapture.shared
   let note: URL
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var revision = 0
   @State private var latest: BriefPreview?
   @State private var expanded = false

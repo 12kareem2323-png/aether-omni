@@ -100,7 +100,7 @@ struct VelinBoardEmbed: View {
     @State private var openError: String?
     @State private var expanded = false
     @Environment(\.noteTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.notebookReduceMotion) private var reduced
 
     var body: some View {
         let look = StudioLook(preset: theme)

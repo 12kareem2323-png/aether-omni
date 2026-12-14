@@ -11,7 +11,7 @@ struct ResearchReader: View {
   let clip: (String) -> Void
 
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @FocusState private var focused: Bool
   @State private var question = ""
   @State private var busy = false

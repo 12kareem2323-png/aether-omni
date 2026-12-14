@@ -6,7 +6,7 @@ struct TutorView: View {
   @ObservedObject var session: NotesSession
   let request: TutorRequest
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @FocusState private var typing: Bool
   @State private var input = ""
   @State private var question = ""

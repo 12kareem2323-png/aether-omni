@@ -174,7 +174,7 @@ struct ResearchShelf: View {
   var creatingNote = false
   let insert: (String) -> Void
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @FocusState private var editing: Bool
   @State private var clipping: Task<Void, Never>?
   @State private var feedback = ""

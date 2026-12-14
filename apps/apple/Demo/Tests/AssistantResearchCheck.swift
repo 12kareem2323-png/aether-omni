@@ -20,6 +20,16 @@ import Foundation
     let none = try await ResearchReading.read(input, question: "Synchronous generators", notebook: nil, engine: nil)
     precondition(none.quotes.isEmpty)
     precondition(!FileManager.default.fileExists(atPath: tmp.path))
+    let law = "Net force equals mass multiplied by acceleration."
+    let page = ResearchReading.Input(url: origin, title: "Motion", text: [
+      "How are force and acceleration related?",
+      "Like displacement and velocity, force and acceleration are vectors.",
+      "Force, acceleration and direction are related terms in physics.",
+      law
+    ].joined(separator: "\n"), selection: false, limited: false)
+    let relationship = try await ResearchReading.read(page, question: "How are force and acceleration related?",
+                                                       notebook: notebook, engine: engine)
+    precondition(relationship.quotes.first == law, "Give the relationship before the shared category.")
     let raw = "Hello\n[[other page]]\n<hidden>\n- [ ] task"
     let saved = ResearchReading.citation(title: "[[Title]]", url: origin, passage: raw)!
     precondition(saved.contains(#"> - \[ \] task"#) && !saved.contains("[[") && !saved.contains("<hidden>"))

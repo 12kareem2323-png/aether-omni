@@ -7,7 +7,7 @@ private struct PageSearchKey: Equatable {
 }
 
 struct PageFinder: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Namespace private var selectionHighlight
   @ObservedObject var session: NotesSession
   let query: String
@@ -91,7 +91,7 @@ struct QuickSwitcher: View {
     _tab = State(initialValue: session.finderTab)
   }
 
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @Namespace private var focus
   private var look: StudioLook { session.vaultStyle.look }
   private var commands: [WorkspaceCommand] { WorkspaceCommand.ranked(query, in: session) }
@@ -200,7 +200,7 @@ struct QuickSwitcher: View {
 
 struct PageArrival: ViewModifier {
   var folder = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var arrived = false
 
   func body(content: Content) -> some View {

@@ -58,7 +58,7 @@ struct ChecklistProgress: Sendable {
 /// baselines. Nothing keeps a display link running when the shelf is idle.
 struct ClassOrbit: View {
   let trigger: Int
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @Environment(\.noteTheme) private var theme
 
   nonisolated static func offset(_ index: Int, _ time: Double) -> CGSize {
@@ -89,7 +89,7 @@ struct ClassOrbit: View {
 
 struct HomeShelf: View {
   @ObservedObject var session: NotesSession
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var subject = ""
   @State private var pulse = 0
   @State private var hovered = false

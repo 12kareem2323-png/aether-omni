@@ -14,7 +14,7 @@ struct LessonLab: View {
   @State private var savedCalculation: String?
   @State private var saveProblem: String?
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var step: Int
   @State private var round = 0
   @State private var selection: Int?

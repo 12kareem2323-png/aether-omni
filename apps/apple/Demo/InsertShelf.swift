@@ -7,7 +7,7 @@ struct InsertShelf: View {
   let accent: Color
   let insert: (BlockKind) -> Void
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @AppStorage("AetherNotes.insertPins") private var pins = ""
   @AppStorage("AetherNotes.insertAsList") private var preferRows = false
   @State private var collapsed = Set<String>()

@@ -30,7 +30,7 @@ struct WritingSymbol: View {
 }
 
 struct NoteCheckStyle: ToggleStyle {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.noteTheme) private var theme
   func makeBody(configuration: Configuration) -> some View {
     let look = StudioLook(preset: theme)

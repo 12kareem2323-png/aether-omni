@@ -3,7 +3,7 @@ import SwiftUI
 struct VaultAtlas: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @State private var query = ""
   @State private var selected: URL?
   @State private var links: AtlasLinks?

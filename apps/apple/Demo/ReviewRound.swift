@@ -10,7 +10,7 @@ struct ReviewRound: View {
   var pair: PassagePair? = nil
   let explain: (String) -> Void
   @Environment(\.noteTheme) private var theme
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @AppStorage("AetherNotes.rememberQuiz") private var remember = true
   @FocusState private var focusedQuestion: String?
   @State private var round = StudyReview([])

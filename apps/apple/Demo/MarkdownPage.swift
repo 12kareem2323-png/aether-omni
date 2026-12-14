@@ -13,7 +13,7 @@ struct MarkdownPage: View {
   private var line: WritingLine { WritingLine(draft, code: activeCode) }
   private var visibleDraft: String { line.content(of: draft) }
   @State private var namingTitle: Int?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var canvasScheme
   @State private var caret = ParagraphCaret()
   @State private var selection = NSRange(location: 0, length: 0)

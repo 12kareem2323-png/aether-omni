@@ -14,7 +14,7 @@ struct NoteMindMap: View {
   @State private var start = 0
   @State private var lineProgress: CGFloat = 0
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.notebookReduceMotion) private var reduceMotion
   private var look: StudioLook { session.vaultStyle.look }
   private var accent: Color { session.vaultStyle.effectiveAccent }
   private var mint: Color { look.contrasting }

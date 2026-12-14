@@ -22,7 +22,7 @@ struct StyleSettingsView: View {
       session.setVaultStyle(style)
     })
   }
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @AppStorage("AetherNotes.workspaceTheme") private var appearance = WorkspaceTheme.system
 
   @State private var collection: NoteTheme.Collection?

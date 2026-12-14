@@ -47,7 +47,7 @@ struct ThemeButton: View {
   let selected: Bool
   let choose: () -> Void
   @State private var hovered = false
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   var body: some View {
     let activeHover = hovered && !reduced
     let look = StudioLook(preset: theme)
@@ -68,7 +68,7 @@ struct ThemeButton: View {
 
 struct ThemeStrip: View {
   let look: StudioLook
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.notebookReduceMotion) private var reduced
   @State private var up = false
   var body: some View {
     let shape = look.tile(20)
