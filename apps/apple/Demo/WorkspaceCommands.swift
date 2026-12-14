@@ -113,7 +113,7 @@ enum WorkspaceCommand: Hashable {
     let explicitTheme = ["theme", "themes", "apply", "style"].contains(prefix)
     let name = explicitTheme ? terms.dropFirst().filter { $0 != "theme" }.joined(separator: " ") : lower
     let themes = NoteTheme.allCases.filter { theme in
-      (name.isEmpty && explicitTheme) || theme.rawValue.lowercased().contains(name)
+      (name.isEmpty && explicitTheme) || (!name.isEmpty && (explicitTheme ? theme.searchText : theme.rawValue).lowercased().contains(name))
     }.map(Self.applyTheme)
     if explicitTheme && !name.isEmpty && !themes.isEmpty { return themes + matches + [.find(query)] }
     return matches + themes + [.find(query), .tutor(question)]

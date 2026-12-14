@@ -2,9 +2,13 @@ import SwiftUI
 
 /// Resolution-independent illustration for Quick Class and the live theme
 /// picker. No network imagery, timers or continually animated backgrounds.
-struct ThemeIllustration: View {
+struct ThemeIllustration: View, Animatable {
   let look: StudioLook
-  var tilt: CGFloat = 0
+  nonisolated var tilt: CGFloat = 0
+  nonisolated var animatableData: CGFloat {
+    get { tilt }
+    set { tilt = newValue }
+  }
   @Environment(\.colorScheme) private var scheme
   var body: some View {
     let accent = look.accent, detail = look.contrasting, ink = look.ink, paper = look.paper
@@ -33,6 +37,7 @@ struct ThemeIllustration: View {
       let glow = Path(ellipseIn: CGRect(x: 5, y: -85, width: 310, height: 310))
       ctx.fill(glow, with: .radialGradient(Gradient(colors: [accent.opacity(0.36), detail.opacity(0.12), .clear]),
                        center: CGPoint(x: 160, y: 70), startRadius: 0, endRadius: 155))
+      if ThemePrints(look: look, motion: dx).draw(in: &ctx) { return }
       switch motif {
       case .orbit:
         let cx: CGFloat = 134 + dx

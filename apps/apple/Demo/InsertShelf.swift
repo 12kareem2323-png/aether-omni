@@ -157,7 +157,7 @@ struct InsertShelf: View {
         .buttonStyle(InsertTileStyle())
         .overlay {
           if selected || (editing && pinned) {
-            RoundedRectangle(cornerRadius: look.radius * 0.64, style: .continuous)
+            look.tile(15)
               .strokeBorder(accent, lineWidth: 1.5).allowsHitTesting(false)
           }
         }

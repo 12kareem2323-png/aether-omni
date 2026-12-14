@@ -25,46 +25,74 @@ struct StyleSettingsView: View {
   @Environment(\.accessibilityReduceMotion) private var reduced
   @AppStorage("AetherNotes.workspaceTheme") private var appearance = WorkspaceTheme.system
 
+  @State private var collection: NoteTheme.Collection?
+  @State private var search = ""
+  @State private var original: VaultStyle?
+  @State private var expanded = false
+  @AppStorage("AetherNotes.paperRuling") private var showRuling = true
+
+  private func select(_ theme: NoteTheme) {
+    var choice = session.vaultStyle
+    choice.choose(theme)
+    session.setVaultStyle(choice)
+  }
+
   var body: some View {
     let look = session.vaultStyle.look
-    VStack(alignment: .leading, spacing: 15) {
+    let choices = NoteTheme.matching(search, in: collection)
+    VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 10) {
         Label("Themes", systemImage: "paintpalette.fill").font(.title2.weight(.semibold))
         Spacer()
         StudioTabs(items: WorkspaceTheme.allCases, selected: $appearance, title: { $0.rawValue })
-          .frame(width: 181)
+          .frame(width: 190)
         Button("Done") { dismiss() }.buttonStyle(StudioActionStyle(prominent: true))
           .keyboardShortcut(.cancelAction)
       }
-      HStack(alignment: .center, spacing: 12) {
-        Image(systemName: look.badge).symbolRenderingMode(.hierarchical)
-          .font(.system(size: 23, weight: .medium)).foregroundStyle(look.accent)
-          .frame(width: 44, height: 44).background(look.accent.opacity(0.13), in: Circle())
-        VStack(alignment: .leading, spacing: 5) {
-          Text(look.name).font(.system(size: 23, weight: .semibold, design: look.design))
-          Text(session.vault?.lastPathComponent ?? "Vault")
-            .font(.callout).foregroundStyle(look.ink.opacity(0.75)).lineLimit(1)
-        }.frame(maxWidth: 215, alignment: .leading)
-        Spacer(minLength: 0)
+      ThemeStrip(look: look)
+        .id(look.name).transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.985)))
+      HStack(spacing: 11) {
+        HStack(spacing: 6) {
+          Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+          TextField("Name, typeface or paper", text: $search)
+            .textFieldStyle(.plain).onSubmit { if let first = choices.first { select(first) } }
+          if !search.isEmpty {
+            Button("Clear theme search", systemImage: "xmark.circle.fill") { search = "" }
+              .labelStyle(.iconOnly).buttonStyle(.plain)
+          }
+        }.padding(.horizontal, 12).padding(.vertical, 7).background(.primary.opacity(0.07), in: look.tile(15))
+        Picker("Collection", selection: $collection) {
+          Text("All collections").tag(NoteTheme.Collection?.none)
+          ForEach(NoteTheme.Collection.allCases) { value in
+            Text(value.rawValue).tag(Optional(value))
+          }
+        }.labelsHidden().frame(width: 138)
+        Text("\(choices.count) / \(NoteTheme.allCases.count)").font(.callout.monospacedDigit())
+          .foregroundStyle(.secondary).frame(minWidth: 52)
       }
-      .frame(maxWidth: .infinity, minHeight: 79, alignment: .leading).padding(.horizontal, 18)
-      .background { ThemeIllustration(look: look).frame(maxWidth: 190).frame(maxWidth: .infinity, alignment: .trailing) }
-      .background(look.paper)
-      .clipShape(RoundedRectangle(cornerRadius: look.radius, style: .continuous))
-      .overlay { RoundedRectangle(cornerRadius: look.radius, style: .continuous).strokeBorder(look.accent.opacity(0.23)) }
-      .id(look.name).transition(reduced ? .identity : .opacity)
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 4), spacing: 9) {
-            ForEach(NoteTheme.allCases) { preset in
-              swatch(preset).id(preset)
-            }
-          }.padding(2)
-        }.frame(minHeight: 135, idealHeight: 260, maxHeight: 360)
-          .onAppear { if let selected = look.preset { proxy.scrollTo(selected, anchor: .center) } }
+          if choices.isEmpty {
+            VStack(spacing: 15) {
+              Text("No themes match this search.").foregroundStyle(.secondary)
+              Button("Show all themes") { search = ""; collection = nil }.buttonStyle(StudioActionStyle(small: true))
+            }.frame(maxWidth: .infinity).padding(.top, 44)
+          } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+              ForEach(choices) { preset in
+                ThemeButton(theme: preset, selected: session.vaultStyle.theme == preset) { select(preset) }.id(preset)
+              }
+            }.padding(4)
+          }
+        }
+        .frame(minHeight: 134, idealHeight: expanded ? 185 : 295, maxHeight: expanded ? 206 : 318)
+        .onAppear { if let selected = look.preset { proxy.scrollTo(selected, anchor: .center) } }
+        .onChange(of: choices) { _, new in
+          if let first = new.first { proxy.scrollTo(first, anchor: .top) }
+        }
       }
-      DisclosureGroup("Customise this theme") {
-        VStack(spacing: 10) {
+      DisclosureGroup("Customise this theme", isExpanded: $expanded) {
+        VStack(spacing: 8) {
           Picker("Accent", selection: setting(\.accent)) {
             ForEach(VaultStyle.Accent.allCases, id: \.self) { Text($0.rawValue).tag($0) }
           }.pickerStyle(.segmented)
@@ -74,48 +102,28 @@ struct StyleSettingsView: View {
           Picker("Block spacing", selection: setting(\.spacing)) {
             ForEach(VaultStyle.Spacing.allCases, id: \.self) { Text($0.rawValue).tag($0) }
           }.pickerStyle(.segmented)
-        }.padding(.top, 9)
+          Toggle("Show paper patterns in notes", isOn: $showRuling).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.top, 7)
       }
       HStack {
-        Text("Applies to this vault on this Mac.").font(.callout).foregroundStyle(.secondary)
+        Text("For \(session.vault?.lastPathComponent ?? "this vault") on this Mac")
+          .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         Spacer()
+        if let original, original != session.vaultStyle {
+          Button("Revert") { session.setVaultStyle(original) }
+            .buttonStyle(StudioActionStyle(small: true)).help("Restore the style from when the gallery opened")
+        }
         Button("Use Aether defaults") { session.setVaultStyle(VaultStyle()) }
           .buttonStyle(StudioActionStyle(small: true)).disabled(session.vaultStyle == VaultStyle())
       }
-    }.padding(20).frame(minWidth: 565, idealWidth: 620, maxWidth: 710)
-      .background { WorkspaceBackdrop() }
-      .environment(\.noteTheme, look.preset)
-      .tint(session.vaultStyle.effectiveAccent)
-      .animation(reduced ? nil : .easeOut(duration: 0.24), value: look.name)
-  }
-
-  private func swatch(_ preset: NoteTheme) -> some View {
-    let look = StudioLook(preset: preset)
-    let selected = session.vaultStyle.theme == preset
-    let shape = RoundedRectangle(cornerRadius: look.radius * 0.76, style: .continuous)
-    return Button {
-      var next = session.vaultStyle
-      next.choose(preset)
-      session.setVaultStyle(next)
-    } label: {
-      VStack(alignment: .leading, spacing: 7) {
-        HStack {
-          Image(systemName: look.badge).symbolRenderingMode(.hierarchical)
-            .font(.title3).frame(width: 21, height: 22).foregroundStyle(look.accent)
-          Spacer()
-          if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(preset.accent) }
-          else if let glyph = preset.emblem { Text(glyph).font(.callout) }
-        }
-        Text(preset.rawValue).font(.system(size: 12.5, weight: .semibold, design: look.design))
-          .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.75)
-      }.padding(11).foregroundStyle(preset.ink)
-        .background { PaperRuling(preset: preset) }
-        .background { LinearGradient(colors: [look.contrasting.opacity(0.03), look.accent.opacity(0.15)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing) }
-        .background(preset.paper).clipShape(shape)
-        .overlay { shape.strokeBorder(selected ? preset.accent : preset.ink.opacity(0.13), lineWidth: selected ? 2 : 0.9) }
-        .contentShape(shape)
-    }.buttonStyle(.plain).accessibilityLabel("Apply \(preset.rawValue) theme")
-      .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+    .padding(20).frame(minWidth: 568, idealWidth: 642, maxWidth: 724)
+    .background { WorkspaceBackdrop() }
+    .environment(\.noteTheme, look.preset)
+    .preferredColorScheme(appearance.scheme)
+    .tint(session.vaultStyle.effectiveAccent)
+    .animation(reduced ? nil : .easeInOut(duration: 0.19), value: look.name)
+    .animation(reduced ? nil : .easeOut(duration: 0.18), value: collection)
+    .onAppear { if original == nil { original = session.vaultStyle } }
   }
 }

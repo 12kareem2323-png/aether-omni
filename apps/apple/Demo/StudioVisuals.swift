@@ -11,9 +11,7 @@ struct StudioLook {
   var ink: Color { preset?.ink ?? NotebookPalette.ink }
   var accent: Color { preset?.accent ?? NotebookPalette.accent }
   var design: Font.Design { preset?.typeface.design ?? .rounded }
-  var radius: CGFloat {
-    switch motif { case .water, .blossom: 26; case .drafting: 15; case .ridge, .sunset: 20; case .orbit: 23 }
-  }
+  var radius: CGFloat { preset?.design.radius ?? 23 }
 
   var motif: StudioMotif {
     switch preset {
@@ -43,19 +41,8 @@ struct StudioLook {
 
   /// Accent pairs for figures, sidebars and the study map are independent of
   /// the document ink. Dark text on a light pastel button stays legible.
-  var contrasting: Color {
-    switch motif {
-    case .ridge: NotebookPalette.color(0x3B5588, 0xA3C4FF)
-    case .water: NotebookPalette.color(0x3E5295, 0xB5B3FF)
-    case .blossom: NotebookPalette.color(0x0D6D5D, 0x8AE5C7)
-    case .drafting: NotebookPalette.color(0xA04113, 0xFFBC81)
-    case .sunset: NotebookPalette.color(0x774972, 0xEBA3D4)
-    case .orbit: NotebookPalette.color(0x006B6E, 0x62E1DA)
-    }
-  }
+  var contrasting: Color { preset?.detail ?? NotebookPalette.color(0x006B6E, 0x62E1DA) }
 
-  /// Keep universal glyphs (search, microphone, delete) intact. Theme symbols
-  /// with the same meaning instead of making people relearn basic actions.
   func icon(_ base: String) -> String {
     switch (base, motif) {
     case ("books.vertical", .ridge): "book.closed.fill"
@@ -141,20 +128,21 @@ struct StudioActionStyle: ButtonStyle {
     var body: some View {
       let look = StudioLook(preset: theme)
       let accent = look.accent
+      let outline = look.tile(17)
       let fill = scheme == .dark ? Color(red: 0.07, green: 0.075, blue: 0.125) : Color.white
       return configuration.label
-        .font(.system(size: small ? 12 : 13, weight: .semibold, design: .rounded))
+        .font(.system(size: small ? 12 : 13, weight: .semibold, design: look.controlDesign))
         .foregroundStyle(prominent ? fill : look.ink)
         .padding(.vertical, small ? 6 : 9).padding(.horizontal, small ? 10 : 15)
-        .contentShape(Capsule())
+        .contentShape(outline)
         .background {
           if prominent {
-            Capsule().fill(accent.gradient)
-              .overlay { Capsule().strokeBorder(.white.opacity(0.23)) }
+            outline.fill(accent.gradient)
+              .overlay { outline.strokeBorder(.white.opacity(0.23)) }
               .shadow(color: accent.opacity(hovered ? 0.23 : 0.10), radius: 8, y: 3)
           } else {
-            Capsule().fill(accent.opacity(hovered ? 0.19 : 0.095))
-              .overlay { Capsule().strokeBorder(accent.opacity(hovered ? 0.36 : 0.17)) }
+            outline.fill(accent.opacity(hovered ? 0.19 : 0.095))
+              .overlay { outline.strokeBorder(accent.opacity(hovered ? 0.36 : 0.17)) }
           }
         }
         .opacity(enabled ? 1 : 0.46)
@@ -177,6 +165,7 @@ struct StudioTabs<Item: Hashable>: View {
   @Environment(\.noteTheme) private var theme
   var body: some View {
     let look = StudioLook(preset: theme)
+    let shape = look.tile(15)
     HStack(spacing: 2) {
       ForEach(items, id: \.self) { item in
         let active = item == selected
@@ -189,21 +178,21 @@ struct StudioTabs<Item: Hashable>: View {
             } else {
               Text(title(item))
             }
-          }.font(.system(size: size, weight: active ? .semibold : .medium, design: .rounded))
+          }.font(.system(size: size, weight: active ? .semibold : .medium, design: look.controlDesign))
             .foregroundStyle(look.ink.opacity(active ? 1 : 0.71)).lineLimit(1).minimumScaleFactor(0.85)
             .padding(.vertical, 7).frame(maxWidth: .infinity)
             .background {
               if active {
-                Capsule().fill(look.accent.opacity(0.23))
-                  .overlay { Capsule().strokeBorder(look.accent.opacity(0.35)) }
+                shape.fill(look.accent.opacity(0.23))
+                  .overlay { shape.strokeBorder(look.accent.opacity(0.35)) }
                   .matchedGeometryEffect(id: "current", in: spring)
               }
             }
-            .contentShape(Capsule())
+            .contentShape(shape)
         }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
           .help(title(item))
       }
-    }.padding(3).background(.primary.opacity(0.06), in: Capsule())
+    }.padding(3).background(.primary.opacity(0.06), in: shape)
   }
 }
 

@@ -23,16 +23,29 @@ import Foundation
     precondition(Set(all.map { $0.design.darkPaper }).count == all.count)
     precondition(Set(all.map { StudioLook(preset: $0).badge }).count == all.count)
     precondition(Set(all.map { StudioLook(preset: $0).icon("books.vertical") }).count == 6)
+    precondition(Set(all.map { $0.design.ruling }).count == NoteTheme.Paper.allCases.count)
+    precondition(Set(all.map { $0.design.lightDetail }).count >= 25)
+    precondition(Set(all.map { StudioLook(preset: $0).taskOutline }).count == 5)
+    precondition(NoteTheme.cycle(from: nil, by: 1) == all.first)
+    precondition(NoteTheme.cycle(from: all.first, by: -1) == all.last)
+    precondition(NoteTheme.cycle(from: all.last, by: 1) == all.first)
+    precondition(NoteTheme.matching("mono grid") == [.blueprint])
+    precondition(NoteTheme.matching("stars") == [.observatory])
+    for family in NoteTheme.Collection.allCases {
+      precondition(NoteTheme.matching("", in: family).count == 4, family.rawValue)
+    }
     for preset in all {
       let palette = preset.design
       precondition(luminance(palette.lightPaper) / luminance(palette.lightInk) >= 7)
       precondition(luminance(palette.darkInk) / luminance(palette.darkPaper) >= 7)
       precondition(luminance(palette.lightPaper) / luminance(palette.lightAccent) >= 4.5)
       precondition(luminance(palette.darkAccent) / luminance(palette.darkPaper) >= 4.5)
+      precondition(luminance(palette.lightPaper) / luminance(palette.lightDetail) >= 4.5)
+      precondition(luminance(palette.darkDetail) / luminance(palette.darkPaper) >= 4.5)
       let look = StudioLook(preset: preset)
       let controls = ["books.vertical", "folder.fill", "doc.text", "checklist", "square.and.pencil",
                       "sparkles", "point.3.connected.trianglepath.dotted", "calendar"]
-      for identifier in [look.badge] + controls.map(look.icon) {
+      for identifier in [look.badge, look.taskOutline, look.taskOutline + ".fill"] + controls.map(look.icon) {
         precondition(NSImage(systemSymbolName: identifier, accessibilityDescription: nil) != nil, identifier)
       }
       var chosen = VaultStyle()

@@ -7,6 +7,7 @@ struct WritingDesk: View {
   @AppStorage private var paper: PagePaper
   @AppStorage private var wide: Bool
   @AppStorage("AetherNotes.showTabs") private var showTabs = true
+  @AppStorage("AetherNotes.paperRuling") private var showRuling = true
   @State private var compactTools = false
   @Namespace private var selectionMotion
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -94,7 +95,7 @@ struct WritingDesk: View {
                 .padding(.horizontal, 9).padding(.vertical, 6)
                 .background {
                   if page == note {
-                    Capsule().fill(session.vaultStyle.effectiveAccent.opacity(0.2))
+                    session.vaultStyle.look.tile(12).fill(session.vaultStyle.effectiveAccent.opacity(0.2))
                       .matchedGeometryEffect(id: "selectedPage", in: selectionMotion)
                   }
                 }
@@ -111,8 +112,9 @@ struct WritingDesk: View {
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)
-        .background { if paper == .automatic, let theme = session.vaultStyle.theme { PaperRuling(preset: theme) } }
+        .background { if showRuling, paper == .automatic, let theme = session.vaultStyle.theme { PaperRuling(preset: theme) } }
         .background(colors.paper)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.vaultStyle.theme)
     }
   }
 }

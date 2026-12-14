@@ -16,6 +16,7 @@ struct WritingSymbol: View {
   let symbol: String
   let tint: Color
   var size: CGFloat = 26
+  @Environment(\.noteTheme) private var theme
 
   var body: some View {
     Image(systemName: symbol)
@@ -23,7 +24,7 @@ struct WritingSymbol: View {
       .symbolRenderingMode(.hierarchical)
       .foregroundStyle(tint)
       .frame(width: size, height: size)
-      .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.29))
+      .background(tint.opacity(0.13), in: StudioLook(preset: theme).tile(size * 0.38))
       .accessibilityHidden(true)
   }
 }
@@ -32,10 +33,17 @@ struct NoteCheckStyle: ToggleStyle {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.noteTheme) private var theme
   func makeBody(configuration: Configuration) -> some View {
+    let look = StudioLook(preset: theme)
     Button { configuration.isOn.toggle() } label: {
-      Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+      Image(systemName: look.taskOutline + (configuration.isOn ? ".fill" : ""))
         .font(.system(size: 16, weight: .medium))
-        .foregroundStyle(configuration.isOn ? theme?.accent ?? Color.accentColor : .secondary)
+        .foregroundStyle(configuration.isOn ? look.accent : .secondary)
+        .overlay {
+          if configuration.isOn {
+            Image(systemName: "checkmark").font(.system(size: 8.5, weight: .bold))
+              .foregroundStyle(look.paper)
+          }
+        }
         .modifier(TaskTick(checked: configuration.isOn))
         .frame(minWidth: 20, minHeight: 20)
         .contentShape(Rectangle())

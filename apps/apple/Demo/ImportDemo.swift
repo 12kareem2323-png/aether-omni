@@ -115,6 +115,7 @@ final class NotesAppDelegate: NSObject, NSApplicationDelegate {
 
 private struct NotesWorkspace: View {
   @ObservedObject var session: NotesSession
+  @AppStorage("AetherNotes.paperRuling") private var showRuling = true
   @AppStorage("AetherNotes.showRecents") private var showRecents = true
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @Environment(\.openSettings) private var openSettings
@@ -463,7 +464,7 @@ private struct NotesWorkspace: View {
               Image(systemName: look.badge).font(.title3)
                 .foregroundStyle(preset.accent)
                 .frame(width: 35, height: 35)
-                .background(preset.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background(preset.accent.opacity(0.14), in: look.tile(15))
                 .contentTransition(.symbolEffect(.replace))
             } else {
               Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
@@ -583,7 +584,7 @@ private struct NotesWorkspace: View {
             .scrollContentBackground(.hidden)
             .foregroundStyle(session.vaultStyle.theme?.ink ?? NotebookPalette.ink)
             .padding(20)
-            .background { if let theme = session.vaultStyle.theme { PaperRuling(preset: theme).background(theme.paper) } }
+            .background { if showRuling, let theme = session.vaultStyle.theme { PaperRuling(preset: theme) } }
             .accessibilityLabel("Markdown note editor")
             .focused($editorFocused)
             .onAppear { editorFocused = true }

@@ -3,6 +3,7 @@ import SwiftUI
 struct NotePreview: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
+  @AppStorage("AetherNotes.paperRuling") private var showRuling = true
   @State private var history: [NoteFile]
   @State private var page: PreviewPage?
   @State private var problem: String?
@@ -85,7 +86,7 @@ struct NotePreview: View {
         })
       }
       .foregroundStyle(theme?.ink ?? .primary)
-      .background { if let theme { PaperRuling(preset: theme) } }
+      .background { if showRuling, let theme { PaperRuling(preset: theme) } }
       .background(theme?.paper ?? Color(nsColor: .textBackgroundColor))
       Divider()
       HStack {

@@ -117,21 +117,41 @@ struct WritingInspector: View {
     }
   }
 
+  private func stepTheme(_ step: Int) {
+    var style = session.vaultStyle
+    style.choose(NoteTheme.cycle(from: style.theme, by: step))
+    session.setVaultStyle(style)
+  }
+
   private var styleTools: some View {
-    VStack(alignment: .leading, spacing: 15) {
+    let look = session.vaultStyle.look
+    return VStack(alignment: .leading, spacing: 14) {
       let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
       VStack(alignment: .leading, spacing: 7) {
         Text(session.vaultStyle.theme?.emblem ?? "📓").font(.title2)
-        Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold)).lineLimit(2)
-        ForEach([0.82, 0.58, 0.70], id: \.self) { w in
-          Capsule().fill(colors.ink.opacity(0.15)).frame(width: 155 * w, height: 3)
-        }
+        Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold))
+          .lineLimit(2).padding(.trailing, 50)
       }
-      .padding(15).frame(maxWidth: .infinity, alignment: .leading)
-      .foregroundStyle(colors.ink).background(colors.paper, in: RoundedRectangle(cornerRadius: 10))
-      .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
+      .padding(15).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+      .foregroundStyle(colors.ink)
+      .background(alignment: .trailing) {
+        ThemeIllustration(look: look).frame(width: 94, height: 70)
+          .mask(LinearGradient(colors: [.clear, .white, .white], startPoint: .leading, endPoint: .trailing))
+      }
+      .background(colors.paper).clipShape(look.tile(18))
+      .overlay { look.tile(18).strokeBorder(look.accent.opacity(0.25)) }
+      .id(look.name).transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+      HStack {
+        Button("Previous theme", systemImage: "chevron.left") { stepTheme(-1) }
+          .labelStyle(.iconOnly).help("Previous theme")
+        Spacer(minLength: 0)
+        Button(look.name, systemImage: "paintpalette") { session.vaultTool = .styleSettings }
+          .lineLimit(1).minimumScaleFactor(0.84).accessibilityLabel("Browse all themes").help("Browse all themes")
+        Spacer(minLength: 0)
+        Button("Next theme", systemImage: "chevron.right") { stepTheme(1) }
+          .labelStyle(.iconOnly).help("Next theme")
+      }.buttonStyle(StudioActionStyle(small: true))
       label("Workspace appearance")
-      Button("Vault Style Settings…", systemImage: "paintpalette") { session.vaultTool = .styleSettings }
       StudioTabs(items: WorkspaceTheme.allCases, selected: $theme, title: { $0.rawValue })
         .accessibilityElement(children: .contain).accessibilityLabel("Workspace appearance")
       label("Page colour")
@@ -144,8 +164,8 @@ struct WritingInspector: View {
         }
       }.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
       Toggle("Wide page", isOn: $wide)
-      Text("Appearance for this page on this Mac.").font(.caption).foregroundStyle(.secondary)
-    }
+      Text("Page colour, typeface and width apply to this page. The theme applies to the vault.").font(.caption).foregroundStyle(.secondary)
+    }.animation(reduceMotion ? nil : .easeOut(duration: 0.19), value: look.name)
   }
 
   private var infoTools: some View {
@@ -190,7 +210,7 @@ struct InsertTileStyle: ButtonStyle {
     @State private var over = false
     var body: some View {
       let look = StudioLook(preset: theme)
-      let shape = RoundedRectangle(cornerRadius: look.radius * 0.64, style: .continuous)
+      let shape = look.tile(15)
       configuration.label
         .padding(.vertical, 4)
         .foregroundStyle(look.ink)

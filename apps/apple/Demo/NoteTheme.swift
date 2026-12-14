@@ -21,51 +21,144 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   }
   var id: Self { self }
 
-  enum Face { case sans, serif, mono, round }
-  enum Paper { case plain, ruled, dots, grid }
-  struct Design {
-    let lightPaper, lightInk, lightAccent, darkPaper, darkInk, darkAccent: UInt32
+  enum Collection: String, CaseIterable, Sendable, Identifiable {
+    case sky = "Sky", sea = "Ocean", plant = "Botanical", sun = "Sunlight"
+    case print = "Print", tools = "Studio", play = "Play"
+    var id: Self { self }
+  }
+  enum Face: String, Sendable { case sans = "System", serif = "Serif", mono = "Mono", round = "Round" }
+  enum Paper: String, Sendable, CaseIterable {
+    case plain = "Plain", ruled = "Ruled", dots = "Dots", grid = "Grid", crosses = "Crosses"
+    case margin = "Margin", staff = "Staff", isometric = "Isometric", stars = "Stars"
+  }
+  enum Shape: Sendable { case soft, arch, facet, pebble, book, cut }
+  struct Design: Sendable {
+    let lightPaper, lightInk, lightAccent, lightDetail: UInt32
+    let darkPaper, darkInk, darkAccent, darkDetail: UInt32
+    let collection: Collection
+    let shape: Shape
+    let radius: CGFloat
     let face: Face
     let ruling: Paper
     let measure: VaultStyle.Measure
     let spacing: VaultStyle.Spacing
-    init(_ lp: UInt32, _ li: UInt32, _ la: UInt32, _ dp: UInt32, _ di: UInt32, _ da: UInt32,
+    init(_ lp: UInt32, _ li: UInt32, _ la: UInt32, _ ld: UInt32,
+         _ dp: UInt32, _ di: UInt32, _ da: UInt32, _ dd: UInt32,
+         _ collection: Collection, _ shape: Shape, _ radius: CGFloat,
          _ face: Face, _ ruling: Paper, _ measure: VaultStyle.Measure, _ spacing: VaultStyle.Spacing) {
-      (lightPaper, lightInk, lightAccent) = (lp, li, la)
-      (darkPaper, darkInk, darkAccent) = (dp, di, da)
+      (lightPaper, lightInk, lightAccent, lightDetail) = (lp, li, la, ld)
+      (darkPaper, darkInk, darkAccent, darkDetail) = (dp, di, da, dd)
+      (self.collection, self.shape, self.radius) = (collection, shape, radius)
       (self.face, self.ruling, self.measure, self.spacing) = (face, ruling, measure, spacing)
     }
   }
+
+  var searchText: String {
+    [rawValue, design.collection.rawValue, design.ruling.rawValue, design.face.rawValue,
+     design.spacing.rawValue, design.measure.rawValue].joined(separator: " ")
+  }
+
+  static func matching(_ query: String, in collection: Collection? = nil) -> [Self] {
+    let words = query.split(whereSeparator: \.isWhitespace)
+    return allCases.filter { preset in
+      guard collection == nil || collection == preset.design.collection else { return false }
+      return words.allSatisfy { preset.searchText.localizedCaseInsensitiveContains(String($0)) }
+    }
+  }
+
+  static func cycle(from current: Self?, by step: Int) -> Self {
+    let choices = allCases
+    let start = current.flatMap { choices.firstIndex(of: $0) } ?? (step > 0 ? -1 : 0)
+    return choices[(start + (step % choices.count) + choices.count) % choices.count]
+  }
+
+  // Preserve the original case names and raw values for existing vaults.
   var design: Design {
     switch self {
-    case .halo: Design(0xF4F4FF, 0x212338, 0x5346BA, 0x191930, 0xF0F0FF, 0xBEB7FF, .round, .plain, .normal, .relaxed)
-    case .dusk: Design(0xFCF1E7, 0x41271E, 0x963816, 0x2A1D24, 0xFDEAE1, 0xFFA576, .serif, .plain, .normal, .relaxed)
-    case .fjord: Design(0xEFFAF8, 0x173839, 0x036259, 0x0C232B, 0xDAF5F3, 0x72E2D6, .sans, .dots, .generous, .normal)
-    case .koi: Design(0xFFF5F2, 0x3E242F, 0xA33646, 0x2C1925, 0xFFE8EC, 0xFF9EA4, .round, .plain, .normal, .relaxed)
-    case .observatory: Design(0xF6F1FF, 0x332B48, 0x684497, 0x201C30, 0xF2E8FF, 0xD2B5FF, .serif, .dots, .normal, .relaxed)
-    case .herbarium:   Design(0xF1F4DE, 0x263220, 0x456039, 0x1D2B22, 0xE6EEDB, 0xAED996, .serif, .ruled, .compact, .relaxed)
-    case .drafting:    Design(0xE7F5FC, 0x1C354C, 0x16597F, 0x152631, 0xDCECF5, 0x75D7F6, .mono, .grid, .generous, .compact)
-    case .zine:        Design(0xFFEFDB, 0x35221F, 0xA03C33, 0x312126, 0xFFF1DC, 0xFFA092, .round, .plain, .generous, .relaxed)
-    case .manuscript:  Design(0xFAF5E9, 0x39291C, 0x864020, 0x2A231D, 0xF2E5CD, 0xEBAE79, .serif, .plain, .compact, .relaxed)
-    case .blueprint:   Design(0xEDF5FF, 0x163354, 0x155A99, 0x102945, 0xE0F1FF, 0x83D2FF, .mono, .grid, .generous, .compact)
-    case .field:       Design(0xF1F3E6, 0x2A3623, 0x45682F, 0x1B2B21, 0xE0EBD5, 0xB1D994, .serif, .dots, .normal, .normal)
-    case .graphite:    Design(0xF0F0EE, 0x272829, 0x51565C, 0x222326, 0xEEEEEA, 0xC1C6CE, .sans, .plain, .normal, .compact)
-    case .sakura:      Design(0xFFF1F5, 0x482B37, 0x9B3D63, 0x33232D, 0xF5E3EA, 0xF0A1BC, .round, .plain, .normal, .relaxed)
-    case .marine:      Design(0xEDF7F6, 0x143C3E, 0x00626B, 0x102D36, 0xD7EFF0, 0x77D4D9, .mono, .ruled, .generous, .normal)
-    case .espresso:    Design(0xF1E8DF, 0x382A25, 0x794934, 0x281D19, 0xF5E1D0, 0xEDA979, .serif, .plain, .normal, .compact)
-    case .nord:        Design(0xEFF2F6, 0x293748, 0x435F88, 0x29313E, 0xE6EDF5, 0x9CC2E8, .sans, .plain, .generous, .normal)
-    case .arcade:      Design(0xF4EFFF, 0x332347, 0x80359E, 0x231631, 0xF1E7FA, 0xEBA0FF, .mono, .dots, .normal, .normal)
-    case .citrus:      Design(0xFFF7DE, 0x3E341F, 0x855915, 0x302C19, 0xF6EDCD, 0xE9C74F, .round, .dots, .compact, .relaxed)
-    case .mulberry:    Design(0xF8ECF3, 0x41243A, 0x853563, 0x301F31, 0xF1E0EC, 0xE5A0CF, .serif, .plain, .compact, .normal)
-    case .desert:      Design(0xFAEFDB, 0x44331F, 0x945126, 0x31271C, 0xF5E6CB, 0xECB775, .sans, .grid, .generous, .normal)
-    case .alpine:      Design(0xEDF4EF, 0x1C3A30, 0x27664F, 0x172923, 0xDDECE4, 0x8DD8B4, .sans, .plain, .compact, .relaxed)
-    case .letterpress: Design(0xFCF9F0, 0x282525, 0x93352E, 0x272324, 0xF2EDE3, 0xE79B88, .serif, .ruled, .generous, .relaxed)
-    case .terminal:    Design(0xEDF5EC, 0x213B24, 0x296136, 0x121E17, 0xD2EBD5, 0x7BE096, .mono, .plain, .generous, .compact)
-    case .lavender:    Design(0xF4F0FC, 0x332D48, 0x655397, 0x282437, 0xEBE4F8, 0xC8B7EF, .round, .ruled, .normal, .relaxed)
-    case .coral:       Design(0xFFF1E9, 0x4A2D27, 0xA04430, 0x332320, 0xFFE4D9, 0xFFAF92, .round, .plain, .generous, .normal)
-    case .slate:       Design(0xE9EFF2, 0x23343B, 0x396271, 0x202A30, 0xE1EBEF, 0x96C4CC, .sans, .dots, .normal, .compact)
-    case .brass:       Design(0xF6F0D8, 0x3D3521, 0x755514, 0x2B291F, 0xF2E7CA, 0xDBBC71, .mono, .ruled, .normal, .compact)
-    case .glacier:     Design(0xECF9FB, 0x193741, 0x17677B, 0x192D38, 0xDDF3FA, 0x8AD9ED, .sans, .grid, .normal, .relaxed)
+    case .halo:
+      Design(0xF8F8FF, 0x1B2040, 0x5244C4, 0x007275, 0x12142C, 0xF4F2FF, 0xB6A6FF, 0x5BE0D5,
+             .sky, .soft, 27, .round, .plain, .normal, .relaxed)
+    case .dusk:
+      Design(0xFFF3E7, 0x402320, 0xA33F15, 0x763979, 0x2C1922, 0xFFE9DF, 0xFF9C64, 0xF6A5DF,
+             .sun, .arch, 23, .serif, .plain, .normal, .relaxed)
+    case .fjord:
+      Design(0xEAF9F9, 0x102F36, 0x005F5F, 0x55479F, 0x09252F, 0xD9FFFA, 0x54EDD0, 0xBAA3FF,
+             .sky, .facet, 18, .sans, .dots, .generous, .normal)
+    case .koi:
+      Design(0xFFF7EF, 0x42232B, 0xB12D31, 0x00635C, 0x18272A, 0xFFF1E4, 0xFF9485, 0x63E6CD,
+             .sea, .pebble, 29, .round, .plain, .normal, .relaxed)
+    case .manuscript:
+      Design(0xFFF6DE, 0x302419, 0x814119, 0x364D87, 0x272019, 0xF4E5C7, 0xFFC478, 0x9AB9FF,
+             .print, .book, 15, .serif, .margin, .compact, .relaxed)
+    case .blueprint:
+      Design(0xEAF4FF, 0x0A2A51, 0x07539F, 0x854108, 0x09264E, 0xDEF3FF, 0x5EE3FF, 0xFFB051,
+             .tools, .cut, 12, .mono, .grid, .generous, .compact)
+    case .field:
+      Design(0xECF4DF, 0x21371A, 0x325F23, 0x914501, 0x1B291B, 0xE4F6D4, 0xA1DD6B, 0xFAC16B,
+             .plant, .book, 17, .serif, .dots, .normal, .normal)
+    case .graphite:
+      Design(0xF3F3F1, 0x1A1D21, 0x343D4B, 0x96401F, 0x1A1D20, 0xEDF0F2, 0xCDD4D9, 0xFFAA73,
+             .tools, .facet, 15, .sans, .plain, .normal, .compact)
+    case .sakura:
+      Design(0xFFF3F6, 0x522639, 0xA22A5A, 0x1B695E, 0x341A2B, 0xFFE9F0, 0xFF93BE, 0x64DFC9,
+             .plant, .soft, 28, .round, .plain, .normal, .relaxed)
+    case .marine:
+      Design(0xEDF9F7, 0x113C47, 0x005972, 0x99412A, 0x0B293A, 0xE1FBFF, 0x6FDFFD, 0xFFA690,
+             .sea, .book, 19, .mono, .ruled, .generous, .normal)
+    case .espresso:
+      Design(0xF9ECDC, 0x372116, 0x793E1C, 0x53512B, 0x261811, 0xFEE6CD, 0xF8AB76, 0xC4D987,
+             .sun, .book, 21, .serif, .margin, .normal, .compact)
+    case .nord:
+      Design(0xF0F4FB, 0x233147, 0x3A5682, 0x00626D, 0x242D40, 0xE8F4FF, 0x98C5F7, 0x69E7E2,
+             .sky, .facet, 20, .sans, .plain, .generous, .normal)
+    case .arcade:
+      Design(0xF6EFFF, 0x351455, 0x8026B6, 0x006260, 0x1E1033, 0xF8EAFF, 0xF399FF, 0x56F0CF,
+             .play, .cut, 12, .mono, .crosses, .normal, .normal)
+    case .citrus:
+      Design(0xFFF8D9, 0x353312, 0x875100, 0x3A621B, 0x29250D, 0xFFF5C2, 0xFDD84D, 0xADF685,
+             .sun, .soft, 30, .round, .dots, .compact, .relaxed)
+    case .mulberry:
+      Design(0xF9EEF4, 0x461933, 0x892358, 0x483989, 0x31132E, 0xFFE4F3, 0xFF8BC5, 0xC2A6FF,
+             .print, .arch, 24, .serif, .plain, .compact, .normal)
+    case .desert:
+      Design(0xFBF0D5, 0x432B1B, 0x934510, 0x126065, 0x322016, 0xFCEACC, 0xF8B062, 0x60D5CE,
+             .sun, .facet, 19, .sans, .crosses, .generous, .normal)
+    case .alpine:
+      Design(0xE9F6F1, 0x11322C, 0x0A6043, 0x254DA0, 0x0D2B25, 0xDCFFF6, 0x73E4AB, 0x92C1FF,
+             .plant, .facet, 17, .sans, .plain, .compact, .relaxed)
+    case .letterpress:
+      Design(0xFFFAF1, 0x211D20, 0x9A2626, 0x244A70, 0x252122, 0xFFF5E3, 0xFF9585, 0x95C4F7,
+             .print, .book, 11, .serif, .ruled, .generous, .relaxed)
+    case .terminal:
+      Design(0xECFAEC, 0x0D341D, 0x13612D, 0x36589E, 0x0D1C14, 0xD8F9DC, 0x68FF8D, 0x73CEFF,
+             .play, .cut, 10, .mono, .plain, .generous, .compact)
+    case .lavender:
+      Design(0xF6F2FF, 0x302349, 0x67459F, 0x8A305B, 0x251D3A, 0xEFE9FF, 0xBEA7FF, 0xF3A5D5,
+             .play, .pebble, 27, .round, .ruled, .normal, .relaxed)
+    case .coral:
+      Design(0xFFF0E6, 0x50231E, 0xA43422, 0x00665D, 0x331F25, 0xFFECE0, 0xFF9D7A, 0x71E9D7,
+             .sea, .pebble, 26, .round, .plain, .generous, .normal)
+    case .slate:
+      Design(0xEEF3F6, 0x162C37, 0x325369, 0x654E8E, 0x192630, 0xE9F5FF, 0xA6DAED, 0xC6ACFF,
+             .tools, .facet, 16, .sans, .dots, .normal, .compact)
+    case .brass:
+      Design(0xFAF2D7, 0x352D12, 0x71500B, 0x894332, 0x282215, 0xFFF1B9, 0xF4C259, 0xFFA58A,
+             .play, .arch, 16, .mono, .staff, .normal, .normal)
+    case .glacier:
+      Design(0xEAF9FF, 0x14364C, 0x11527C, 0x3F4EAA, 0x0D2235, 0xE5F8FF, 0x90E9FF, 0xB2BEFF,
+             .sea, .facet, 14, .sans, .isometric, .normal, .relaxed)
+    case .observatory:
+      Design(0xF8F4FF, 0x29233F, 0x6636AD, 0x915117, 0x181329, 0xF9EFFF, 0xC3A7FF, 0xF6C273,
+             .sky, .arch, 22, .serif, .stars, .normal, .relaxed)
+    case .herbarium:
+      Design(0xF5F5DE, 0x22341B, 0x415E28, 0x903657, 0x212818, 0xF3F6D0, 0xBADD72, 0xF9A5C0,
+             .plant, .book, 20, .serif, .margin, .compact, .relaxed)
+    case .drafting:
+      Design(0xEEF8F8, 0x123446, 0x0A5265, 0x914518, 0x102B31, 0xD9F5F3, 0x60DDDC, 0xF9B276,
+             .tools, .cut, 13, .mono, .isometric, .generous, .compact)
+    case .zine:
+      Design(0xFFF0DA, 0x291A20, 0xAC2C1F, 0x3237A1, 0x281825, 0xFFF0D4, 0xFF8172, 0xA9ADFF,
+             .print, .cut, 12, .round, .crosses, .generous, .relaxed)
     }
   }
 }
