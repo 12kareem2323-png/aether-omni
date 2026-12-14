@@ -97,6 +97,8 @@ final class NotesSession: ObservableObject {
   var storageCandidate: URL?
   @Published var showingStorage = false
   @Published var showingChatStudy = false
+  @Published var emblems = EmblemLibrary()
+  @Published var emblemTarget: EmblemTarget?
   @Published var linkedFolderPaths = Set(LinkedNotebook.all().map(\.path))
   private var linkRefresh: Task<Void, Never>?
   @Published var externalRevision: URL?
@@ -766,6 +768,8 @@ final class NotesSession: ObservableObject {
     semanticNotebook = semanticSuggestions ? SemanticNotebook(vault: root, resources: modelResources) : nil
     navigation = WorkspaceNavigation()
     recentPaths = recentsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? []
+    emblemTarget = nil
+    emblems = EmblemLibrary(vault: root)
     vaultStyle = VaultStyle.load(for: root)
     openPages = []
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
@@ -1075,6 +1079,7 @@ final class NotesSession: ObservableObject {
         guard CatalogFileStamp(url) == stamp else { throw NoteFileError.changed }
       }
       let receipt = try VaultBin.store(page, in: vault, expected: expected, starred: pins.contains(url.path))
+      emblems.move(url, to: VaultBin.file(receipt, in: vault))
       pendingLinks.remove(url)
       waitingForLinks[url] = nil
       linkJobs.removeValue(forKey: url)?.cancel()
@@ -1101,6 +1106,7 @@ final class NotesSession: ObservableObject {
     guard let vault else { throw NoteFileError.outsideVault }
     if open && !save() { return }
     let url = try VaultBin.restore(receipt, in: vault)
+    emblems.move(VaultBin.file(receipt, in: vault), to: url)
     indexNewPage(url)
     if receipt.starred && !pins.contains(url.path) { togglePin(url) }
     if undoDeletion?.id == receipt.id { undoDeletion = nil }

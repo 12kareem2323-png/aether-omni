@@ -218,6 +218,9 @@ private struct NotesWorkspace: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { session.reviewExternalChanges() }
     }
+    .sheet(item: $session.emblemTarget) { target in
+      EmblemPicker(session: session, target: target).environment(\.noteTheme, session.vaultStyle.theme)
+    }
     .sheet(isPresented: $session.showingChatStudy) {
       ChatGPTStudySheet(session: session).environment(\.noteTheme, session.vaultStyle.theme)
     }
@@ -289,7 +292,6 @@ private struct NotesWorkspace: View {
           .help("New Note (⌘N)")
           .disabled(session.vault == nil)
         if let note = session.note {
-          Button("Ask ChatGPT…", systemImage: WorkspaceCommand.chatStudy.symbol) { session.showingChatStudy = true }
           Button("Mind map", systemImage: "point.3.connected.trianglepath.dotted") { session.showingMindMap = true }
             .help("Compare related notes (⌥⌘M)")
           Button("Class session", systemImage: "waveform") { session.showingLecture = true }
@@ -308,6 +310,8 @@ private struct NotesWorkspace: View {
             }.help("Insert, Format, Style and Info (⌥⌘I)")
           }
           Menu("Page actions", systemImage: "ellipsis.circle") {
+            ChangeEmblemButton(session: session, url: note)
+            Button("Ask ChatGPT…", systemImage: WorkspaceCommand.chatStudy.symbol) { session.showingChatStudy = true }
             Button("Export Web Page…", systemImage: "square.and.arrow.up") { session.previewWebPage() }
             Button("Show Folder Library", systemImage: "folder") { session.showFolder(session.folder) }
             Button(VaultTool.tables.label, systemImage: VaultTool.tables.symbol) { session.vaultTool = .tables }
@@ -385,6 +389,8 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .emblem:
+      if let note = session.note { session.emblemTarget = EmblemTarget(id: note, folder: false) }
     case .chatStudy: session.showingChatStudy = true
     case .storage: session.showingStorage = true
     case .web(let engine, let text): session.openResearch(.init(engine: engine, query: text))
@@ -479,8 +485,11 @@ private struct NotesWorkspace: View {
               Button {
                 session.openLinkedPage(page.url)
               } label: {
-                Label(page.title, systemImage: "star.fill").lineLimit(1)
+                Label { Text(page.title).lineLimit(1) } icon: {
+                  EmblemMark(icon: session.emblems[page.url], fallback: "star.fill", look: look)
+                }
               }.buttonStyle(.plain)
+                .contextMenu { ChangeEmblemButton(session: session, url: page.url) }
             }
           } header: { sidebarTitle("Starred", look: look) }
         }
@@ -488,9 +497,12 @@ private struct NotesWorkspace: View {
           Section {
             ForEach(session.recentNotes) { page in
               Button { session.openLinkedPage(page.url) } label: {
-                Label(page.title, systemImage: page.url == session.note ? "doc.text.fill" : look.icon("doc.text"))
+                Label { Text(page.title) } icon: {
+                  EmblemMark(icon: session.emblems[page.url], fallback: page.url == session.note ? "doc.text.fill" : look.icon("doc.text"), look: look)
+                }
                   .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
               }.buttonStyle(.plain).help(session.relativePath(page))
+                .contextMenu { ChangeEmblemButton(session: session, url: page.url) }
             }
           } header: { sidebarTitle("Recent Notes", look: look) }
         }
@@ -507,10 +519,11 @@ private struct NotesWorkspace: View {
                     .font(.caption).foregroundStyle(look.ink.opacity(0.64)).monospacedDigit()
                 }
               } icon: {
-                Image(systemName: look.icon("folder.fill"))
+                EmblemMark(icon: session.emblems[entry.folder.url], fallback: look.icon("folder.fill"), look: look)
                   .foregroundStyle(look.preset == nil ? FolderAccent.color(for: entry.folder, in: session.catalog.folders) : look.contrasting)
               }
               .tag(entry.folder.url)
+              .contextMenu { ChangeEmblemButton(session: session, url: entry.folder.url, folder: true) }
             }
           }
         } header: { sidebarTitle("Folders", look: look) }

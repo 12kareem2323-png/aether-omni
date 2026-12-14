@@ -128,7 +128,16 @@ struct WritingInspector: View {
     return VStack(alignment: .leading, spacing: 14) {
       let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
       VStack(alignment: .leading, spacing: 7) {
-        Text(session.vaultStyle.theme?.emblem ?? "📓").font(.title2)
+        Button {
+          session.emblemTarget = EmblemTarget(id: note, folder: false)
+        } label: {
+          HStack(spacing: 7) {
+            if let emblem = session.emblems[note] {
+              EmblemMark(icon: emblem, fallback: "doc.text", look: look).font(.title2)
+            } else { Text(session.vaultStyle.theme?.emblem ?? "📓").font(.title2) }
+            Text("Change icon").font(.caption.weight(.medium)).opacity(0.8)
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Change note icon")
         Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold))
           .lineLimit(2).padding(.trailing, 50)
       }

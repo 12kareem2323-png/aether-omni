@@ -157,7 +157,9 @@ struct LibraryBrowser: View {
   private var title: some View {
     HStack(spacing: 13) {
       Group {
-        if session.folder == nil && session.vaultStyle.theme == nil {
+        if let folder = session.folder, let emblem = session.emblems[folder] {
+          EmblemMark(icon: emblem, fallback: look.icon("folder.fill"), look: look)
+        } else if session.folder == nil && session.vaultStyle.theme == nil {
           Image(systemName: look.icon("books.vertical")).symbolRenderingMode(.hierarchical)
         } else if let emblem = session.vaultStyle.theme?.emblem { Text(emblem) }
         else { Image(systemName: session.folder == nil ? "books.vertical.fill" : "folder.fill").symbolRenderingMode(.hierarchical) }
@@ -239,7 +241,8 @@ struct LibraryBrowser: View {
       session.showFolder(folder.url)
     } label: {
       HStack(alignment: .center, spacing: 10) {
-        Image(systemName: look.icon("folder.fill")).foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
+        EmblemMark(icon: session.emblems[folder.url], fallback: look.icon("folder.fill"), look: look)
+          .foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
           .symbolRenderingMode(.hierarchical)
           .frame(width: 33, height: 33)
           .background(tint.opacity(0.14), in: look.tile(10))
@@ -253,6 +256,7 @@ struct LibraryBrowser: View {
       .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
     }
     .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09))).help(folder.title)
+    .contextMenu { ChangeEmblemButton(session: session, url: folder.url, folder: true) }
   }
 
   private func noteButton(_ note: NoteFile) -> some View {
@@ -262,7 +266,8 @@ struct LibraryBrowser: View {
       if useCards {
         VStack(alignment: .leading, spacing: 10) {
           HStack(spacing: 6) {
-            Image(systemName: look.icon("doc.text")).font(.system(size: 13, weight: .medium))
+            EmblemMark(icon: session.emblems[note.url], fallback: look.icon("doc.text"), look: look)
+              .font(.system(size: session.emblems[note.url] == nil ? 13 : 16, weight: .medium))
               .frame(width: 25, height: 25).background(tint.opacity(0.10), in: look.tile(9))
             Text(note.url.deletingLastPathComponent().lastPathComponent).lineLimit(1).truncationMode(.middle)
             if session.pins.contains(note.url.path) {
@@ -295,7 +300,7 @@ struct LibraryBrowser: View {
         .multilineTextAlignment(.leading)
       } else {
         HStack {
-          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : look.icon("doc.text"))
+          EmblemMark(icon: session.emblems[note.url], fallback: session.pins.contains(note.url.path) ? "star.fill" : look.icon("doc.text"), look: look)
             .foregroundStyle(session.vaultStyle.effectiveAccent)
           VStack(alignment: .leading, spacing: 2) {
             Text(note.title).font(.subheadline.weight(.medium)).lineLimit(1)
@@ -323,6 +328,7 @@ struct LibraryBrowser: View {
     }
     .contextMenu {
       Button("Preview note", systemImage: "eye") { session.previewNote = note }
+      ChangeEmblemButton(session: session, url: note.url)
       Button(
         session.pins.contains(note.url.path) ? "Unstar Document" : "Star Document",
         systemImage: "star"

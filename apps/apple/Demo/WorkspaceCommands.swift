@@ -4,14 +4,14 @@ enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Command
 
 enum WorkspaceCommand: Hashable {
   case web(ResearchEngine, String)
-  case storage, chatStudy, exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
+  case emblem, storage, chatStudy, exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
     var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .web(.google, ""), .tasks, .themed]
     if session.note != nil {
-      items += [.recording, .mindMap, .connect, .star, .focus, .source, .exportPage]
+      items += [.recording, .mindMap, .connect, .star, .focus, .source, .emblem, .exportPage]
       if !session.isEditing { items.append(.recap) }
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
@@ -24,6 +24,7 @@ enum WorkspaceCommand: Hashable {
 
   @MainActor func label(in session: NotesSession) -> String {
     switch self {
+    case .emblem: "Change Note Icon"
     case .chatStudy: "Ask ChatGPT"
     case .storage: "Linked Folders"
     case .web(let provider, let term): term.isEmpty ? "Research in Aether" : provider.rawValue + " • “" + term + "”"
@@ -53,6 +54,7 @@ enum WorkspaceCommand: Hashable {
 
   var symbol: String {
     switch self {
+    case .emblem: "face.smiling"
     case .chatStudy: "bubble.left.and.text.bubble.right.fill"
     case .storage: "externaldrive.badge.icloud"
     case .web(let provider, _): provider.symbol
@@ -141,6 +143,7 @@ enum WorkspaceCommand: Hashable {
 
   var searchTerms: String {
     switch self {
+    case .emblem: "emoji custom icons symbol page badge emblem personalise"
     case .chatStudy: "chat gpt codex openai connect account study guide quiz compare selected notes online"
     case .storage: "google drive onedrive one drive icloud dropbox cloud storage sync open copy vault"
     case .web: "research web browser google webkit wikipedia scholar internet sources"

@@ -92,7 +92,9 @@ struct WritingDesk: View {
                   ?? page.deletingPathExtension().lastPathComponent
                 HStack(spacing: 5) {
                   Button { session.openLinkedPage(page) } label: {
-                    Label(title, systemImage: session.vaultStyle.look.icon("doc.text")).lineLimit(1).frame(maxWidth: 170)
+                    Label { Text(title) } icon: {
+                      EmblemMark(icon: session.emblems[page], fallback: session.vaultStyle.look.icon("doc.text"), look: session.vaultStyle.look)
+                    }.lineLimit(1).frame(maxWidth: 170)
                   }.buttonStyle(.plain).help(page.path)
                   Button("Close \(title)", systemImage: "xmark") { session.closePage(page) }
                     .labelStyle(.iconOnly).font(.caption2).buttonStyle(.plain)
@@ -104,6 +106,7 @@ struct WritingDesk: View {
                       .matchedGeometryEffect(id: "selectedPage", in: selectionMotion)
                   }
                 }
+                .contextMenu { ChangeEmblemButton(session: session, url: page) }
                 .id(page)
               }
             }.animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.15), value: note)

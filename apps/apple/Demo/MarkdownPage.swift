@@ -109,7 +109,7 @@ struct MarkdownPage: View {
         HStack {
           ViewThatFits(in: .horizontal) {
             pageHeader
-            Image(systemName: "note.text").foregroundStyle(session.vaultStyle.effectiveAccent)
+            pageIcon
           }
           writingControls
           if active != nil && selection.length > 0 && !isComposing {
@@ -255,8 +255,21 @@ struct MarkdownPage: View {
   }
 
   private var pageHeader: some View {
-    Label(note.deletingLastPathComponent().lastPathComponent, systemImage: "folder")
-      .font(.caption.weight(.medium)).lineLimit(1).foregroundStyle(.secondary)
+    HStack(spacing: 7) {
+      pageIcon
+      Text(verbatim: note.deletingLastPathComponent().lastPathComponent)
+        .font(.caption.weight(.medium)).lineLimit(1).foregroundStyle(.secondary)
+    }
+  }
+
+  private var pageIcon: some View {
+    Button { session.emblemTarget = EmblemTarget(id: note, folder: false) } label: {
+      EmblemMark(icon: session.emblems[note], fallback: session.vaultStyle.look.icon("doc.text"), look: session.vaultStyle.look)
+        .font(.system(size: session.emblems[note] == nil ? 13 : 18, weight: .medium))
+        .foregroundStyle(session.vaultStyle.effectiveAccent).frame(width: 27, height: 26)
+        .background(session.vaultStyle.effectiveAccent.opacity(0.11), in: session.vaultStyle.look.tile(9))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).help("Choose an emoji or symbol").accessibilityLabel("Change note icon")
   }
 
   private var writingControls: some View {
