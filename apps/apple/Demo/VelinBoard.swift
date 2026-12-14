@@ -17,9 +17,24 @@ enum VelinBoardLink {
         return file
     }
 
-    static func create(in vault: URL, beside note: URL) throws -> String {
+    static func create(in vault: URL, beside note: URL, title: String? = nil, theme: NoteTheme? = nil,
+                       dark: Bool = false) throws -> String {
         let file = try newFile(in: vault, beside: note)
-        try VelinLinked.create(at: file, title: note.deletingPathExtension().lastPathComponent + " · Whiteboard")
+        let paper: VelinLinked.Paper
+        if theme == .blueprint { paper = .blueprint }
+        else if dark { paper = .dark }
+        else {
+            switch theme?.design.ruling {
+            case .plain: paper = .blank
+            case .ruled, .margin, .staff: paper = .lines
+            case .dots, .crosses, .stars: paper = .dots
+            case .isometric: paper = .isometric
+            case .grid, nil: paper = .grid
+            }
+        }
+        let name = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let label = name.isEmpty ? note.deletingPathExtension().lastPathComponent : String(name.prefix(100))
+        try VelinLinked.create(at: file, title: label + " · Whiteboard", paper: paper)
         return token(file, beside: note)
     }
 
@@ -84,15 +99,27 @@ struct VelinBoardEmbed: View {
     let url: URL
     @State private var openError: String?
     @State private var expanded = false
+    @Environment(\.noteTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
+        let look = StudioLook(preset: theme)
         VStack(alignment: .trailing, spacing: 0) {
-            VelinLinked.editor(at: url, compact: true).frame(height: expanded ? 495 : 295)
+            VelinLinked.editor(at: url, compact: true)
+                .frame(height: expanded ? 554 : 338).clipped()
             Divider()
+            if let openError { Text(openError).font(.caption).foregroundStyle(.red).padding(.horizontal) }
             HStack {
-                if let openError { Text(openError).font(.caption).foregroundStyle(.secondary) }
-                Button(expanded ? "Compact board" : "Expand board", systemImage: "arrow.up.left.and.arrow.down.right") { expanded.toggle() }.buttonStyle(.borderless).font(.caption)
-                Spacer()
+                Button(expanded ? "Compact board" : "Expand board",
+                       systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                    withAnimation(reduced ? nil : .smooth(duration: 0.31)) { expanded.toggle() }
+                }.buttonStyle(.borderless).font(.caption)
+                Spacer(minLength: 4)
+                ViewThatFits(in: .horizontal) {
+                    Text("⌥ Scroll to pan  ·  Pinch to zoom").font(.caption).fixedSize().foregroundStyle(.secondary)
+                    EmptyView()
+                }
+                Spacer(minLength: 4)
                 Button("Open in Velin", systemImage: "arrow.up.right.square") {
                     let companion = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Velin Linked Boards.app")
                     let configuration = NSWorkspace.OpenConfiguration()
@@ -102,8 +129,9 @@ struct VelinBoardEmbed: View {
                 }.buttonStyle(.borderless).font(.caption)
             }.padding(.vertical, 6).padding(.horizontal, 10)
         }
-        .background(.background, in: RoundedRectangle(cornerRadius: 10))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator).allowsHitTesting(false) }
+        .background(look.paper, in: look.tile(19))
+        .clipShape(look.tile(19))
+        .overlay { look.tile(19).strokeBorder(look.accent.opacity(0.24)).allowsHitTesting(false) }
+        .shadow(color: look.accent.opacity(0.07), radius: 8, y: 3)
     }
 }

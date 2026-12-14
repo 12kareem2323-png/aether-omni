@@ -1,12 +1,77 @@
-import Foundation
+import AppKit
 
 @main
 enum LinkedBoardCheck {
-    static func main() throws {
+    @MainActor
+    private static func checkStudio(in temp: URL) throws {
+        let drawing = temp.appendingPathComponent("Dusk.engboard")
+        try VelinLinked.create(at: drawing, title: "Dusk", paper: .dark)
+        var board = try BoardFile.read(from: drawing)
+        precondition(board.background == .dark)
+        board.elements = [DrawingElement(kind: .line, points: [InkPoint(x: 35, y: 18), InkPoint(x: 131, y: 48)])]
+        let session = DrawingSession(board: board, storesPreferences: false)
+        let viewport = CGSize(width: 640, height: 292)
+        let paper = CGRect(x: 0, y: 0, width: board.width, height: board.height)
+        precondition(LinkedViewport.fitting(paper, in: .zero) == nil)
+        for width in [288.0, 640, 1290] {
+            for height in [212.0, 410, 1000] {
+                let canvas = CGSize(width: width, height: height)
+                let view = LinkedViewport.fitting(paper, in: canvas)!
+                precondition(view.zoom * paper.width <= width + 0.01 && view.zoom * paper.height <= height + 0.01)
+                let centre = view.centre(in: canvas)
+                precondition(abs(centre.x - paper.midX) < 0.001 && abs(centre.y - paper.midY) < 0.001)
+                let close = view.zoomed(to: 1.4, in: canvas).centre(in: canvas)
+                precondition(abs(close.x - centre.x) < 0.001 && abs(close.y - centre.y) < 0.001)
+            }
+        }
+        for stencil in BoardStencil.allCases {
+            stencil.insert(into: session, viewport: viewport)
+            let after = session.board.elements
+            precondition(after.count > 1 && after[0] == board.elements[0])
+            precondition(session.selectedIDs == Set(after.dropFirst().map(\.id)))
+            precondition(Set(after.map(\.id)).count == after.count)
+            let persisted = try BoardFile.decode(BoardFile.encode(session.board))
+            precondition(persisted.elements == after)
+            session.undo()
+            precondition(session.board.elements == board.elements)
+            session.redo()
+            precondition(session.board.elements == after)
+            session.undo()
+        }
+        let square = DrawingSession(board: Board(), storesPreferences: false)
+        BoardStencil.axes.insert(into: square, viewport: viewport)
+        for line in square.board.elements where line.kind == .line {
+            let x = (line.points[0].x + line.points[1].x) / 2
+            let y = (line.points[0].y + line.points[1].y) / 2
+            precondition(abs(x / 30 - (x / 30).rounded()) < 0.0001 && abs(y / 30 - (y / 30).rounded()) < 0.0001)
+        }
+        var clip = board
+        clip.elements.append(.init(kind: .rectangle, points: [InkPoint(x: -100, y: -25), InkPoint(x: 140, y: 180)],
+                                   color: .red, width: 7, rotation: 30))
+        let bounds = LinkedViewport.drawing(clip)
+        precondition(bounds.minX < -100 && bounds.minY < -25)
+        let data = try BoardSnapshot.png(clip)
+        guard let image = NSBitmapImageRep(data: data) else { fatalError("PNG unreadable") }
+        precondition(image.pixelsWide > 2400 && image.pixelsHigh > 1300 && image.pixelsWide <= 3840)
+        let before = session.board
+        let png = try BoardSnapshot.png(before)
+        let surface = NSBitmapImageRep(data: png)!
+        precondition(surface.pixelsWide == 2400 && surface.pixelsHigh >= 1300)
+        precondition(session.board == before)
+        if let path = ProcessInfo.processInfo.environment["AETHER_BOARD_STUDIO_PREVIEW"] {
+            var preview = board
+            preview.elements = BoardStencil.axes.components(at: .init(x: 600, y: 315), scale: 1.35)
+            try BoardSnapshot.png(preview).write(to: URL(fileURLWithPath: path))
+        }
+        print("Velin viewport, paper, four editable diagrams, undo/redo, out-of-sheet ink and PNG round trips passed.")
+    }
+
+    @MainActor static func main() throws {
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("VelinLinkedCheck-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: temp) }
+        try checkStudio(in: temp)
         let url = temp.appendingPathComponent("Test.engboard")
         try VelinLinked.create(at: url, title: "Synthetic drawing")
         let seed = try LinkedBoardFile.read(url)

@@ -83,5 +83,16 @@ for test in apps/apple/Demo/Tests/*Check.swift compatibility/obsidian/tests/*Che
   fi
   if "$scratch/$name" "$@"; then count=$((count+1)); else failures=$((failures+1)); fi
 done
+if [[ -z "${AETHER_CHECK_PATTERN:-}" || LinkedBoardCheck =~ $AETHER_CHECK_PATTERN ]]; then
+  echo "Checking LinkedBoardCheck"
+  velin=apps/apple/VelinBridge
+  if swiftc -parse-as-library -target "$(uname -m)-apple-macos15.0" -swift-version 5 -sdk "$sdk" \
+     -whole-module-optimization "$velin"/Upstream/*.swift "$velin"/LinkedBoard*.swift \
+     "$velin"/Tests/LinkedBoardCheck.swift -o "$scratch/LinkedBoardCheck" && "$scratch/LinkedBoardCheck"; then
+    count=$((count+1))
+  else
+    failures=$((failures+1))
+  fi
+fi
 echo "Mac checks passed $count, failed $failures, runtime skipped $skipped"
 [[ $failures -eq 0 && $count -gt 0 ]]

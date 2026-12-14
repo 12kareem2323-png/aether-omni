@@ -131,10 +131,26 @@ enum LinkedBoardFile {
 }
 
 public enum VelinLinked {
-    public static func create(at url: URL, title: String) throws {
+    public enum Paper {
+        case grid, dots, lines, blank, isometric, dark, blueprint
+        var kind: BackgroundKind {
+            switch self {
+            case .grid: return .grid
+            case .dots: return .dots
+            case .lines: return .lined
+            case .blank: return .plain
+            case .isometric: return .isometric
+            case .dark: return .dark
+            case .blueprint: return .blueprint
+            }
+        }
+    }
+
+    public static func create(at url: URL, title: String, paper: Paper = .grid) throws {
         try LinkedBoardFile.validateLocation(url)
         var board = Board()
         board.title = title
+        board.background = paper.kind
         board.width = 1200; board.height = 650
         let data = try BoardFile.encode(board)
         try data.write(to: url, options: .withoutOverwriting)

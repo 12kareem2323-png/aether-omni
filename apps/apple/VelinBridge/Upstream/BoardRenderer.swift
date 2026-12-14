@@ -45,7 +45,7 @@ enum BoardRenderer {
         let thin = dark ? NSColor.white.withAlphaComponent(0.13) : NSColor(srgbRed: 0.41, green: 0.57, blue: 0.67, alpha: 0.15)
         let strong = dark ? NSColor.white.withAlphaComponent(0.27) : NSColor(srgbRed: 0.30, green: 0.46, blue: 0.58, alpha: 0.24)
         switch board.background {
-        case .plain: break
+        case .plain, .dark: break
         case .lined:
             context.setStrokeColor(thin.cgColor); context.setLineWidth(0.8)
             for y in stride(from: spacing, through: board.height, by: spacing) {
@@ -88,7 +88,7 @@ enum BoardRenderer {
                 context.addLine(to: CGPoint(x: centre.x + cos(angle) * radius, y: centre.y + sin(angle) * radius))
             }
             context.strokePath()
-        case .grid, .graph, .engineering, .blueprint, .dark:
+        case .grid, .graph, .engineering, .blueprint:
             let graph = board.background == .graph
             let fineSpacing = graph ? max(3, spacing / 5) : spacing
             context.setStrokeColor(thin.cgColor); context.setLineWidth(graph ? 0.4 : 0.7)

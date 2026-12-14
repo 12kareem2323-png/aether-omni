@@ -13,3 +13,9 @@ Choose a version 2 `.excalidraw` JSON export in the board picker. The importer c
 The note contains a conversion report and a link to a byte-preserving copy of the source. The report counts skipped element types and describes appearance changes. Images, diamonds, frames and embedded web objects stay in the archived scene. If every visible item is unsupported, the importer reports the reason and creates no board. The editable board and the original are independent after conversion. An Obsidian drawing stored as a Markdown wrapper can be exported from Excalidraw to this JSON format.
 
 The reader is independently written against the [Excalidraw JSON schema](https://docs.excalidraw.com/docs/codebase/json-schema) and uses Velin's board codec. Each source and output has a 16 MiB limit. A scene can contain up to 10,000 elements, 100,000 converted points and a 30,000-point page extent. The file picker does not load plugin scripts or follow links in the scene.
+
+## Notebook controls
+
+The inline editor scrolls with the note. Hold Option while scrolling to move around a board, or pinch to zoom. The separate Velin window keeps direct scrolling. The percentage menu can fit the paper or the current drawing. Resizing a fitted sheet keeps it centred until you pan or zoom. These input changes are local to the copy of CanvasView in this project.
+
+New boards inherit an appropriate paper from the page at creation. A theme change leaves saved work alone. The drawing toolbar has four editable diagrams. A single undo removes a newly inserted diagram. The options menu also includes a ruler, protractor, selection order, and local PNG export. The bitmap includes off-sheet marks, has a longest edge of at most 3840 pixels and omits tool and selection overlays. BoardRenderer preserves plain dark paper on export.

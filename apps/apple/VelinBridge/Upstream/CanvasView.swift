@@ -20,13 +20,22 @@ enum TabletCoalescingScope {
 
 struct BoardCanvas: NSViewRepresentable {
     @ObservedObject var session: DrawingSession
-    func makeNSView(context: Context) -> EngineeringCanvasView { EngineeringCanvasView(session: session) }
-    func updateNSView(_ view: EngineeringCanvasView, context: Context) { view.update(session: session) }
+    var inline = false
+    func makeNSView(context: Context) -> EngineeringCanvasView {
+        let canvas = EngineeringCanvasView(session: session)
+        canvas.isInline = inline
+        return canvas
+    }
+    func updateNSView(_ view: EngineeringCanvasView, context: Context) {
+        view.isInline = inline
+        view.update(session: session)
+    }
 }
 
 @MainActor
 final class EngineeringCanvasView: NSView {
     var session: DrawingSession
+    var isInline = false
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     private var startPoint: CGPoint?
@@ -93,7 +102,6 @@ final class EngineeringCanvasView: NSView {
     private var hoverLocation: CGPoint?
     private var lastHoverSample: InkPoint?
     private var lastContactRawPressure: [Int: Double] = [:]
-    private var zoomAlreadyAnchored = false
     private var pointerTracking: NSTrackingArea?
     private var contextPopover: NSPopover?
     private var lastContextRequest = 0
@@ -201,12 +209,9 @@ final class EngineeringCanvasView: NSView {
             tabletContactDeviceID = nil; lastTabletSignature = nil
             installTabletActionHook()
         }
-        if !replacing, lastZoom > 0, lastZoom != session.zoom, session.cameraOffset == lastCamera, !zoomAlreadyAnchored {
-            let anchor = hoverLocation ?? CGPoint(x: bounds.midX, y: bounds.midY)
-            let world = CGPoint(x: lastCamera.x + anchor.x / lastZoom, y: lastCamera.y + anchor.y / lastZoom)
-            session.cameraOffset = CGPoint(x: world.x - anchor.x / session.zoom, y: world.y - anchor.y / session.zoom)
-        }
-        zoomAlreadyAnchored = false
+        // Aether supplies both scale and world origin when fitting the sheet.
+        // Pinch gestures already preserve the pointer location in magnify().
+        // Re-anchoring here would move the page and publish state mid-render.
         beginTabletCoalescingScope()
         updatePenHover()
         if lastContextRequest != session.contextMenuRequest {
@@ -679,7 +684,6 @@ final class EngineeringCanvasView: NSView {
             let world = CGPoint(x: session.cameraOffset.x + anchor.x / oldZoom, y: session.cameraOffset.y + anchor.y / oldZoom)
             session.performTabletAction(action)
             if session.zoom != oldZoom {
-                zoomAlreadyAnchored = true
                 session.cameraOffset = CGPoint(x: world.x - anchor.x / session.zoom, y: world.y - anchor.y / session.zoom)
                 updateMetalPreview(); updatePenHover(); needsDisplay = true
             }
@@ -757,13 +761,18 @@ final class EngineeringCanvasView: NSView {
         guard !rejectUnrelatedPointer else { return }
         let anchor = localPoint(event)
         let world = CGPoint(x: anchor.x / session.zoom + session.cameraOffset.x, y: anchor.y / session.zoom + session.cameraOffset.y)
-        zoomAlreadyAnchored = true
         session.zoom = min(16, max(0.05, session.zoom * (1 + event.magnification)))
         session.cameraOffset = CGPoint(x: world.x - anchor.x / session.zoom, y: world.y - anchor.y / session.zoom)
         updateMetalPreview(); needsDisplay = true
     }
     override func scrollWheel(with event: NSEvent) {
         guard !rejectUnrelatedPointer else { return }
+        // Scrolling over an inline board should carry on through the note.
+        // Option-scroll pans the board. The companion keeps direct panning.
+        if isInline && !event.modifierFlags.contains(.option) {
+            super.scrollWheel(with: event)
+            return
+        }
         session.cameraOffset.x -= event.scrollingDeltaX / session.zoom
         session.cameraOffset.y -= event.scrollingDeltaY / session.zoom
         updateMetalPreview(); needsDisplay = true

@@ -14,6 +14,7 @@ struct MarkdownPage: View {
   private var visibleDraft: String { line.content(of: draft) }
   @State private var namingTitle: Int?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.colorScheme) private var canvasScheme
   @State private var caret = ParagraphCaret()
   @State private var selection = NSRange(location: 0, length: 0)
   @State private var isComposing = false
@@ -848,7 +849,10 @@ struct MarkdownPage: View {
       guard let vault = session.vault else { return }
       do {
         if kind == .whiteboard {
-          commit(try VelinBoardLink.create(in: vault, beside: note), for: request)
+          let title = session.pageSnapshot.headings.first(where: { $0.source.hasPrefix("# ") })
+            .map { String($0.source.dropFirst(2)) } ?? session.title
+          commit(try VelinBoardLink.create(in: vault, beside: note, title: title, theme: session.vaultStyle.look.preset,
+                                           dark: canvasScheme == .dark), for: request)
           return
         }
         let panel = NSOpenPanel()

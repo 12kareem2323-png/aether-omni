@@ -152,76 +152,56 @@ private struct LinkedCanvas: View {
     let compact: Bool
     let disabled: Bool
     let ended: () -> Void
-    @State private var fitted = false
+    @State private var surface: CGSize = .zero
+    @State private var fitted: LinkedViewport?
+    @State private var waitingForFit = false
+
+    private func update(_ viewport: LinkedViewport, tracking: Bool) {
+        fitted = tracking ? viewport : nil
+        if session.zoom != viewport.zoom { session.zoom = viewport.zoom }
+        if session.cameraOffset != viewport.origin { session.cameraOffset = viewport.origin }
+    }
+
+    private func fit(_ drawing: Bool, in size: CGSize) {
+        let paper = CGRect(x: 0, y: 0, width: session.board.width, height: session.board.height)
+        let region = drawing ? LinkedViewport.drawing(session.board) : paper
+        guard let result = LinkedViewport.fitting(region, in: size) else { return }
+        update(result, tracking: !drawing)
+    }
+
+    private func resized(_ size: CGSize) {
+        guard size.width > 2, size.height > 2 else { return }
+        let first = surface == .zero
+        surface = size
+        if session.isInputActive { waitingForFit = true; return }
+        waitingForFit = false
+        let current = LinkedViewport(zoom: session.zoom, origin: session.cameraOffset)
+        if first || fitted == current { fit(false, in: size) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Label(session.board.title, systemImage: "pencil.and.outline").lineLimit(1)
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 4)
-                Button("Undo whiteboard edit", systemImage: "arrow.uturn.backward") { session.undo() }.labelStyle(.iconOnly)
-                    .disabled(!session.canUndo)
-                Button("Redo whiteboard edit", systemImage: "arrow.uturn.forward") { session.redo() }.labelStyle(.iconOnly)
-                    .disabled(!session.canRedo)
-            }.labelStyle(.titleAndIcon).padding(.horizontal, 10).padding(.top, 6)
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    Picker("Board tool", selection: $session.tool) {
-                        ForEach(DrawTool.allCases) { tool in Label(tool.rawValue, systemImage: tool.symbol).tag(tool) }
-                    }.labelsHidden().fixedSize().help("Drawing and selection tools")
-                    Menu {
-                        ForEach(PenKind.allCases) { pen in
-                            Button(pen.name, systemImage: pen.symbol) { session.tool = .ink; session.pen = pen }
-                        }
-                    } label: { Label(session.pen.name, systemImage: session.pen.symbol) }
-                    .help("Choose a brush").accessibilityLabel("Brush: " + session.pen.name)
-                    Menu {
-                        let names = ["Graphite", "Blue", "Teal", "Red", "Amber", "Violet"]
-                        ForEach(InkColor.palette.indices, id: \.self) { i in
-                            Button(names[i]) { session.color = InkColor.palette[i] }
-                        }
-                    } label: { Image(systemName:"circle.fill").foregroundStyle(session.color.swift) }
-                    .accessibilityLabel("Ink colour")
-                    Menu {
-                        ForEach([2, 5, 9, 16], id: \.self) { width in
-                            Button("\(width) pt") {
-                                var brush = session.brushSettings
-                                let ratio = brush.minWidth / max(0.15, brush.maxWidth)
-                                brush.maxWidth = Double(width); brush.minWidth = max(0.15, Double(width) * ratio)
-                                session.brushSettings = brush
-                            }
-                        }
-                    } label: { Image(systemName: "lineweight") }.accessibilityLabel("Stroke width")
-                    Menu {
-                        Picker("Paper", selection: Binding(get: { session.board.background }, set: { paper in
-                            guard paper != session.board.background else { return }
-                            session.checkpoint(); session.board.background = paper; session.changed()
-                        })) {
-                            ForEach(BackgroundKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                        Toggle("Snap to grid", isOn: $session.snap)
-                        Toggle("Recognise shapes", isOn: $session.autoShape)
-                        Toggle("Fill shapes", isOn: $session.fillShapes)
-                        Divider()
-                        Button("Duplicate selection") { session.duplicateSelection() }.disabled(session.selectedIDs.isEmpty)
-                    } label: { Image(systemName:"slider.horizontal.3") }.accessibilityLabel("Board options")
-                }.menuStyle(.borderlessButton).controlSize(.small).fixedSize().padding(.horizontal, 10).padding(.vertical, 6)
-            }.scrollIndicators(.hidden)
+            LinkedBoardDock(session: session, size: surface, update: update) { drawing in
+                fit(drawing, in: surface)
+            }
             Divider()
             GeometryReader { geometry in
-                BoardCanvas(session: session)
+                BoardCanvas(session: session, inline: compact)
                     .accessibilityLabel("Velin drawing canvas")
-                    .onAppear {
-                        guard !fitted, geometry.size.width > 1, geometry.size.height > 1 else { return }
-                        session.zoom = max(0.05, min(geometry.size.width / session.board.width, geometry.size.height / session.board.height))
-                        session.cameraOffset = .zero
-                        fitted = true
-                    }
-            }
+                    .accessibilityHint(compact ? "Scroll through the note. Option-scroll to pan. Pinch to zoom." : "Scroll to pan. Pinch to zoom.")
+                    .onChange(of: geometry.size, initial: true) { _, size in resized(size) }
+            }.clipped()
         }
         .disabled(disabled)
-        .onChange(of: session.isInputActive) { _, active in if !active { ended() } }
+        .onChange(of: session.isInputActive) { _, active in
+            if !active {
+                if waitingForFit { resized(surface) }
+                ended()
+            }
+        }
+        .alert("Whiteboard", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+            Button("OK") { session.error = nil }
+        } message: { Text(session.error ?? "") }
     }
 }
 
