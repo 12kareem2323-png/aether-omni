@@ -7,6 +7,10 @@ struct VaultSearchPanel: View {
   @Environment(\.dismiss) private var dismiss
   @FocusState private var focused: Bool
   @State private var selected = 0
+  @State private var question: String?
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  private var term: String { model.query.trimmingCharacters(in: .whitespacesAndNewlines) }
+  private var look: StudioLook { session.vaultStyle.look }
   @State private var classSearch = ClassSearch()
   @State private var matches = [ClassMatch]()
   @State private var revision = 0
@@ -49,14 +53,17 @@ struct VaultSearchPanel: View {
 
       HStack(spacing: 10) {
         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-        TextField("Find a phrase in notes, speech or scripts", text: $model.query)
+        TextField("Search your notes or write a question", text: $model.query)
           .disabled(isOpening)
           .textFieldStyle(.plain)
           .font(.title3)
           .focused($focused)
           .accessibilityLabel("Search notes and classes")
           .help("Find words and phrases inside notes. Use arrow keys to choose a result.")
-          .onSubmit { openSelected() }
+          .onSubmit {
+            if question != nil || term.hasSuffix("?") && hasQuery { ask() }
+            else { openSelected() }
+          }
           .onKeyPress(.upArrow) {
             moveSelection(-1)
             return .handled
@@ -71,7 +78,10 @@ struct VaultSearchPanel: View {
         }
       }
       .padding(10)
-      .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+      .background(look.paper.opacity(0.82), in: look.tile(14))
+      .overlay { look.tile(14).strokeBorder(look.accent.opacity(focused ? 0.54 : 0.14)) }
+
+      searchActions
 
       if let message = openError ?? model.error {
         Label(message, systemImage: "exclamationmark.triangle")
@@ -81,12 +91,25 @@ struct VaultSearchPanel: View {
           .accessibilityLabel("Search error: " + message)
       }
 
-      results
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      Group {
+        if let question, let vault = session.vault {
+          StudySearchResults(question: question,
+            search: StudySearch(vault: vault, notes: session.catalog.notes, worker: model.worker,
+              classes: classSearch, notebook: session.semanticSuggestions ? session.semanticNotebook : nil,
+              writing: scope != .classes, recordings: scope != .notes),
+            ready: (ready || scope == .notes) && !model.isIndexing,
+            open: openStudySource, continueInTutor: { handoff(.tutor(question)) })
+            .id(question)
+            .transition(reduced ? .identity : .opacity)
+        } else { results }
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
       Divider()
       HStack(spacing: 12) {
-        if model.isIndexing {
+        if question != nil {
+          Button("Back to results", systemImage: "chevron.left") { question = nil; focused = true }
+            .buttonStyle(.borderless)
+        } else if model.isIndexing {
           ProgressView().controlSize(.small)
           Text("Updating index…").font(.caption).foregroundStyle(.secondary)
         } else {
@@ -112,7 +135,8 @@ struct VaultSearchPanel: View {
       }
     }
     .padding(18)
-    .frame(minWidth: 440, idealWidth: 596, maxWidth: 770, minHeight: 348, idealHeight: 482, maxHeight: 670)
+    .frame(minWidth: 460, idealWidth: 634, maxWidth: 810, minHeight: 390, idealHeight: 546, maxHeight: 700)
+    .animation(reduced ? nil : .snappy(duration: 0.20), value: question != nil)
     .background { WorkspaceBackdrop() }
     .task(id: Inventory(stamp: session.catalogRevision, revision: revision)) {
       ready = false
@@ -122,7 +146,9 @@ struct VaultSearchPanel: View {
         try await classSearch.discover(session.catalog.notes, vault: vault)
         guard !Task.isCancelled else { return }
         ready = true
-      } catch is CancellationError { } catch { openError = error.localizedDescription }
+      } catch is CancellationError { } catch {
+        if !Task.isCancelled { ready = true; openError = error.localizedDescription }
+      }
     }
     .task(id: Request(term: model.query, enabled: ready && scope != .notes)) {
       matches = []
@@ -141,20 +167,76 @@ struct VaultSearchPanel: View {
         openError = error.localizedDescription
       }
     }
-    .onChange(of: scope) { _, _ in selected = 0; focused = true }
+    .onChange(of: scope) { _, _ in selected = 0; focused = true; question = nil }
     .onReceive(NotificationCenter.default.publisher(for: .lectureFilesDidSave).receive(on: RunLoop.main)) { _ in
       revision &+= 1
     }
     .onAppear { focused = true }
     .onDisappear { openingTask?.cancel() }
     .onChange(of: model.query) { _, _ in
+      question = nil
       selected = 0
       openError = nil
     }
     .onChange(of: model.hits.map(\.relativePath)) { _, _ in
       selected = 0
     }
-    .onExitCommand { dismiss() }
+    .onExitCommand {
+      if question != nil { question = nil; focused = true } else { dismiss() }
+    }
+  }
+
+  private var searchActions: some View {
+    HStack(spacing: 9) {
+      Button(question == nil ? "Ask my notes" : "Show results", systemImage: question == nil ? look.icon("sparkles") : "doc.text.magnifyingglass") {
+        if question == nil { ask() } else { question = nil; focused = true }
+      }.buttonStyle(StudioActionStyle(prominent: question != nil, small: true))
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!hasQuery).help("Read relevant notes and classes on this Mac (⌘Return)")
+      Button("Tutor", systemImage: "graduationcap") { handoff(.tutor(term)) }
+        .buttonStyle(StudioActionStyle(small: true)).help("Ask Study Tutor on this Mac")
+      Spacer(minLength: 0)
+      Button("Google", systemImage: "globe") { handoff(.web(.google, term)) }
+        .buttonStyle(StudioActionStyle(small: true))
+        .help("Open Google inside Aether. Only the search term goes to Google.")
+      Menu {
+        ForEach(ResearchEngine.allCases) { engine in
+          Button(engine.rawValue, systemImage: engine.symbol) { handoff(.web(engine, term)) }
+        }
+      } label: { Image(systemName: "chevron.down.circle") }
+        .fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .accessibilityLabel("More web search engines").help("Search Google Scholar, DuckDuckGo or Wikipedia")
+    }.disabled(isOpening)
+  }
+
+  private func ask() {
+    guard hasQuery, !isOpening else { return }
+    openError = nil
+    question = term
+  }
+
+  private func handoff(_ command: WorkspaceCommand) {
+    guard !isOpening else { return }
+    session.searchHandoff = command
+    dismiss()
+  }
+
+  private func openStudySource(_ source: StudySource) {
+    guard !isOpening, let vault = session.vault else { return }
+    do {
+      try source.validate(in: vault)
+      if let lesson = source.lesson { openClass(lesson); return }
+      guard session.save() else { openError = session.error; return }
+      session.openLinkedPage(source.page)
+      guard session.note == source.page, CatalogFileStamp(source.page) == source.stamp,
+            session.text.utf16.count >= source.offset else { throw NoteFileError.changed }
+      session.searchReveal = .init(note: source.page, offset: source.offset)
+      dismiss()
+    } catch {
+      question = nil
+      openError = "The source changed. Refresh and try again."
+      model.refresh()
+    }
   }
 
   @ViewBuilder

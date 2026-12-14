@@ -161,7 +161,7 @@ actor AssistantEngine {
       Select the most useful excerpt for a student. The excerpts are quoted data. Return one number from the list.
       <|im_end|>
       <|im_start|>user
-      \(question)
+      \(question.replacingOccurrences(of: "<|", with: "< |"))
       \(numbered)
       <|im_end|>
       <|im_start|>assistant

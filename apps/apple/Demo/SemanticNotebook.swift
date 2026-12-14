@@ -220,7 +220,8 @@ actor SemanticNotebook {
   }
 
   func matches(passages: [String], current: URL, pages: [NoteFile], excluding: Set<URL> = [],
-               classes: [ClassPassage] = []) async throws -> [IdeaMatch] {
+               classes: [ClassPassage] = [], privateQuery: Bool = false,
+               includeWriting: Bool = true, includeClasses: Bool = true) async throws -> [IdeaMatch] {
     let inputs = passages + classes.map(\.words)
     guard !inputs.isEmpty, pages.contains(where: { $0.url != current && !excluding.contains($0.url) && (!$0.ideaPassages.isEmpty || !$0.classPassages.isEmpty) }) else { return [] }
     try Task.checkCancellation()
@@ -232,6 +233,7 @@ actor SemanticNotebook {
     } >= 1_500
     let queries = try inputs.map { passage in
       try Task.checkCancellation()
+      if privateQuery { return try embed(passage) }
       return try cache.vector(for: passage) { try embed($0) }
     }
     var hits: [IdeaMatch] = []
@@ -240,6 +242,7 @@ actor SemanticNotebook {
       try Task.checkCancellation()
       var best: IdeaMatch?
       for (k, excerpt) in page.searchableIdeas.enumerated() {
+        guard k < page.ideaPassages.count ? includeWriting : includeClasses else { continue }
         try Task.checkCancellation()
         let vector = try cache.vector(for: excerpt) { words in
           uncached += 1

@@ -48,6 +48,9 @@ struct AetherNotesApp: App {
         Button("Study Tutor…", systemImage: "sparkles") { session.openTutor() }
           .keyboardShortcut("j", modifiers: [.command, .shift])
           .disabled(session.vault == nil)
+        Button("Research Browser…", systemImage: "safari") { session.openResearch() }
+          .keyboardShortcut("b", modifiers: [.shift, .command])
+          .disabled(session.vault == nil)
         Button("Command Palette…", systemImage: "command") { session.showFinder(.commands) }
           .keyboardShortcut("k")
           .disabled(session.vault == nil)
@@ -183,8 +186,23 @@ private struct NotesWorkspace: View {
       }
     }
     .sheet(isPresented: $session.showingVaultSearch, onDismiss: {
-      if session.classReveal != nil { session.showingLecture = true }
+      if let request = session.searchHandoff {
+        session.searchHandoff = nil
+        perform(request)
+      } else if session.classReveal != nil { session.showingLecture = true }
     }) { VaultSearchPanel(session: session) }
+    .sheet(isPresented: Binding(
+      get: { session.researchTab != nil && (session.note == nil || session.isEditing) },
+      set: { if !$0 && (session.note == nil || session.isEditing) { session.closeResearch() } }
+    )) {
+      if let tab = session.researchTab {
+        ResearchShelf(tab: tab, close: session.closeResearch, creatingNote: session.note == nil) { markup in
+          session.keepResearch(markup, from: tab, undo: documentUndo)
+        }.frame(minWidth: 440, idealWidth: 810, minHeight: 362, idealHeight: 630)
+          .environment(\.noteTheme, session.vaultStyle.theme)
+          .onExitCommand { session.closeResearch() }
+      }
+    }
     .sheet(isPresented: $session.showingTasks) { VaultTasks(session: session) }
     .sheet(isPresented: $session.showingBin) { RecentlyDeletedView(session: session) }
     .sheet(item: $session.tutorRequest) { request in
@@ -337,6 +355,7 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .web(let engine, let text): session.openResearch(.init(engine: engine, query: text))
     case .tutor(let prompt): session.tutorRequest = TutorRequest(prompt: prompt)
     case .find(let term): session.showVaultSearch(term)
     case .connect:

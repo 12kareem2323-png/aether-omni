@@ -112,6 +112,7 @@ final class NotesSession: ObservableObject {
   func showVaultSearch(_ phrase: String = "") {
     guard vault != nil, save() else { return }
     showingSwitcher = false
+    searchHandoff = nil
     vaultSearch.query = phrase
     vaultSearch.refresh()
     showingVaultSearch = true
@@ -328,6 +329,34 @@ final class NotesSession: ObservableObject {
   @Published var linkStatus = ""
   @Published var writingIssue: String?
   @Published var researchTab: ResearchTab?
+  var searchHandoff: WorkspaceCommand?
+
+  func openResearch(_ destination: ResearchDestination? = nil) {
+    guard vault != nil else { return }
+    let tab = researchTab ?? ResearchTab()
+    if let destination { tab.search(destination) }
+    researchTab = tab
+  }
+
+  func closeResearch() {
+    researchTab?.stop()
+    researchTab = nil
+  }
+
+  func keepResearch(_ markup: String, from tab: ResearchTab, undo: UndoManager?) {
+    guard researchTab === tab, !markup.isEmpty else { return }
+    if note == nil {
+      let host = tab.current?.host?.prefix(80) ?? "Research"
+      createPage(name: "Research", source: "# Research · \(host)\n\n" + markup + "\n")
+      if note != nil { closeResearch() }
+    } else if isEditing {
+      let eol = text.first(where: \.isNewline).map(String.init) ?? "\n"
+      changeStructure(text + eol + eol + markup.replacingOccurrences(of: "\n", with: eol) + eol,
+                      undo: undo, action: "Clip source", caret: false)
+    } else {
+      pageCommands.send(.markup(markup))
+    }
+  }
   private var linkJobs: [URL: Task<Void, Never>] = [:]
   private var linkRevisions: [URL: UUID] = [:]
   private var waitingForLinks: [URL: PendingNoteLinks.Receipt] = [:]
@@ -679,7 +708,8 @@ final class NotesSession: ObservableObject {
     let root = NoteFiles.canonical(url)
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     previewNote = nil
-    researchTab = nil
+    closeResearch()
+    searchHandoff = nil
     cancelLinkJobs()
     firstTypingNote = nil
     firstClassNote = nil

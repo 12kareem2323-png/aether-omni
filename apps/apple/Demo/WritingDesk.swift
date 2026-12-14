@@ -8,6 +8,7 @@ struct WritingDesk: View {
   @AppStorage private var wide: Bool
   @AppStorage("AetherNotes.showTabs") private var showTabs = true
   @AppStorage("AetherNotes.paperRuling") private var showRuling = true
+  @Environment(\.undoManager) private var history
   @State private var compactTools = false
   @Namespace private var selectionMotion
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,13 +36,16 @@ struct WritingDesk: View {
             }
           }
         if let tab = session.researchTab, available.size.width >= 640 {
-          research(tab).frame(width: min(480, available.size.width * 0.46))
+          research(tab).frame(width: min(540, max(320, available.size.width * 0.46)))
+            .clipShape(session.vaultStyle.look.tile(18))
+            .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
         } else if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
           WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
             .frame(width: min(310, max(263, available.size.width * 0.31)))
             .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
         }
       }
+      .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: session.researchTab != nil)
       .overlay { InsertDragPreview(drag: session.insertDrag) }
       .padding(session.writingFocus ? 0 : 11)
       .background { WorkspaceBackdrop().ignoresSafeArea() }
@@ -61,7 +65,7 @@ struct WritingDesk: View {
           }.padding(.horizontal, 12).padding(.bottom, 8)
         }
       }
-      .sheet(isPresented: Binding(get: { available.size.width < 640 && session.researchTab != nil }, set: { if !$0 && available.size.width < 640 { session.researchTab = nil } })) {
+      .sheet(isPresented: Binding(get: { available.size.width < 640 && session.researchTab != nil }, set: { if !$0 && available.size.width < 640 { session.closeResearch() } })) {
         if let tab = session.researchTab { research(tab).frame(minWidth: 370, minHeight: 310) }
       }
       .frame(width: available.size.width, height: available.size.height, alignment: .leading)
@@ -69,9 +73,9 @@ struct WritingDesk: View {
   }
 
   private func research(_ tab: ResearchTab) -> some View {
-    ResearchShelf(tab: tab, close: { session.researchTab = nil }) { markup in
+    ResearchShelf(tab: tab, close: session.closeResearch) { markup in
       guard session.note == note else { return }
-      session.pageCommands.send(.markup(markup))
+      session.keepResearch(markup, from: tab, undo: history)
     }
   }
 

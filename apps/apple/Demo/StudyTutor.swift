@@ -232,7 +232,7 @@ struct TutorStudyNotes: Sendable {
     var context = [String(primary.prefix(520))] + quoted.prefix(2)
     var linkedCount = 0
     if includeRelated, let notebook {
-      let hits = try await notebook.matches(passages: [String(query.prefix(440))], current: page.url, pages: notes)
+      let hits = try await notebook.matches(passages: [String(query.prefix(440))], current: page.url, pages: notes, privateQuery: true)
       for hit in hits.prefix(2) where hit.similarity >= 0.5 {
         guard let stamp = hit.page.catalogStamp, stamp == CatalogFileStamp(hit.page.url),
               (try? NoteFiles.validate(hit.page.url, in: vault)) != nil, hit.evidenceIsCurrent(from: page.url) else { continue }

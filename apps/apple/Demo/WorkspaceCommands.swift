@@ -3,12 +3,13 @@ import SwiftUI
 enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Commands" }
 
 enum WorkspaceCommand: Hashable {
+  case web(ResearchEngine, String)
   case quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
-    var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .tasks, .themed]
+    var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .web(.google, ""), .tasks, .themed]
     if session.note != nil {
       items += [.recording, .mindMap, .connect, .star, .focus, .source]
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
@@ -22,6 +23,7 @@ enum WorkspaceCommand: Hashable {
 
   @MainActor func label(in session: NotesSession) -> String {
     switch self {
+    case .web(let provider, let term): term.isEmpty ? "Research in Aether" : provider.rawValue + " • “" + term + "”"
     case .tutor(let question): question.isEmpty ? "Study Tutor" : "Ask “" + question + "”"
     case .find(let term): "Search for “" + term + "”"
     case .connect: "Link Related Notes"
@@ -46,6 +48,7 @@ enum WorkspaceCommand: Hashable {
 
   var symbol: String {
     switch self {
+    case .web(let provider, _): provider.symbol
     case .tutor: "sparkles"
     case .find: "magnifyingglass"
     case .connect: "link.badge.plus"
@@ -70,6 +73,7 @@ enum WorkspaceCommand: Hashable {
 
   var shortcut: String? {
     switch self {
+    case .web: "⇧⌘B"
     case .tutor: "⇧⌘J"
     case .search, .find: "⇧⌘F"
     case .mindMap: "⌥⌘M"
@@ -93,6 +97,11 @@ enum WorkspaceCommand: Hashable {
     let question = ask ? String(query.drop(while: { !$0.isWhitespace }).drop(while: \.isWhitespace)) : query
     let find = lower.hasPrefix("find ") || lower.hasPrefix("search ")
     let prefix = lower.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+    if ["google", "scholar", "web"].contains(prefix) {
+      let term = String(query.drop(while: { !$0.isWhitespace }).drop(while: \.isWhitespace))
+      let engine: ResearchEngine = prefix == "scholar" ? .scholar : .google
+      return [.web(engine, term)] + (term.isEmpty ? [] : [.find(term), .tutor(term)])
+    }
     let educational = ask || query.hasSuffix("?") || ["explain","why","what","how","when","which","teach","quiz","where"].contains(prefix)
     let terms = lower.split { !$0.isLetter && !$0.isNumber }.map(String.init)
     let matches = all.enumerated().compactMap { offset, command -> (Self, Int)? in
@@ -107,7 +116,7 @@ enum WorkspaceCommand: Hashable {
       return [.find(term)] + matches
     }
     if educational || TutorRoute.explicit(query) != nil {
-      return [.tutor(question)] + matches.filter { $0 != .tutor("") } + [.find(query)]
+      return [.tutor(question)] + matches.filter { $0 != .tutor("") } + [.find(question), .web(.google, question)]
     }
     if query.count < 2 { return matches }
     let explicitTheme = ["theme", "themes", "apply", "style"].contains(prefix)
@@ -116,11 +125,12 @@ enum WorkspaceCommand: Hashable {
       (name.isEmpty && explicitTheme) || (!name.isEmpty && (explicitTheme ? theme.searchText : theme.rawValue).lowercased().contains(name))
     }.map(Self.applyTheme)
     if explicitTheme && !name.isEmpty && !themes.isEmpty { return themes + matches + [.find(query)] }
-    return matches + themes + [.find(query), .tutor(question)]
+    return matches + themes + [.find(query), .tutor(question), .web(.google, query)]
   }
 
   var searchTerms: String {
     switch self {
+    case .web: "research web browser google webkit wikipedia scholar internet sources"
     case .tutor: "assistant ask ai explain help study learn lesson quiz physics homework question"
     case .find: ""
     case .connect: "link automatically by meaning ai find connections same topic related concepts"

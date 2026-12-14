@@ -830,7 +830,7 @@ struct MarkdownPage: View {
       deferredInsert = request
     case .browser:
       if replacingSlash { updateDraft("") }
-      if session.researchTab == nil { session.researchTab = ResearchTab() }
+      session.openResearch()
     case .file, .importBoard, .whiteboard:
       guard let vault = session.vault else { return }
       do {
