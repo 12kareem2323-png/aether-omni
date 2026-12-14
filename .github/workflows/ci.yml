@@ -23,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Install stable Rust and quality tools
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - name: Format and lint
@@ -52,7 +52,7 @@ jobs:
           swift format lint --strict --recursive apps/apple/Sources
           swift build --package-path apps/apple --target AetherWorkspace
           swiftc -typecheck -I target/bindings -Xcc -fmodule-map-file=target/bindings/aether_coreFFI.modulemap target/bindings/aether_core.swift
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         if: runner.os == 'Windows'
         with:
           dotnet-version: "8.0.x"
@@ -67,11 +67,11 @@ jobs:
           dotnet build apps/windows/BindingCheck.csproj
       - name: Use the binding project's Java toolchain
         if: runner.os == 'Linux'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         if: runner.os == 'Linux'
         with:
           gradle-version: "8.14.3"
