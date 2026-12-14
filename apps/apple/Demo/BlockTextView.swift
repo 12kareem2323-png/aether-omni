@@ -56,51 +56,26 @@ enum ParagraphKey {
     super.insertText(string, replacementRange: replacementRange)
   }
 
-  static func correction(atEndOf text: String) -> (range: NSRange, word: String)? {
+  static func correction(atEndOf text: String, dictionary: NotebookDictionary? = nil) -> (range: NSRange, word: String)? {
     guard text.last?.isLetter == true, let token = text.suffix(120).split(whereSeparator: \.isWhitespace).last,
           (3...32).contains(token.count), token.allSatisfy({ $0.isLetter && $0.isLowercase }),
           !text.hasPrefix("/"), !text.contains("[["), !text.contains("]("),
           !text.contains("\u{60}"), !text.contains("://"), !text.contains("@") else { return nil }
-    let value = String(token), checker = NSSpellChecker.shared
-    let wordRange = NSRange(location: 0, length: value.utf16.count)
-    // The no-language overload auto-detects "teh" as a valid word in a
-    // different language. Pass a dictionary explicitly. Respect both English
-    // variants so existing British spellings survive a US keyboard and vice versa.
-    let language = checker.language()
-    let languages = language.hasPrefix("en") ? ["en_GB", "en_US"] : [language]
-    let tag = 0
-    for candidate in languages {
-      guard checker.checkSpelling(of: value, startingAt: 0, language: candidate, wrap: false,
-                                  inSpellDocumentWithTag: tag, wordCount: nil) == wordRange else { return nil }
-    }
-    let candidates = languages.compactMap {
-      checker.correction(forWordRange: wordRange, in: value, language: $0, inSpellDocumentWithTag: tag)
-    }
-    guard let corrected = candidates.first(where: {
-      $0 != value && $0.allSatisfy(\.isLetter) && abs($0.count - value.count) <= 2
-    }) else { return nil }
-    return (NSRange(location: text.utf16.count - wordRange.length, length: wordRange.length), corrected)
+    let word = String(token)
+    guard let corrected = (dictionary ?? .mac).correction(word) else { return nil }
+    return (NSRange(location: text.utf16.count - word.utf16.count, length: word.utf16.count), corrected)
   }
 
-  /// Use a system completion if the note has no relevant prior phrasing. An
-  /// already complete word, URL or short unit should never turn into a guess.
-  static func completePartialWord(_ text: String) -> WritingSuggestion? {
+  /// Try this Mac's suggestions and a small offline study vocabulary when
+  /// the writer's own notes have no matching phrase.
+  static func completePartialWord(_ text: String, dictionary: NotebookDictionary? = nil) -> WritingSuggestion? {
     guard let last = text.suffix(100).split(whereSeparator: \.isWhitespace).last, text.last?.isLetter == true,
           (4...32).contains(last.count), last.allSatisfy({ $0.isLetter && $0.isLowercase }),
           !text.hasPrefix("/"), !text.contains("://"), !text.contains("[["), !text.contains("]("),
-          !text.contains("\u{60}"), !text.contains("@") else { return nil }
-    let partial = String(last), checker = NSSpellChecker.shared
-    let range = NSRange(location: 0, length: partial.utf16.count)
-    let language = checker.language()
-    let languages = language.hasPrefix("en") ? ["en_GB", "en_US"] : [language]
-    for candidate in languages {
-      guard checker.checkSpelling(of: partial, startingAt: 0, language: candidate, wrap: false,
-                                  inSpellDocumentWithTag: 0, wordCount: nil) == range else { return nil }
-    }
-    guard let match = checker.completions(forPartialWordRange: range, in: partial, language: languages[0],
-                                           inSpellDocumentWithTag: 0)?.first,
-          match.count > partial.count, match.hasPrefix(partial), match.allSatisfy(\.isLetter) else { return nil }
-    return WritingSuggestion(source: text, removing: "", insertion: String(match.dropFirst(partial.count)))
+          !text.contains("\u{60}"), !text.contains("@"),
+          let match = (dictionary ?? .mac).completion(String(last)),
+          match.hasPrefix(last), match.count > last.count else { return nil }
+    return WritingSuggestion(source: text, removing: "", insertion: String(match.dropFirst(last.count)))
   }
 
   override func menu(for event: NSEvent) -> NSMenu? {
