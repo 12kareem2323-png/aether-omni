@@ -75,6 +75,7 @@ final class NotesSession: ObservableObject {
   private(set) var folderCounts: [String: Int] = [:]
   private(set) var catalogRevision: UInt64 = 0
   enum Picker { case switcher, link }
+  let insertDrag = InsertDrag()
   let pageCommands = PassthroughSubject<StudioCommand, Never>()
   var editingLineOffset: Int?
   @Published var hasActiveParagraph = false

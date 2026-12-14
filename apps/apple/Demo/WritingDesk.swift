@@ -41,6 +41,7 @@ struct WritingDesk: View {
             .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
         }
       }
+      .overlay { InsertDragPreview(drag: session.insertDrag) }
       .padding(session.writingFocus ? 0 : 11)
       .background { WorkspaceBackdrop().ignoresSafeArea() }
       .animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.06), value: session.inspectorOpen)

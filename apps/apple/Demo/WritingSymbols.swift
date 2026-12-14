@@ -3,14 +3,11 @@ import SwiftUI
 extension BlockKind {
   var tint: Color {
     switch self {
-    case .text, .heading: .indigo
-    case .task, .bullet, .numbered: .orange
-    case .whiteboard, .table: .teal
-    case .code, .divider: .blue
-    case .quote, .recall, .illustration: .purple
-    case .definition, .diagram: .teal
-    case .example: .orange
-    case .browser: .blue
+    case .text, .heading, .subheading: .indigo
+    case .task, .bullet, .numbered, .example, .lab, .idea, .warning: .orange
+    case .quote, .illustration, .flashcard, .recall, .compare, .revision, .question: .purple
+    case .whiteboard, .importBoard, .diagram, .worked, .definition, .source, .table, .summary, .results, .stamp: .teal
+    case .file, .browser, .formula, .link, .code, .divider, .plan, .today, .time: .blue
     }
   }
 }

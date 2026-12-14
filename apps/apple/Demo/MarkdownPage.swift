@@ -40,8 +40,15 @@ struct MarkdownPage: View {
   @State private var words: WritingSuggestion?
   @State private var highlightedBlock: Int?
   @State private var showBacklinks = false
-  @State private var visual: StudyVisualKind?
-  @State private var visualSlash = false
+  private struct InsertRequest: Identifiable {
+    let id = UUID()
+    let anchor: BlockDestination
+    let revision: UInt64
+    let kind: BlockKind
+  }
+  @State private var deferredInsert: InsertRequest?
+  @State private var acceptedInsert: (String, InsertRequest)?
+  @State private var inserted: Int?
   @State private var blockMotion: BlockDragAppearance = .idle
 
   var body: some View {
@@ -62,6 +69,13 @@ struct MarkdownPage: View {
               .background {
                 if highlightedBlock == block.id {
                   RoundedRectangle(cornerRadius: 8).fill(session.vaultStyle.effectiveAccent.opacity(0.2)).padding(-4)
+                    .transition(.opacity).allowsHitTesting(false)
+                }
+              }
+              .background {
+                if inserted == block.id {
+                  RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(session.vaultStyle.effectiveAccent.opacity(0.14)).padding(-3)
                     .transition(.opacity).allowsHitTesting(false)
                 }
               }
@@ -89,7 +103,9 @@ struct MarkdownPage: View {
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
       }
-      .modifier(InlineBlockMoves(session: session, note: note, appearance: $blockMotion))
+      .modifier(InlineBlockMoves(session: session, note: note, appearance: $blockMotion) { kind, offset in
+        insert(kind, droppingAt: offset)
+      })
       .safeAreaInset(edge: .top, spacing: 0) {
         HStack {
           ViewThatFits(in: .horizontal) {
@@ -145,10 +161,25 @@ struct MarkdownPage: View {
       }
       .font(.system(size: 16, design: typeface.design))
       .defaultScrollAnchor(.top)
-      .onReceive(session.pageCommands) { handle($0) }
-      .sheet(item: $visual) { kind in
-        StudyVisualSheet(session: session, note: note, kind: kind) { value in
-          put(value, editAfter: false, replacingSlash: visualSlash && draft.hasPrefix("/"))
+      .onReceive(session.pageCommands) { command in
+        guard session.note == note, !isComposing else { return }
+        handle(command)
+      }
+      .task(id: inserted) {
+        guard let inserted else { return }
+        do { try await Task.sleep(for: .milliseconds(370)) } catch { return }
+        if self.inserted == inserted {
+          withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { self.inserted = nil }
+        }
+      }
+      // Wait until AppKit restores the parent window before creating a new
+      // first responder. The dismissing sheet otherwise steals the caret.
+      .sheet(item: $deferredInsert, onDismiss: finishInsert) { request in
+        if request.kind == .illustration || request.kind == .diagram {
+          StudyVisualSheet(session: session, note: note,
+            kind: request.kind == .diagram ? .diagram : .illustration) { acceptedInsert = ($0, request) }
+        } else {
+          StudyInsert(kind: request.kind) { acceptedInsert = ($0, request) }
         }
       }
       .onAppear {
@@ -480,7 +511,8 @@ struct MarkdownPage: View {
       else if showsSlash, let kind = selectedSlash { insert(kind, replacingSlash: true) }
       else { return false }
     case .enter:
-      if completion != nil && !block.isCode { session.pickPage.send(.link) }
+      if ["/date", "/today"].contains(draft.lowercased()), let preview { accept(preview) }
+      else if completion != nil && !block.isCode { session.pickPage.send(.link) }
       else if showsSlash, let kind = selectedSlash { insert(kind, replacingSlash: true) }
       else {
         namingTitle = nil
@@ -711,23 +743,15 @@ struct MarkdownPage: View {
     guard !options.isEmpty else { return nil }
     return options[((suggestion % options.count) + options.count) % options.count]
   }
-  private var slashMatches: [BlockKind] {
-    let query = draft.dropFirst().trimmingCharacters(in: .whitespaces)
-    return BlockKind.allCases.filter {
-      query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query)
-        || ($0 == .task && "checklist".localizedCaseInsensitiveContains(query))
-        || ($0 == .text && "text".localizedCaseInsensitiveContains(query))
-        || ($0 == .browser && "browser".localizedCaseInsensitiveContains(query))
-    }
-  }
+  private var slashMatches: [BlockKind] { BlockKind.matches(draft) }
 
   private var slashPalette: some View {
     let options = slashMatches
-    let selected = selectedSlash
+    let selected = options.isEmpty ? nil : options[((suggestion % options.count) + options.count) % options.count]
     let index = selected.flatMap { options.firstIndex(of: $0) } ?? 0
     let start = max(0, min(index - 2, options.count - 6))
     return VStack(alignment: .leading, spacing: 1) {
-      if slashMatches.isEmpty { Text("No matching blocks").font(.callout).foregroundStyle(.secondary).padding(6) }
+      if options.isEmpty { Text("No matching blocks").font(.callout).foregroundStyle(.secondary).padding(6) }
       ForEach(options.dropFirst(start).prefix(6)) { kind in
         Button {
           insert(kind, replacingSlash: true)
@@ -736,9 +760,9 @@ struct MarkdownPage: View {
             WritingSymbol(symbol: kind.symbol, tint: kind.tint, size: 21)
             Text(kind.rawValue)
             Spacer()
-            if kind == selectedSlash { Image(systemName: "return").font(.caption).foregroundStyle(.secondary) }
+            if kind == selected { Image(systemName: "return").font(.caption).foregroundStyle(.secondary) }
           }.padding(.horizontal, 6).padding(.vertical, 2)
-            .background(kind == selectedSlash ? session.vaultStyle.effectiveAccent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(kind == selected ? session.vaultStyle.effectiveAccent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.borderless)
       }
@@ -757,8 +781,12 @@ struct MarkdownPage: View {
 
   private var addMenu: some View {
     Menu {
-      ForEach(BlockKind.allCases) { kind in
-        Button(kind.rawValue, systemImage: kind.symbol) { insert(kind) }
+      ForEach(BlockKind.sections) { section in
+        Menu(section.id) {
+          ForEach(section.blocks) { kind in
+            Button(kind.rawValue, systemImage: kind.symbol) { insert(kind) }
+          }
+        }
       }
     } label: { Label("Add block", systemImage: "plus.circle").labelStyle(.iconOnly) }
     .accessibilityLabel("Add block").help("Insert a block")
@@ -792,93 +820,83 @@ struct MarkdownPage: View {
       updateDraft(original.replacingCharacters(in: range, with: value))
       setCaret(NSRange(location: range.location + (wrapped ? 0 : marker.utf16.count),
                       length: wrapped ? value.utf16.count : selected.utf16.count))
-    case .attach, .linkBoard:
-      guard let vault = session.vault else { return }
-      let panel = NSOpenPanel()
-      panel.canChooseDirectories = false
-      if case .linkBoard = action {
-        panel.allowedContentTypes = ["engboard", "kadboard", "excalidraw"].compactMap { UTType(filenameExtension: $0) }
-        panel.message = "Choose a Velin board or an Excalidraw drawing. External boards are copied into this vault. Excalidraw drawings open as new Velin boards."
-      }
-      guard panel.runModal() == .OK, let picked = panel.url else { return }
-      do {
-        let markup: String
-        if case .linkBoard = action {
-          markup = try VelinBoardLink.importBoard(from: picked, in: vault, beside: note)
-        } else {
-          markup = try NoteFiles.attach(picked, to: note, in: vault)
-        }
-        put(markup, editAfter: false)
-      } catch { session.error = error.localizedDescription }
+    case .attach: insert(.file)
+    case .linkBoard: insert(.importBoard)
     }
   }
 
-  private func insert(_ kind: BlockKind, replacingSlash: Bool = false) {
-    var value = kind.markdown.replacingOccurrences(of: "\n", with: lineEnding)
-    if kind == .diagram || kind == .illustration {
-      visualSlash = replacingSlash
-      visual = kind == .diagram ? .diagram : .illustration
-      return
-    }
-    if kind == .browser {
+  private func insert(_ kind: BlockKind, replacingSlash: Bool = false, droppingAt offset: Int? = nil) {
+    guard session.note == note, !isComposing else { return }
+    let anchor = BlockDestination(at: offset ?? active, replacing: replacingSlash ? draft : nil)
+    let request = InsertRequest(anchor: anchor, revision: session.textRevision, kind: kind)
+    switch kind {
+    case .diagram, .illustration, .formula, .flashcard, .source:
+      deferredInsert = request
+    case .browser:
       if replacingSlash { updateDraft("") }
       if session.researchTab == nil { session.researchTab = ResearchTab() }
-      return
-    }
-    if kind == .whiteboard {
+    case .file, .importBoard, .whiteboard:
       guard let vault = session.vault else { return }
-      do { value = try VelinBoardLink.create(in: vault, beside: note) }
-      catch { session.error = error.localizedDescription; return }
+      do {
+        if kind == .whiteboard {
+          commit(try VelinBoardLink.create(in: vault, beside: note), for: request)
+          return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        if kind == .importBoard {
+          panel.allowedContentTypes = ["engboard", "kadboard", "excalidraw"].compactMap { UTType(filenameExtension: $0) }
+          panel.message = "Choose a Velin board or an Excalidraw drawing. External boards are copied into this vault. Excalidraw drawings open as new Velin boards."
+        }
+        guard panel.runModal() == .OK, let picked = panel.url, session.note == note else { return }
+        let markup = try kind == .importBoard ? VelinBoardLink.importBoard(from: picked, in: vault, beside: note)
+                                              : NoteFiles.attach(picked, to: note, in: vault)
+        commit(markup, for: request)
+      } catch { session.error = error.localizedDescription }
+    default:
+      commit(kind.markup(), for: request)
     }
-    let continueBelow = [.whiteboard, .recall, .table, .code, .divider].contains(kind)
-    put(value, editAfter: !continueBelow, replacingSlash: replacingSlash, continueBelow: continueBelow)
   }
 
-  private func put(_ value: String, editAfter: Bool, replacingSlash: Bool = false, continueBelow: Bool = false) {
-    let source = session.text as NSString
-    let rows = MarkdownBlock.parse(session.text)
-    let row = rows.first { $0.id == active }
-    let ending = lineEnding
-    let range: NSRange
-    let prefix: String
-    if let row, replacingSlash || row.source.isEmpty {
-      range = row.range
-      prefix = ""
-    } else if let row {
-      // Insert outside a whole checklist, code fence, table or wrapped paragraph.
-      let group = PageArrangement(source: session.text).summaries().first {
-        Int($0.firstLineOffset) <= row.id && row.id <= Int($0.lastLineOffset)
-      }
-      let last = group.flatMap { group in rows.first { $0.id == Int(group.lastLineOffset) } } ?? row
-      range = NSRange(location: NSMaxRange(last.range), length: 0)
-      prefix = ending
-    } else {
-      range = NSRange(location: source.length, length: 0)
-      prefix = session.text.isEmpty || session.text.last?.isNewline == true ? "" : ending
-    }
-    // A board or table stays interactive. Its Markdown never becomes the active
-    // text field. Reuse an existing empty row when one follows the new block.
-    let next = range.location + prefix.utf16.count + value.utf16.count
-    let tail = source.substring(from: NSMaxRange(range))
-    let emptyAfter = tail == ending || tail.hasPrefix(ending + ending)
-    let separator = continueBelow && !emptyAfter ? ending : ""
-    session.changeStructure(source.replacingCharacters(in: range, with: prefix + value + separator), undo: undo, action: "Insert Block")
-    namingTitle = nil
-    activeCode = false
-    if continueBelow {
-      draft = ""
-      active = next + ending.utf16.count
-      setCaret(NSRange(location: 0, length: 0))
+  private func finishInsert() {
+    guard let (markup, request) = acceptedInsert else { return }
+    acceptedInsert = nil
+    commit(markup, for: request)
+  }
+
+  private func commit(_ value: String, for request: InsertRequest) {
+    guard session.note == note, session.textRevision == request.revision else {
+      session.error = "The note changed while Insert was open. Choose where to insert it again."
       return
     }
-    draft = editAfter ? value : ""
-    active = editAfter ? range.location + prefix.utf16.count : nil
-    if editAfter { setCaret(NSRange(location: value.utf16.count, length: 0)) }
+    place(value, at: request.anchor, focus: request.kind.placement, name: request.kind.rawValue)
+  }
+
+  private func put(_ value: String, editAfter: Bool) {
+    place(value, at: .init(at: active), focus: editAfter ? .line(0) : .none, name: "Block")
+  }
+
+  private func place(_ value: String, at anchor: BlockDestination, focus: BlockPlacement.Focus, name: String) {
+    guard session.note == note, let edit = BlockPlacement(in: session.text, at: anchor, insert: value, focus: focus) else {
+      session.error = "That paragraph changed. Click a line and insert again."
+      return
+    }
+    let old = (session.text as NSString).substring(with: edit.range)
+    let delta = PageEdits.Edit(before: old, after: edit.replacement, offset: edit.range.location)
+    session.changeStructure(edit.source, undo: undo, action: "Insert \(name)", edit: delta)
+    namingTitle = nil
+    activeCode = edit.isCode
+    hideSuggestions = false
+    suggestion = 0
+    draft = edit.draft
+    active = edit.caret
+    if active != nil { setCaret(NSRange(location: edit.draft.utf16.count, length: 0)) }
+    if !reduceMotion { inserted = edit.firstLine }
   }
 
   private var selectedRange: NSRange {
     let text = visibleDraft
-    if let view = NSApp.keyWindow?.firstResponder as? BlockTextView, view.string == text {
+    if let view = NSApp.keyWindow?.firstResponder as? BlockTextView, view.string.utf8.elementsEqual(text.utf8) {
       let range = view.selectedRange()
       if range.location != NSNotFound && NSMaxRange(range) <= text.utf16.count { return line.sourceRange(range) }
     }

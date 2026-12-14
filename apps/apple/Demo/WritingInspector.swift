@@ -59,25 +59,31 @@ struct WritingInspector: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.undoManager) private var undo
   @State private var tab = StudioTab.insert
-  @State private var filter = ""
   @Environment(\.colorScheme) private var scheme
-  private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       StudioTabs(items: StudioTab.allCases, selected: $tab, title: { $0.rawValue })
         .padding(.horizontal, 10).padding(.vertical, 12)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 20) {
-          switch tab {
-          case .insert: insertTools
-          case .format: formatTools
-          case .style: styleTools
-          case .info: infoTools
+      Group {
+        if tab == .insert {
+          InsertShelf(drag: session.insertDrag, accent: session.vaultStyle.effectiveAccent) {
+            session.pageCommands.send(.insert($0))
           }
-        }.id(tab).transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 3)))
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+              switch tab {
+              case .format: formatTools
+              case .style: styleTools
+              case .info: infoTools
+              case .insert: EmptyView()
+              }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+          }
+        }
       }
+      .id(tab).transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 5)))
       Divider()
       HStack {
         Button("Ask tutor", systemImage: session.vaultStyle.look.icon("sparkles")) { session.openTutor() }
@@ -88,47 +94,6 @@ struct WritingInspector: View {
       }.buttonStyle(.borderless).padding(14)
     }
     .modifier(StudioSurface(radius: session.vaultStyle.look.radius))
-  }
-
-  private var insertTools: some View {
-    VStack(alignment: .leading, spacing: 15) {
-      HStack(spacing: 7) {
-        Image(systemName: "magnifyingglass").font(.callout).foregroundStyle(.secondary)
-        TextField("Find a block", text: $filter).textFieldStyle(.plain)
-        if !filter.isEmpty {
-          Button("Clear", systemImage: "xmark.circle.fill") { filter = "" }
-            .buttonStyle(.plain).labelStyle(.iconOnly)
-        }
-      }.padding(.vertical, 8).padding(.horizontal, 11)
-        .background(.primary.opacity(0.065), in: Capsule())
-      let groups: [(String, [BlockKind])] = [
-        ("Writing", [.text, .heading, .task, .bullet, .numbered, .quote]),
-        ("Study", [.definition, .example, .recall, .diagram, .illustration, .browser]),
-        ("Drawing & media", [.whiteboard]), ("Structure", [.table, .code, .divider])
-      ]
-      ForEach(groups, id: \.0) { name, kinds in
-        let matches = kinds.filter { filter.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(filter) }
-        if !matches.isEmpty || (name == "Drawing & media" && showAttachments) {
-          label(name)
-          LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(matches) { kind in
-              tile(kind.rawValue, symbol: kind.symbol, tint: kind.tint) { session.pageCommands.send(.insert(kind)) }
-            }
-            if name == "Drawing & media" && showAttachments {
-              tile("File", symbol: "paperclip", tint: .blue) { session.pageCommands.send(.attach) }
-            }
-          }
-        }
-      }
-      if filter.isEmpty || ["link", "import", "Velin board", "Excalidraw"].contains(where: { $0.localizedCaseInsensitiveContains(filter) }) {
-        Button("Link or import a board…", systemImage: "link") { session.pageCommands.send(.linkBoard) }
-          .buttonStyle(.link)
-      }
-    }
-  }
-
-  private var showAttachments: Bool {
-    filter.isEmpty || ["File", "Image"].contains { $0.localizedCaseInsensitiveContains(filter) }
   }
 
   private var formatTools: some View {
@@ -214,22 +179,9 @@ struct WritingInspector: View {
     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
   }
 
-  private func tile(_ title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
-    let look = session.vaultStyle.look
-    let secondary = ["To-do", "Checklist", "Numbered", "Bullet list", "Whiteboard", "Example", "Diagram", "Quote", "Recall", "Table"]
-    let tint = look.preset == nil ? tint : secondary.contains(title) ? look.contrasting : session.vaultStyle.effectiveAccent
-    return Button(action: action) {
-      VStack(spacing: 5) {
-        WritingSymbol(symbol: session.vaultStyle.look.icon(symbol),
-                      tint: tint, size: 30)
-        Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
-      }.frame(maxWidth: .infinity, minHeight: 58)
-        .contentShape(RoundedRectangle(cornerRadius: 14))
-    }.buttonStyle(InsertTileStyle()).accessibilityLabel(title)
-  }
 }
 
-private struct InsertTileStyle: ButtonStyle {
+struct InsertTileStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View { Cell(configuration: configuration) }
   private struct Cell: View {
     let configuration: ButtonStyle.Configuration

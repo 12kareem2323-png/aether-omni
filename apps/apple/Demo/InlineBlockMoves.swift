@@ -91,6 +91,7 @@ struct InlineBlockMoves: ViewModifier {
   @ObservedObject var session: NotesSession
   let note: URL
   @Binding var appearance: BlockDragAppearance
+  let drop: (BlockKind, Int) -> Void
   @Environment(\.undoManager) private var undo
   @State private var map: BlockMap?
   @State private var indexTask: Task<Void, Never>?
@@ -111,19 +112,23 @@ struct InlineBlockMoves: ViewModifier {
         limits = new
       }
       .overlayPreferenceValue(NoteRowAnchors.self) { anchors in
-        if let map = indexedPage, map.revision == revision, map.rows.count > 1, !applying {
+        if let map = indexedPage, map.revision == revision, !applying {
           GeometryReader { geometry in
             let frames = anchors.compactMapValues { anchor -> CGRect? in
               let rect = geometry[anchor]
               return rect.width > 0 ? rect : nil
             }
-            PageMoveGutter(
-              map: map, frames: frames, size: geometry.size, appearance: $appearance, scroll: scroll,
-              move: { from, to in
-                apply(map, from: from, to: to)
-              }
-            )
-            .id(revision)
+            if map.rows.count > 1 {
+              PageMoveGutter(
+                map: map, frames: frames, size: geometry.size, appearance: $appearance, scroll: scroll,
+                move: { from, to in apply(map, from: from, to: to) }
+              ).id(revision)
+            }
+            InsertGuide(drag: session.insertDrag, frame: geometry.frame(in: .global), rows: frames,
+                        groups: map.rows, scroll: scroll) { kind, offset in
+              guard session.note == note && session.textRevision == revision else { return }
+              drop(kind, offset)
+            }
           }
           .clipped()
         }
@@ -135,6 +140,7 @@ struct InlineBlockMoves: ViewModifier {
         indexTask = Task { await refreshMap(revision) }
       }
       .onDisappear {
+        session.insertDrag.cancel()
         indexTask?.cancel()
         requestedRevision = nil
         applyTask?.cancel()

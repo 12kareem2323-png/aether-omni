@@ -244,63 +244,6 @@ struct MarkdownBlock: Identifiable {
   }
 }
 
-enum BlockKind: String, CaseIterable, Identifiable {
-  case text = "Paragraph"
-  case heading = "Heading"
-  case bullet = "Bullet list"
-  case task = "To-do"
-  case quote = "Quote"
-  case divider = "Divider"
-  case table = "Table"
-  case code = "Code"
-  case numbered = "Numbered"
-  case whiteboard = "Whiteboard"
-  case definition = "Definition", example = "Example", recall = "Recall toggle"
-  case diagram = "Study diagram", illustration = "Illustration", browser = "Web research"
-
-  var id: Self { self }
-
-  var symbol: String {
-    switch self {
-    case .text: "text.alignleft"
-    case .heading: "textformat.size"
-    case .bullet: "list.bullet"
-    case .task: "checklist"
-    case .quote: "quote.opening"
-    case .divider: "minus"
-    case .table: "tablecells"
-    case .code: "chevron.left.forwardslash.chevron.right"
-    case .numbered: "list.number"
-    case .whiteboard: "pencil.and.scribble"
-    case .definition: "text.book.closed"
-    case .example: "lightbulb"
-    case .recall: "rectangle.expand.vertical"
-    case .diagram: "point.3.connected.trianglepath.dotted"
-    case .illustration: "photo.artframe"
-    case .browser: "safari"
-    }
-  }
-
-  var markdown: String {
-    switch self {
-    case .text: ""
-    case .heading: "## "
-    case .bullet: "- "
-    case .task: "- [ ] "
-    case .quote: "> "
-    case .divider: "***"
-    case .numbered: "1. "
-    case .table: "| Column | Value |\n| --- | --- |\n| Item | Detail |"
-    case .code: "\u{60}\u{60}\u{60}\n\n\u{60}\u{60}\u{60}"
-    case .whiteboard: "/whiteboard"
-    case .definition: "> **Definition** — "
-    case .example: "> **Example** — "
-    case .recall: "<details><summary>Question</summary>Answer</details>"
-    case .diagram, .illustration, .browser: ""
-    }
-  }
-}
-
 /// The replacement covers the unfinished token at the caret, in the original Markdown line.
 struct WikiCompletion {
   let query: String
