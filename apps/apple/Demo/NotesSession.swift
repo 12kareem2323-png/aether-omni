@@ -14,10 +14,19 @@ final class NotesSession: ObservableObject {
 
   @Published private(set) var vault: URL?
   @Published private(set) var folder: URL?
+  // A save changes one record. Structural changes still rebuild all lookups.
+  private var updatingIndex: Int?
   @Published private(set) var catalog = VaultCatalog() {
     didSet {
       catalogRevision &+= 1
       generatedLinkIndex = nil
+      if let i = updatingIndex, let prior = notesByURL[catalog.notes[i].url] {
+        let record = catalog.notes[i]
+        notesByURL[record.url] = record
+        taskCounts.done += record.tasks.done - prior.tasks.done
+        taskCounts.total += record.tasks.total - prior.tasks.total
+        return
+      }
       notesByURL = Dictionary(catalog.notes.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
       folderURLs = Set(catalog.folders.map(\.url))
       taskCounts = catalog.notes.reduce(into: ChecklistProgress()) { $0.add($1.tasks) }
@@ -184,7 +193,20 @@ final class NotesSession: ObservableObject {
   @Published private(set) var note: URL?
   @Published private(set) var pins: Set<String> = []
   @Published private(set) var textRevision: UInt64 = 0
-  @Published private(set) var text = "" { didSet { textRevision &+= 1 } }
+  private var renderedPage: PageSnapshot?
+  var pageSnapshot: PageSnapshot {
+    if let renderedPage { return renderedPage }
+    let current = PageSnapshot(text)
+    renderedPage = current
+    return current
+  }
+
+  @Published private(set) var text = "" {
+    didSet {
+      renderedPage = nil
+      textRevision &+= 1
+    }
+  }
   @Published private(set) var isDirty = false
   @Published var isEditing = false
   @Published private(set) var writingFocus = false
@@ -217,6 +239,27 @@ final class NotesSession: ObservableObject {
     pageEdits.connect(undo)
     pageEdits.record(edit ?? .init(before: text, after: updated), page: note, session: self, action: action, caret: caret)
     updateText(updated)
+  }
+
+  /// Use the original row as a precondition. An edit arriving late from a
+  /// reused text view must never overwrite a newer paragraph or a new note.
+  @discardableResult
+  func changeParagraph(in page: URL, at offset: Int, original: String, with line: String,
+                       undo: UndoManager?, action: String) -> Bool {
+    guard page == note, offset >= 0, offset <= text.utf16.count,
+          let range = Range(NSRange(location: offset, length: original.utf16.count), in: text),
+          text[range].utf8.elementsEqual(original.utf8),
+          (range.lowerBound == text.startIndex || text[text.index(before: range.lowerBound)].isNewline ||
+            (offset == 1 && text.first == "\u{feff}")),
+          range.upperBound == text.endIndex || text[range.upperBound].isNewline else { return false }
+    guard !original.utf8.elementsEqual(line.utf8) else { return true }
+    var replacement = text
+    replacement.replaceSubrange(range, with: line)
+    let delta = PageEdits.Edit(before: original, after: line, offset: offset)
+    let prepared = renderedPage?.replacing(at: offset, original: original, with: line)
+    changeStructure(replacement, undo: undo, action: action, edit: delta)
+    renderedPage = prepared
+    return true
   }
 
   func undoStructure(redo: Bool) -> Bool { pageEdits.replay(redo: redo) }
@@ -399,7 +442,9 @@ final class NotesSession: ObservableObject {
     guard self.vault == vault, let (samples, source, bytes) = pair,
           let i = catalog.notes.firstIndex(where: { $0.url == page }),
           catalog.notes[i].catalogStamp == stamp, CatalogFileStamp(page) == stamp else { return }
-    catalog.notes[i].classPassages = samples
+    var record = catalog.notes[i]
+    record.classPassages = samples
+    replaceRecord(at: i, with: record)
     guard automaticLinks, semanticSuggestions, !samples.isEmpty,
           note != page || (!isDirty && base == bytes) else { return }
     scheduleLinks(note: page, vault: vault, source: source, baseline: bytes, afterClass: true)
@@ -547,11 +592,35 @@ final class NotesSession: ObservableObject {
     }
   }
 
+  private func replaceRecord(at index: Int, with record: NoteFile) {
+    precondition(catalog.notes[index].url == record.url)
+    updatingIndex = index
+    defer { updatingIndex = nil }
+    catalog.notes[index] = record
+  }
+
+  private let descriptions = SavedPageDescriptions()
+
   private func updateCatalogueEntry(_ note: URL) {
-    guard let index = catalog.notes.firstIndex(where: { $0.url == note }) else { return }
-    var updated = NoteFiles.describe(note, modified: .now)
+    // Large pages are outside the automatic-link size limit. Avoid scanning
+    // the whole page on the main thread after every autosave.
+    guard let vault, let stamp = CatalogFileStamp(note) else { return }
+    if stamp.size < 180_000 {
+      applyDescription(NoteFiles.describe(note, modified: .now))
+      return
+    }
+    Task { [weak self, descriptions] in
+      guard let record = await descriptions.read(note, vault: vault, expected: stamp),
+            let self, self.vault == vault, CatalogFileStamp(note) == stamp else { return }
+      self.applyDescription(record)
+    }
+  }
+
+  private func applyDescription(_ record: NoteFile) {
+    guard let index = catalog.notes.firstIndex(where: { $0.url == record.url }) else { return }
+    var updated = record
     updated.classPassages = catalog.notes[index].classPassages
-    catalog.notes[index] = updated
+    replaceRecord(at: index, with: updated)
     topicIndex.update(updated)
   }
 
@@ -573,7 +642,8 @@ final class NotesSession: ObservableObject {
   private var generation = UUID()
 
   var visibleNotes: [NoteFile] {
-    catalog.notes.filter { record in
+    if folder == nil && search.isEmpty { return catalog.notes }
+    return catalog.notes.filter { record in
       let inside = folder.map { record.url.path.hasPrefix($0.path + "/") } ?? true
       return inside
         && (search.isEmpty || record.title.localizedCaseInsensitiveContains(search)
@@ -584,7 +654,7 @@ final class NotesSession: ObservableObject {
 
   var title: String {
     guard let note else { return "" }
-    return catalog.notes.first(where: { $0.url == note })?.title
+    return notesByURL[note]?.title
       ?? note.deletingPathExtension().lastPathComponent
   }
 
@@ -641,6 +711,8 @@ final class NotesSession: ObservableObject {
     generation = id
     isIndexing = true
     let previous = notesByURL
+    let revision = catalogRevision
+    let priorSelection = note
     Task {
       defer { if id == generation { isIndexing = false } }
       do {
@@ -649,10 +721,16 @@ final class NotesSession: ObservableObject {
           return (records, WritingTopicIndex(records.notes))
         }.value
         guard id == generation else { return }
+        if revision != catalogRevision {
+          // A save or a class checkpoint landed while the directory was
+          // being scanned. Reuse its newer stamp instead of losing its index.
+          reload(selecting: note == priorSelection ? url : nil, edit: edit, refreshSearch: false)
+          return
+        }
         topicIndex = topics
         catalog = records
         recoverLinks(in: vault, generation: id)
-        if let url, records.notes.contains(where: { $0.url.path == url.path }) {
+        if note == priorSelection, let url, records.notes.contains(where: { $0.url.path == url.path }) {
           if let found = records.notes.first(where: { $0.url.path == url.path })?.url {
             openNote(found, edit: edit)
           }
@@ -691,10 +769,10 @@ final class NotesSession: ObservableObject {
     return matches.filter { $0.url.deletingLastPathComponent().path == folder.path }
   }
 
-  var pinnedNotes: [NoteFile] { catalog.notes.filter { pins.contains($0.url.path) } }
+  var pinnedNotes: [NoteFile] { pins.isEmpty ? [] : catalog.notes.filter { pins.contains($0.url.path) } }
 
   func togglePin(_ url: URL) {
-    guard let vault, catalog.notes.contains(where: { $0.url == url }) else { return }
+    guard let vault, notesByURL[url] != nil else { return }
     if !pins.insert(url.path).inserted { pins.remove(url.path) }
     UserDefaults.standard.set(pins.sorted(), forKey: Self.pinKey(vault))
   }
@@ -983,5 +1061,16 @@ final class NotesSession: ObservableObject {
       }
     }
     return results.1
+  }
+}
+
+/// Serialise expensive scans so repeated saves cannot start an unbounded
+/// number of simultaneous file reads. Drop superseded work before parsing it.
+private actor SavedPageDescriptions {
+  func read(_ page: URL, vault: URL, expected stamp: CatalogFileStamp) -> NoteFile? {
+    guard !Task.isCancelled, CatalogFileStamp(page) == stamp,
+          (try? NoteFiles.validate(page, in: vault)) != nil else { return nil }
+    let record = NoteFiles.describe(page, modified: .now)
+    return record.catalogStamp == stamp ? record : nil
   }
 }

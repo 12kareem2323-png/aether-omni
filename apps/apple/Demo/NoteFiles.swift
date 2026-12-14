@@ -275,17 +275,26 @@ enum NoteFiles {
     return line
   }
 
+  private static let yamlPadding = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{feff}"))
+
+  /// Stop at the closing delimiter. Most edits are in the body of a long
+  /// document, where we should never allocate an array of all its lines.
   static func body(_ source: String) -> String {
-    let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-    guard let first = lines.first,
-      first.trimmingCharacters(
-        in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{feff}"))) == "---",
-      let closing = lines.dropFirst().first(where: {
-        ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces))
-      })
+    guard let first = source.unicodeScalars.first, first == "-" || yamlPadding.contains(first),
+          let end = source.firstIndex(where: \.isNewline),
+          source[..<end].trimmingCharacters(in: yamlPadding) == "---"
     else { return source }
-    let after = closing.endIndex
-    return after == source.endIndex ? "" : String(source[source.index(after: after)...])
+    var cursor = source.index(after: end)
+    while cursor < source.endIndex {
+      let next = source[cursor...].firstIndex(where: \.isNewline) ?? source.endIndex
+      let line = source[cursor..<next].trimmingCharacters(in: .whitespaces)
+      if line == "---" || line == "..." {
+        return next == source.endIndex ? "" : String(source[source.index(after: next)...])
+      }
+      if next == source.endIndex { break }
+      cursor = source.index(after: next)
+    }
+    return source
   }
 
   static func validate(_ url: URL, in vault: URL) throws {

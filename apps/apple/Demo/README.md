@@ -17,6 +17,14 @@ Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Cl
 
 Aether stores the local model files in the application bundle. Open the [design notes](../../../docs/Notebook-design.md) for the linking rules, privacy details and source references. To test with synthetic data, run `scripts/build_mac_demo.sh` and then `scripts/test_mac_notes.sh` in the same environment. A custom output path should be passed to both commands as a quoted absolute .app path.
 
+### Use the writing studio
+
+The **Insert** tab has 36 blocks in six groups. Search for an idea such as `maths`, `board` or `quiz`. Press Return, click, or drag a block below an existing paragraph. Dragging onto a checklist keeps the whole list together. The sliders menu switches between tiles and rows, folds the groups and lets you pin favourite tools. Right-clicking an item also pins it. The **+** menu and **/** use the same list.
+
+**All Notes** has filters for **To do** and **Completed**. A progress ring shows how many tasks on the page you have ticked. Use the eye to preview a note. The footer names a related note and explains why it was suggested. Follow it with **⌘→** or go back with **⌘←**. Only **Open note** changes your editor.
+
+In **Style**, use the arrows to try the previous or next theme. **Browse all themes** opens seven collections. Search by name, typeface or paper pattern. Try `isometric` or `serif`. **Revert** restores the settings you had when you opened the gallery. Turn off **Show paper patterns in notes** to keep the illustrations and colours with an unruled page.
+
 ## Working with Markdown
 
 Aether is a notes app. The workspace opens with folders on the left, a central writing page and a collapsible inspector on the right. The first run offers sample notes. Open Vault switches to any folder containing Markdown notes.

@@ -9,3 +9,7 @@ apps/windows/bin/
 apps/android/.gradle/
 apps/android/.kotlin/
 apps/android/build/
+
+# Bytecode from the local website checks
+__pycache__/
+*.py[cod]

@@ -4,6 +4,7 @@ struct NotePreview: View {
   @ObservedObject var session: NotesSession
   @Environment(\.dismiss) private var dismiss
   @AppStorage("AetherNotes.paperRuling") private var showRuling = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var history: [NoteFile]
   @State private var page: PreviewPage?
   @State private var problem: String?
@@ -25,8 +26,13 @@ struct NotePreview: View {
       HStack {
         Label("Note preview", systemImage: "eye").font(.headline)
         Spacer()
-        Button("Back", systemImage: "chevron.left") { moveBack() }.disabled(history.count < 2)
-        Button("Next related", systemImage: "chevron.right") { if let next { visit(next) } }.disabled(next == nil)
+        Button("Back", systemImage: "chevron.left") { moveBack() }
+          .keyboardShortcut(.leftArrow, modifiers: .command)
+          .disabled(history.count < 2)
+        Button("Next related", systemImage: "chevron.right") { if let next { visit(next) } }
+          .keyboardShortcut(.rightArrow, modifiers: .command)
+          .help(next.map { "Preview \($0.title) (⌘→)" } ?? "No unvisited connections")
+          .disabled(next == nil)
         Divider().frame(height: 18)
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }.padding(14)
@@ -71,6 +77,9 @@ struct NotePreview: View {
           }.padding(24).frame(maxWidth: session.vaultStyle.measure.points, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }.id(current.id)
+        .transition(reduceMotion ? .identity : .asymmetric(
+          insertion: .opacity.combined(with: .offset(x: 16)),
+          removal: .opacity.combined(with: .offset(x: -10))))
         .environment(\.openURL, OpenURLAction { address in
           guard address.scheme == "aether-note" else { return ["http", "https"].contains(address.scheme ?? "") ? .systemAction : .discarded }
           let items = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -90,7 +99,21 @@ struct NotePreview: View {
       .background(theme?.paper ?? Color(nsColor: .textBackgroundColor))
       Divider()
       HStack {
-        if history.count > 1 { Text("From " + history[history.count - 2].title).lineLimit(1).foregroundStyle(.secondary) }
+        if let next, let suggestion = page?.related.first(where: { $0.id == next.id }) {
+          Button { visit(next) } label: {
+            HStack(spacing: 8) {
+              Image(systemName: suggestion.isIdea ? "sparkles" : "link")
+                .foregroundStyle(session.vaultStyle.effectiveAccent)
+              VStack(alignment: .leading, spacing: 2) {
+                Text("Next • " + next.title).fontWeight(.medium).lineLimit(1)
+                Text(suggestion.reason).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+              }
+              Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            }.contentShape(Rectangle())
+          }.buttonStyle(.plain).help("Preview " + next.title + " (⌘→)")
+        } else if history.count > 1 {
+          Text("From " + history[history.count - 2].title).lineLimit(1).foregroundStyle(.secondary)
+        }
         Spacer()
         Button("Open note", systemImage: "doc.text") {
           let url = current.url
@@ -146,13 +169,13 @@ struct NotePreview: View {
   }
   private func visit(_ note: NoteFile) {
     guard current.id != note.id else { return }
-    history.append(note)
+    withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { history.append(note) }
     problem = nil
     linkMessage = nil
   }
   private func moveBack() {
     guard history.count > 1 else { return }
-    history.removeLast()
+    withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { _ = history.removeLast() }
     problem = nil
     linkMessage = nil
   }

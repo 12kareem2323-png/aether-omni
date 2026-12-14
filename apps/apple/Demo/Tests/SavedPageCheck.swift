@@ -1,0 +1,52 @@
+import AppKit
+
+@main struct SavedPageCheck {
+  @MainActor static func main() async throws {
+    let root = NoteFiles.canonical(FileManager.default.temporaryDirectory)
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let file = try NoteFiles.create(root, in: root, name: "One", text: "# First\n- [x] Done")
+    let other = try NoteFiles.create(root, in: root, name: "Two", text: "# Other\n- [ ] Revise")
+    let session = NotesSession(modelResources: nil)
+    session.openVault(root, remember: false)
+    for _ in 0..<150 where session.isIndexing { try await Task.sleep(for: .milliseconds(20)) }
+    precondition(!session.isIndexing && session.taskCounts.done == 1 && session.taskCounts.total == 2)
+    precondition(LibraryBrowser.Filter.complete.includes(session.indexedNote(file)!, pins: []))
+    precondition(LibraryBrowser.Filter.remaining.includes(session.indexedNote(other)!, pins: []))
+    session.openNote(file)
+    // Start a vault scan, then edit and select a different page in the same turn.
+    session.reload(selecting: file, refreshSearch: false)
+    session.changeText("# Updated\n- [ ] Check\n- [ ] Ask\n- [x] Review\n")
+    precondition(session.save())
+    precondition(session.taskCounts.total == 4 && session.taskCounts.done == 1)
+    session.openNote(other)
+    for _ in 0..<200 where session.isIndexing { try await Task.sleep(for: .milliseconds(20)) }
+    precondition(!session.isIndexing && session.note == other)
+    precondition(session.indexedNote(file)?.title == "Updated")
+    precondition(session.taskCounts.total == 4 && session.taskCounts.done == 1)
+    precondition(session.folderCounts[root.path] == 2)
+    let long = String(repeating: "The pressure reading and the temperature are in the table.\n", count: 4_000)
+    session.changeText("# Large obsolete page\n" + long + "- [x] Old\n")
+    precondition(session.save())
+    session.changeText("# Most recent\n" + long + "- [x] Measure\n- [x] Save\n")
+    precondition(session.save())
+    session.openNote(file)
+    for _ in 0..<300 {
+      if session.indexedNote(other)?.title == "Most recent" { break }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    precondition(session.note == file && session.title == "Updated")
+    precondition(session.indexedNote(other)?.title == "Most recent")
+    precondition(session.taskCounts.total == 5 && session.taskCounts.done == 3)
+    precondition(!LibraryBrowser.Filter.remaining.includes(session.indexedNote(other)!, pins: []))
+    precondition(LibraryBrowser.Filter.complete.includes(session.indexedNote(other)!, pins: []))
+    session.openNote(other)
+    precondition(session.text.contains("Most recent") && !session.text.contains("obsolete"))
+    session.changeText("# Short again")
+    precondition(session.save() && session.title == "Short again")
+    precondition(session.taskCounts.total == 3 && session.taskCounts.done == 1)
+    precondition(!LibraryBrowser.Filter.complete.includes(session.indexedNote(other)!, pins: []))
+    print("PASS saves during refresh, fast page switches, superseded long-note scans and live task counts.")
+  }
+}

@@ -52,12 +52,8 @@ struct MarkdownPage: View {
   @State private var blockMotion: BlockDragAppearance = .idle
 
   var body: some View {
-    let blocks = MarkdownBlock.parse(session.text)
-    let queries = VaultQuery.fences(in: blocks)
-    let headings = blocks.filter { !$0.isCode && $0.source.firstMatch(of: /^#{1,6}\s+\S/) != nil }
-    let firstEmpty =
-      blocks.allSatisfy { $0.source.trimmingCharacters(in: .whitespaces).isEmpty }
-      ? blocks.first?.id : nil
+    let page = session.pageSnapshot
+    let blocks = page.rows, headings = page.headings, queries = page.queries, firstEmpty = page.firstEmpty
     ScrollViewReader { scroll in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: session.vaultStyle.spacing.points) {
@@ -308,7 +304,7 @@ struct MarkdownPage: View {
     let location = dictationTarget
     if let id = active {
       guard let (value, position) = location.inserting(voice.transcript),
-            let block = MarkdownBlock.parse(session.text).first(where: { $0.id == id }),
+            let block = session.pageSnapshot.rows.first(where: { $0.id == id }),
             block.source.utf8.elementsEqual(draft.utf8) else { return }
       updateDraft(value, action: "Insert Dictation")
       setCaret(position)
@@ -452,7 +448,7 @@ struct MarkdownPage: View {
           let updated = prefix + value
           let location = block.id + prefix.utf16.count + min(value.utf16.count, range.location)
           updateDraft(updated, action: "Insert Text")
-          if let target = MarkdownBlock.parse(session.text).last(where: { $0.id <= location }) {
+          if let target = session.pageSnapshot.rows.last(where: { $0.id <= location }) {
             namingTitle = nil
             edit(target, selected: NSRange(location: min(target.length, location - target.id), length: 0))
           }
@@ -547,7 +543,7 @@ struct MarkdownPage: View {
   }
 
   private func joinParagraph(_ block: MarkdownBlock, forward: Bool) -> Bool {
-    let rows = MarkdownBlock.parse(session.text)
+    let rows = session.pageSnapshot.rows
     guard let i = rows.firstIndex(where: { $0.id == block.id }),
           let change = WritingLine.join(rows, at: i, forward: forward, in: session.text) else { return false }
     guard session.applyArrangement(note: note, expected: session.text, replacement: change.text, undo: undo, actionName: "Join Paragraphs") else { return false }
@@ -661,7 +657,7 @@ struct MarkdownPage: View {
   }
 
   private func moveCaret(from block: MarkdownBlock, forward: Bool) -> Bool {
-    let rows = MarkdownBlock.parse(session.text)
+    let rows = session.pageSnapshot.rows
     guard let index = rows.firstIndex(where: { $0.id == block.id }) else { return false }
     let target = forward ? rows.dropFirst(index + 1).first(where: { !$0.source.isEmpty })
                          : rows.prefix(index).last(where: { !$0.source.isEmpty })
@@ -971,19 +967,14 @@ struct MarkdownPage: View {
   }
 
   private func updateDraft(_ value: String, continueOnNextLine: Bool = false, action: String? = nil) {
-    guard let active else { return }
-    let source = session.text as NSString
-    let range = NSRange(location: active, length: draft.utf16.count)
-    guard NSMaxRange(range) <= source.length, source.substring(with: range).utf8.elementsEqual(draft.utf8) else { return }
+    guard let active, session.changeParagraph(in: note, at: active, original: draft, with: value,
+                                               undo: undo, action: action ?? "Edit Paragraph") else { return }
     hideSuggestions = false
     suggestion = 0
-    let delta = PageEdits.Edit(before: draft, after: value, offset: active)
     draft = value
-    let replacement = source.replacingCharacters(in: range, with: value)
-    session.changeStructure(replacement, undo: undo, action: action ?? "Edit Paragraph", edit: delta)
     if continueOnNextLine {
       draft = ""
-      self.active = range.location + value.utf16.count
+      self.active = active + value.utf16.count
     } else if value.contains(where: \.isNewline) {
       self.active = nil
     }

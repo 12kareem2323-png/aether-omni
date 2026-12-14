@@ -6,7 +6,10 @@ import SQLite3
 
 /// The model and its mutable buffers only run on the owning notebook actor.
 final class SentenceEncoder {
-  private let model: MLModel
+  private var model: MLModel
+  private let modelURL: URL
+  private(set) var prefersNeuralEngine = false
+  private var attemptedAcceleration = false
   private let tokens: [String: Int]
   private let input: MLMultiArray
   private let attention: MLMultiArray
@@ -15,7 +18,8 @@ final class SentenceEncoder {
   init(resources: URL) throws {
     let configuration = MLModelConfiguration()
     configuration.computeUnits = .cpuOnly
-    model = try MLModel(contentsOf: resources.appendingPathComponent("MiniLM.mlmodelc"), configuration: configuration)
+    modelURL = resources.appendingPathComponent("MiniLM.mlmodelc")
+    model = try MLModel(contentsOf: modelURL, configuration: configuration)
     let vocabulary = try String(contentsOf: resources.appendingPathComponent("minilm-vocab.txt"), encoding: .utf8)
     let parts = vocabulary.split(whereSeparator: \.isNewline)
     guard parts.count == 30_522, parts[101] == "[CLS]", parts[102] == "[SEP]" else { throw CocoaError(.fileReadCorruptFile) }
@@ -61,13 +65,40 @@ final class SentenceEncoder {
     return ids
   }
 
+  /// A short question is cheaper to launch on the CPU. Only pay Core ML's
+  /// device preparation cost for sustained work on an uncached collection.
+  func prepareForBulkIndexing() {
+    #if arch(arm64)
+      guard !attemptedAcceleration else { return }
+      attemptedAcceleration = true
+      let configuration = MLModelConfiguration()
+      configuration.computeUnits = .cpuAndNeuralEngine
+      if let accelerated = try? MLModel(contentsOf: modelURL, configuration: configuration) {
+        model = accelerated
+        prefersNeuralEngine = true
+      }
+    #endif
+  }
+
+  private func predict() throws -> MLFeatureProvider {
+    do { return try model.prediction(from: features) }
+    catch {
+      guard prefersNeuralEngine else { throw error }
+      let configuration = MLModelConfiguration()
+      configuration.computeUnits = .cpuOnly
+      model = try MLModel(contentsOf: modelURL, configuration: configuration)
+      prefersNeuralEngine = false
+      return try model.prediction(from: features)
+    }
+  }
+
   func vector(_ text: String) throws -> [Float] {
     let ids = pieces(text)
     for i in 0..<256 {
       input[i] = NSNumber(value: i < ids.count ? ids[i] : 0)
       attention[i] = i < ids.count ? 1 : 0
     }
-    let prediction = try model.prediction(from: features)
+    let prediction = try predict()
     guard let output = prediction.featureValue(for: "div_1")?.multiArrayValue, output.count == 384 else {
       throw CocoaError(.fileReadCorruptFile)
     }
@@ -81,50 +112,70 @@ final class SentenceEncoder {
 /// A cache miss can always be rebuilt from Markdown. Only content hashes and vectors go to disk.
 private final class PassageCache {
   private var db: OpaquePointer?
-  private let hot = NSCache<NSString, NSData>()
+  private final class Vector {
+    let values: [Float]
+    init(_ values: [Float]) { self.values = values }
+  }
+  private let hot = NSCache<NSString, Vector>()
+  private var selection: OpaquePointer?
+  private var insertion: OpaquePointer?
+  private static let hex = Array("0123456789abcdef".utf8)
+  private static func key(_ text: String) -> String {
+    var bytes = [UInt8]()
+    bytes.reserveCapacity(64)
+    for byte in SHA256.hash(data: Data(text.utf8)) {
+      bytes.append(hex[Int(byte >> 4)])
+      bytes.append(hex[Int(byte & 15)])
+    }
+    return String(decoding: bytes, as: UTF8.self)
+  }
   private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
   init(directory: URL?) {
     hot.countLimit = 4096
+    hot.totalCostLimit = 10 * 1024 * 1024
     guard let directory, (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else { return }
     let file = directory.appendingPathComponent("minilm-l6-v2-1.sqlite")
     guard sqlite3_open(file.path, &db) == SQLITE_OK else { return }
     sqlite3_exec(db, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; CREATE TABLE IF NOT EXISTS vectors (id TEXT PRIMARY KEY, v BLOB NOT NULL) WITHOUT ROWID", nil, nil, nil)
+    sqlite3_prepare_v2(db, "SELECT v FROM vectors WHERE id=?", -1, &selection, nil)
+    sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO vectors VALUES(?,?)", -1, &insertion, nil)
   }
 
-  deinit { sqlite3_close(db) }
+  deinit {
+    sqlite3_finalize(selection)
+    sqlite3_finalize(insertion)
+    sqlite3_close(db)
+  }
+
+  private func read(_ key: String) -> [Float]? {
+    guard let selection else { return nil }
+    defer { sqlite3_reset(selection); sqlite3_clear_bindings(selection) }
+    guard sqlite3_bind_text(selection, 1, key, -1, transient) == SQLITE_OK,
+          sqlite3_step(selection) == SQLITE_ROW, sqlite3_column_bytes(selection, 0) == 384 * 4,
+          let ptr = sqlite3_column_blob(selection, 0) else { return nil }
+    let value = decode(Data(bytes: ptr, count: 384 * 4))
+    return (0.99...1.01).contains(vDSP.dot(value, value)) ? value : nil
+  }
 
   func vector(for text: String, encode: (String) throws -> [Float]) throws -> [Float] {
-    if let data = hot.object(forKey: text as NSString) { return decode(data as Data) }
-    let key = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
-    if let db {
-      var query: OpaquePointer?
-      defer { sqlite3_finalize(query) }
-      if sqlite3_prepare_v2(db, "SELECT v FROM vectors WHERE id=?", -1, &query, nil) == SQLITE_OK {
-        sqlite3_bind_text(query, 1, key, -1, transient)
-        if sqlite3_step(query) == SQLITE_ROW, sqlite3_column_bytes(query, 0) == 384 * 4, let ptr = sqlite3_column_blob(query, 0) {
-          let data = Data(bytes: ptr, count: 384 * 4)
-          let v = decode(data)
-          if (0.99...1.01).contains(vDSP.dot(v, v)) {
-            hot.setObject(data as NSData, forKey: text as NSString)
-            return v
-          }
-        }
-      }
+    let name = text as NSString
+    if let value = hot.object(forKey: name) { return value.values }
+    let key = Self.key(text)
+    let cost = 384 * 4 + text.utf16.count * 2
+    if let value = read(key) {
+      hot.setObject(Vector(value), forKey: name, cost: cost)
+      return value
     }
-    let vector = try autoreleasepool { try encode(text) }
-    let data = vector.withUnsafeBytes { Data($0) }
-    hot.setObject(data as NSData, forKey: text as NSString)
-    if let db {
-      var insert: OpaquePointer?
-      defer { sqlite3_finalize(insert) }
-      if sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO vectors VALUES(?,?)", -1, &insert, nil) == SQLITE_OK {
-        sqlite3_bind_text(insert, 1, key, -1, transient)
-        _ = data.withUnsafeBytes { sqlite3_bind_blob(insert, 2, $0.baseAddress, Int32($0.count), transient) }
-        sqlite3_step(insert)
-      }
+    let value = try autoreleasepool { try encode(text) }
+    hot.setObject(Vector(value), forKey: name, cost: cost)
+    if let insertion {
+      defer { sqlite3_reset(insertion); sqlite3_clear_bindings(insertion) }
+      sqlite3_bind_text(insertion, 1, key, -1, transient)
+      _ = value.withUnsafeBytes { sqlite3_bind_blob(insertion, 2, $0.baseAddress, Int32($0.count), transient) }
+      sqlite3_step(insertion)
     }
-    return vector
+    return value
   }
 
   private func decode(_ data: Data) -> [Float] {
@@ -146,17 +197,23 @@ actor SemanticNotebook {
     directory = cacheRoot?.appendingPathComponent("AetherOmni/ideas/" + id)
   }
 
+  private func embed(_ text: String, bulk: Bool = false) throws -> [Float] {
+    try Task.checkCancellation()
+    if encoder == nil, let resources { encoder = try SentenceEncoder(resources: resources) }
+    guard let encoder else { throw CocoaError(.fileNoSuchFile) }
+    if bulk { encoder.prepareForBulkIndexing() }
+    return try encoder.vector(text)
+  }
+
   /// Match short questions to lesson descriptions. Rank in the same vector
   /// space as notes without storing a history of what the student asked.
   func closest(to text: String, among descriptions: [String]) throws -> [(Int, Float)] {
     guard !text.isEmpty, !descriptions.isEmpty else { return [] }
-    if encoder == nil, let resources { encoder = try SentenceEncoder(resources: resources) }
-    guard let encoder else { throw CocoaError(.fileNoSuchFile) }
-    let question = try encoder.vector(text)
+    let question = try embed(text)
     var scores: [(Int, Float)] = []
     for (index, description) in descriptions.enumerated() {
       try Task.checkCancellation()
-      let sample = try cache.vector(for: description, encode: encoder.vector)
+      let sample = try cache.vector(for: description) { try embed($0) }
       scores.append((index, vDSP.dot(question, sample)))
     }
     return scores.sorted { $0.1 > $1.1 }
@@ -167,11 +224,15 @@ actor SemanticNotebook {
     let inputs = passages + classes.map(\.words)
     guard !inputs.isEmpty, pages.contains(where: { $0.url != current && !excluding.contains($0.url) && (!$0.ideaPassages.isEmpty || !$0.classPassages.isEmpty) }) else { return [] }
     try Task.checkCancellation()
-    if encoder == nil, let resources { encoder = try SentenceEncoder(resources: resources) }
-    guard let encoder else { throw CocoaError(.fileNoSuchFile) }
-    let queries = try inputs.map {
+    // A repeat search can come entirely from the cache without loading a model.
+    // Wait for real misses. A large collection with two new notes is a small job.
+    var uncached = 0
+    let bulk = pages.count >= 256 && pages.reduce(0) {
+      $0 + $1.ideaPassages.count + $1.classPassages.count
+    } >= 1_500
+    let queries = try inputs.map { passage in
       try Task.checkCancellation()
-      return try cache.vector(for: $0, encode: encoder.vector)
+      return try cache.vector(for: passage) { try embed($0) }
     }
     var hits: [IdeaMatch] = []
     for (i, page) in pages.enumerated() where page.url != current && !excluding.contains(page.url) {
@@ -180,7 +241,10 @@ actor SemanticNotebook {
       var best: IdeaMatch?
       for (k, excerpt) in page.searchableIdeas.enumerated() {
         try Task.checkCancellation()
-        let vector = try cache.vector(for: excerpt, encode: encoder.vector)
+        let vector = try cache.vector(for: excerpt) { words in
+          uncached += 1
+          return try embed(words, bulk: bulk && uncached >= 96)
+        }
         for (j, query) in queries.enumerated() {
           let score = vDSP.dot(query, vector)
           if score >= IdeaMatch.previewThreshold && score > (best?.similarity ?? 0) {

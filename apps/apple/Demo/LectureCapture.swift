@@ -225,8 +225,8 @@ extension LectureRecording {
   }
   var needsShutdown: Bool { recording != nil || preparing || processingTask != nil || recapTask != nil }
 
-  func noteChanged(_ text: String, for note: URL) {
-    if recording == note || processing == note || importing == note { liveNote = String(text.prefix(250_000)) }
+  func noteChanged(_ text: @autoclosure () -> String, for note: URL) {
+    if recording == note || processing == note || importing == note { liveNote = String(text().prefix(250_000)) }
   }
 
   func start(note: URL, document: LectureDocument, text: String) async throws {

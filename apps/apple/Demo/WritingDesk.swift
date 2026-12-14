@@ -83,7 +83,7 @@ struct WritingDesk: View {
           ScrollView(.horizontal) {
             HStack(spacing: 5) {
               ForEach(session.openPages, id: \.self) { page in
-                let title = session.catalog.notes.first(where: { $0.url == page })?.title
+                let title = session.indexedNote(page)?.title
                   ?? page.deletingPathExtension().lastPathComponent
                 HStack(spacing: 5) {
                   Button { session.openLinkedPage(page) } label: {

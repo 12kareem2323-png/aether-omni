@@ -30,7 +30,8 @@ struct WikiLink: Equatable, Sendable {
   }
 
   static func references(in line: String) -> [WikiLink] {
-    line.matches(of: tokens).compactMap { match in
+    guard line.contains("[[") else { return [] }
+    return line.matches(of: tokens).compactMap { match in
       guard let value = match.output.2, !escaped(match.range.lowerBound, in: line) else {
         return nil
       }

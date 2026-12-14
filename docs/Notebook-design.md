@@ -45,6 +45,12 @@ On the map, **Explain link → Quiz these passages** asks you to explain the con
 
 The app prioritises missed questions and those due for another look. A first success puts a question behind new ones for one day. Later successes when due extend the interval up to 21 days. An explicit review remains available. This is a practice aid with no exam mark attached.
 
+## Working on a large notebook
+
+The editor keeps one parsed copy of the current page. It updates paragraph offsets, the heading outline and any embedded query positions when you type. A change that could alter a code fence, a line ending or the YAML header forces a fresh read. Large saved pages are indexed off the main thread. A completed scan only replaces the matching revision, so an older scan cannot replace a newer task list.
+
+Small searches start on the CPU. On Apple silicon, sustained indexing can ask Core ML to use the Neural Engine after enough uncached passages have accumulated. Core ML chooses the hardware for each operation and can use the CPU. Repeating a search with no new passages can skip model loading entirely.
+
 ## What stays on your Mac
 
 - Aether stores notes, boards and class files inside the vault. If you choose a synced folder, your provider may upload them. Recently Deleted also lives in the vault.

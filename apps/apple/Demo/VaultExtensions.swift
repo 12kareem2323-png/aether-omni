@@ -82,7 +82,7 @@ struct VaultQuery {
     var result: [Int: String] = [:]
     var fence: (marker: Character, count: Int, id: Int?)?
     var lines: [String] = []
-    for block in blocks {
+    for block in blocks where block.isCode {
       let line = block.source.trimmingCharacters(in: .whitespaces)
       if let f = fence {
         let run = line.prefix(while: { $0 == f.marker })

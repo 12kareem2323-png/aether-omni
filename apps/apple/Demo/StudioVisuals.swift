@@ -84,7 +84,7 @@ struct StudioSurface: ViewModifier {
   @Environment(\.noteTheme) private var theme
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let shape = StudioLook(preset: theme).tile(radius)
     let high = contrast == .increased
     let dark = scheme == .dark
     let paper = theme?.paper ?? NotebookPalette.paper

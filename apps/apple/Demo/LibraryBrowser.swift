@@ -18,8 +18,22 @@ struct LibraryFolderBranch: Identifiable {
 }
 
 struct LibraryBrowser: View {
-  private enum Order: String, CaseIterable { case updated = "Last edited", title = "Title", links = "Most links" }
-  private enum Filter: String, CaseIterable { case all = "All", starred = "Starred", connected = "Linked" }
+  enum Order: String, CaseIterable {
+    case updated = "Last edited", title = "Title", links = "Most links", tasks = "Open tasks"
+  }
+  enum Filter: String, CaseIterable {
+    case all = "All", starred = "Starred", connected = "Linked", remaining = "To do", complete = "Completed"
+
+    func includes(_ page: NoteFile, pins: Set<String>) -> Bool {
+      switch self {
+      case .all: true
+      case .starred: pins.contains(page.url.path)
+      case .connected: !page.wikiLinks.isEmpty
+      case .remaining: page.tasks.done < page.tasks.total
+      case .complete: page.tasks.total > 0 && page.tasks.done == page.tasks.total
+      }
+    }
+  }
   @ObservedObject var session: NotesSession
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
@@ -32,14 +46,12 @@ struct LibraryBrowser: View {
   private var tint: Color { session.vaultStyle.effectiveAccent }
 
   private func ordered(_ notes: [NoteFile]) -> [NoteFile] {
-    let filtered = notes.filter { page in
-      switch filter {
-      case .all: true
-      case .starred: session.pins.contains(page.url.path)
-      case .connected: !page.wikiLinks.isEmpty
-      }
-    }
+    let filtered = filter == .all ? notes : notes.filter { filter.includes($0, pins: session.pins) }
     return filtered.sorted {
+      if order == .tasks {
+        let lhs = $0.tasks.total - $0.tasks.done, rhs = $1.tasks.total - $1.tasks.done
+        if lhs != rhs { return lhs > rhs }
+      }
       if order == .title && $0.title != $1.title { return $0.title.localizedStandardCompare($1.title) == .orderedAscending }
       if order == .links && $0.wikiLinks.count != $1.wikiLinks.count { return $0.wikiLinks.count > $1.wikiLinks.count }
       if $0.modified != $1.modified { return $0.modified > $1.modified }
@@ -110,6 +122,9 @@ struct LibraryBrowser: View {
       }
       .animation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.18), value: filter)
       .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: session.undoDeletion?.id)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.21), value: useCards)
+      .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: showExcerpts)
+      .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: widgets)
       .padding(.horizontal, 28).padding(.vertical, 22).frame(maxWidth: 1170, alignment: .leading).frame(maxWidth: .infinity)
     }
     .background { WorkspaceBackdrop().ignoresSafeArea() }
@@ -124,7 +139,7 @@ struct LibraryBrowser: View {
         else { Image(systemName: session.folder == nil ? "books.vertical.fill" : "folder.fill").symbolRenderingMode(.hierarchical) }
       }
       .font(.title).foregroundStyle(tint).frame(width: 50, height: 50)
-      .background(tint.opacity(0.12).gradient, in: RoundedRectangle(cornerRadius: 15))
+      .background(tint.opacity(0.12).gradient, in: look.tile(15))
       VStack(alignment: .leading, spacing: 2) {
         Text(session.folder?.lastPathComponent ?? "All Notes")
           .font(.system(size: 29, weight: .bold, design: session.vaultStyle.theme?.typeface.design ?? .default))
@@ -203,7 +218,7 @@ struct LibraryBrowser: View {
         Image(systemName: look.icon("folder.fill")).foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
           .symbolRenderingMode(.hierarchical)
           .frame(width: 33, height: 33)
-          .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+          .background(tint.opacity(0.14), in: look.tile(10))
         Text(folder.title).font(.subheadline.weight(.semibold))
           .lineLimit(1).minimumScaleFactor(0.88).truncationMode(.middle)
         Spacer(minLength: 0)
@@ -224,7 +239,7 @@ struct LibraryBrowser: View {
         VStack(alignment: .leading, spacing: 10) {
           HStack(spacing: 6) {
             Image(systemName: look.icon("doc.text")).font(.system(size: 13, weight: .medium))
-              .frame(width: 25, height: 25).background(tint.opacity(0.10), in: Circle())
+              .frame(width: 25, height: 25).background(tint.opacity(0.10), in: look.tile(9))
             Text(note.url.deletingLastPathComponent().lastPathComponent).lineLimit(1).truncationMode(.middle)
             if session.pins.contains(note.url.path) {
               Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel("Starred")
@@ -233,13 +248,17 @@ struct LibraryBrowser: View {
           Text(note.title).font(.system(size: 17, weight: .semibold, design: look.design)).foregroundStyle(look.ink)
             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
           if showExcerpts && !note.summary.isEmpty {
-            Text(note.summary).font(.system(size: 13)).foregroundStyle(look.ink.opacity(0.74)).lineSpacing(2)
+            Text(note.summary).font(.system(size: 13, design: look.design)).foregroundStyle(look.ink.opacity(0.74)).lineSpacing(2)
               .lineLimit(3).fixedSize(horizontal: false, vertical: true)
           }
           Spacer(minLength: 0)
           HStack {
-            Text(note.modified, format: .dateTime.day().month().year())
-            Spacer()
+            ViewThatFits(in: .horizontal) {
+              Text(note.modified, format: .dateTime.day().month().year()).fixedSize()
+              Text(note.modified, format: .dateTime.day().month()).fixedSize()
+            }
+            Spacer(minLength: 2)
+            NoteProgress(progress: note.tasks, tint: tint)
             if !note.wikiLinks.isEmpty {
               Label("\(note.wikiLinks.count)", systemImage: "link")
                 .accessibilityLabel(note.wikiLinks.count == 1 ? "1 link" : "\(note.wikiLinks.count) links")
@@ -248,11 +267,11 @@ struct LibraryBrowser: View {
         }
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: showExcerpts ? 192 : 140, alignment: .topLeading)
+        .frame(height: showExcerpts ? 212 : 144, alignment: .topLeading)
         .multilineTextAlignment(.leading)
       } else {
         HStack {
-          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : "doc.text")
+          Image(systemName: session.pins.contains(note.url.path) ? "star.fill" : look.icon("doc.text"))
             .foregroundStyle(session.vaultStyle.effectiveAccent)
           VStack(alignment: .leading, spacing: 2) {
             Text(note.title).font(.subheadline.weight(.medium)).lineLimit(1)
@@ -261,6 +280,7 @@ struct LibraryBrowser: View {
             }
           }
           Spacer()
+          NoteProgress(progress: note.tasks, tint: tint)
           Text(note.modified.formatted(date: .abbreviated, time: .omitted))
             .font(.caption).foregroundStyle(.secondary)
         }
@@ -292,6 +312,35 @@ struct LibraryBrowser: View {
   }
 }
 
+private struct NoteProgress: View {
+  let progress: ChecklistProgress
+  let tint: Color
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    if progress.total > 0 {
+      HStack(spacing: 5) {
+        if progress.done == progress.total {
+          Image(systemName: "checkmark.circle.fill").foregroundStyle(tint)
+        } else {
+          ZStack {
+            Circle().stroke(tint.opacity(0.23), lineWidth: 2)
+            Circle().trim(from: 0, to: progress.fraction)
+              .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+          }.frame(width: 11, height: 11)
+        }
+        Text("\(progress.done)/\(progress.total)").monospacedDigit()
+          .contentTransition(reduceMotion ? .identity : .numericText(value: Double(progress.done)))
+      }.font(.caption).fixedSize()
+      .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: progress.done)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(progress.done) of \(progress.total) tasks complete")
+      .help("\(progress.done) of \(progress.total) tasks complete")
+    }
+  }
+}
+
 private struct LibraryCardStyle: ButtonStyle {
   var tint: Color?
   func makeBody(configuration: Configuration) -> some View {
@@ -310,7 +359,7 @@ private struct LibraryCardStyle: ButtonStyle {
       configuration.label
         .modifier(StudioSurface(radius: look.radius - 3, tint: tint))
         .overlay {
-          RoundedRectangle(cornerRadius: look.radius - 3, style: .continuous)
+          look.tile(look.radius - 3)
             .strokeBorder(hovered ? look.accent.opacity(0.55) : .clear)
             .allowsHitTesting(false)
         }
