@@ -1,5 +1,14 @@
 name: Aether core
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "tests/web/**"
+      - "**/*.md"
+      - ".github/workflows/website.yml"
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 

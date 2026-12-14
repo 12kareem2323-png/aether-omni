@@ -6,6 +6,10 @@ Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Cl
 
 | What you want to do | Where to go |
 |---|---|
+| Ask across all notes | Type a question ending in **?** in All Notes and press Return. In **⇧⌘F**, use **⌘Return** for a local answer to any search. Select a source to jump to the original words or recording. |
+| Look it up on the web | Click **Google** or **Scholar** to send the typed search to that service. **⌥⌘B** opens the research browser. Keep a link or selected passage with your note. |
+| Collect next steps | Open **Note Recap** with **⌘K**. Review the highlighted sentences and turn a next step into a task. **⌘Z** undoes the change. |
+| Export one note | Choose **Page actions → Export Web Page…**. Review the text and any optional links or saved drawings, then choose **Save HTML…**. This creates one local file. Nothing is uploaded. |
 | Accept a completion | Type `10 plus 5`, `/today` or the start of a word. **Tab** accepts, **Escape** dismisses. Typing normally replaces the suggestion. Spelling, personalisation and dictation are in **Settings → Writing & voice**. |
 | Ask about a passage | Highlight a phrase in a paragraph and press **⇧⌘J**. For a fresh question, press **⌘K**, type “What acceleration does 12 N give a 4 kg trolley?” and press **Return**. Slide the mass up and down, or ask “What if the mass was 8 kg?” to keep the 12 N force. **Reset** returns to the start of that slider range. |
 | Revise the lesson | Press **⌘K**, type `quiz me`, then **Return**. The tutor can draw on your sentences, flashcards, script, recording excerpts and worked lessons. Reveal the source or a hint. Retry the questions you missed. |

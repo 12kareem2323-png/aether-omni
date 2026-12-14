@@ -2,7 +2,7 @@
 
 Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](apps/apple/Demo/README.md) to write, sketch with Velin, find a phrase in a recording or ask a question about a passage. Your pages remain editable with a text editor.
 
-[Website](https://12kareem2323-png.github.io/aether-omni/) · [Published preview 0.9.0](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0) · [Research and design decisions](docs/Notebook-design.md)
+[Website](https://12kareem2323-png.github.io/aether-omni/) · [Mac releases](https://github.com/12kareem2323-png/aether-omni/releases) · [Research and design decisions](docs/Notebook-design.md)
 
 The current Mac source builds 0.10.0 for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
 
@@ -10,6 +10,10 @@ The current Mac source builds 0.10.0 for macOS 15 or later on Apple silicon and 
 - Try **⌘K** and type `What is gravitational potential energy?`, `theme northern` or `find acceleration`. Highlight a phrase in the editor and press **⇧⌘J** to study it.
 - A suggestion appears as you write. **Tab** accepts it. **Escape** dismisses it. Try `10 plus 5` or `/today`.
 - With automatic links enabled, Aether can add a wiki-link to a saved page after an edit or class. **Why?** shows the source. Remove an unwanted link in its menu or switch off automatic linking in Settings. The linked files are ordinary Markdown.
+
+- Ask a question ending in **?** from the library, or press **⇧⌘F** and **⌘Return** for answers from your own sources. **Google** and **Scholar** are separate web searches you choose explicitly.
+- Type `/whiteboard` to draw between paragraphs. Use the page menu to export a standalone HTML file with optional drawings. Exporting saves a local copy.
+- See [Mac distribution and verification](docs/Mac-release.md) for checksum, signature and model checks.
 
 ## Build and run
 

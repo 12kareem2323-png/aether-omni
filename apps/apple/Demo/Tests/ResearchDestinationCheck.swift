@@ -18,6 +18,7 @@ import Foundation
       precondition(engine.resolve("https://name:pass@example.com") == nil)
       precondition(!ResearchEngine.navigable(URL(string: "aether://notes")))
     }
+    precondition(WorkspaceCommand.web(.google, "").shortcut == "⌥⌘B") // ⇧⌘B bookmarks lecture audio.
     let session = NotesSession()
     precondition(WorkspaceCommand.ranked("google C++", in: session).first == .web(.google, "C++"))
     precondition(WorkspaceCommand.ranked("scholar plate theory", in: session).first == .web(.scholar, "plate theory"))

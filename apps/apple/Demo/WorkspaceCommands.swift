@@ -78,7 +78,7 @@ enum WorkspaceCommand: Hashable {
 
   var shortcut: String? {
     switch self {
-    case .web: "⇧⌘B"
+    case .web: "⌥⌘B"
     case .tutor: "⇧⌘J"
     case .search, .find: "⇧⌘F"
     case .mindMap: "⌥⌘M"

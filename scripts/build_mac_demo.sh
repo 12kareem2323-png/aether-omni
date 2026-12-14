@@ -21,6 +21,15 @@ architecture="${AETHER_MAC_ARCH:-$(uname -m)}"
 case "$architecture" in arm64) rust_arch=aarch64 ;; x86_64) rust_arch=x86_64 ;; *) echo "Unsupported Mac CPU: $architecture" >&2; exit 2 ;; esac
 profile="${AETHER_CARGO_PROFILE:-release}"
 case "$profile" in release) subdir=release ;; dev) subdir=debug ;; *) echo "Use release or dev profile" >&2; exit 2 ;; esac
+# Do not bake the builder's home, vault path or repository location into panic messages.
+# Encoded flags also support checkout paths that contain spaces.
+if [[ -n "${RUSTFLAGS:-}" && -z "${CARGO_ENCODED_RUSTFLAGS:-}" ]]; then
+  export CARGO_ENCODED_RUSTFLAGS="${RUSTFLAGS// /$'\x1f'}"
+fi
+for prefix in "$HOME=/builder" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$PWD=/aether"; do
+  if [[ -n "${CARGO_ENCODED_RUSTFLAGS:-}" ]]; then CARGO_ENCODED_RUSTFLAGS+=$'\x1f'; fi
+  export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:-}--remap-path-prefix=$prefix"
+done
 cargo build --workspace --locked --profile "$profile" --features bindgen
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')"
 artifacts="$target_dir/$subdir"
@@ -56,7 +65,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.10.0</string>
-<key>CFBundleVersion</key><string>31</string>
+<key>CFBundleVersion</key><string>32</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Use the microphone when you choose Dictate or Record microphone. Aether transcribes speech on this Mac.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>
@@ -64,8 +73,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 xattr -cr "$bundle"
-codesign --force --sign - "$bundle"
-codesign --verify --strict --deep "$bundle"
+python3 scripts/verify_mac_release.py --finish --arch "$architecture" "$bundle"
 case "$output" in
   *.zip) ditto -c -k --norsrc --noextattr --keepParent "$bundle" "$output" ;;
   *) mv "$bundle" "$output"; codesign --verify --deep --strict "$output" ;;

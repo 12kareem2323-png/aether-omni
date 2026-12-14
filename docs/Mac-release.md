@@ -1,0 +1,44 @@
+# Aether Omni for macOS
+
+Download the ZIP for your processor from [GitHub Releases](https://github.com/12kareem2323-png/aether-omni/releases). Use **Apple silicon** (arm64) for M-series Macs or **Intel** (x86_64) for Intel Macs. Both builds target macOS 15 or later.
+
+The preview is ad hoc signed. Apple has not notarised it. Gatekeeper may block a downloaded copy. A matching checksum verifies that the bytes match the release. It does not establish an Apple-verified developer identity. If your Mac requires notarised software, use a local source build instead of disabling security protections.
+
+## Check an archive
+
+Put the ZIP and its matching .sha256 file together. Use the actual filenames for your version and processor.
+
+```sh
+shasum -a 256 -c Aether-Omni-0.10.0-build-32-macOS-arm64.zip.sha256
+ditto -x -k Aether-Omni-0.10.0-build-32-macOS-arm64.zip ./Aether-check
+codesign --verify --deep --strict --verbose "Aether-check/Aether Omni.app"
+```
+
+From the source checkout, you can also run the same read-only verification as the release builder. Set the architecture to match your download.
+
+```sh
+python3 scripts/verify_mac_release.py --arch arm64 "/path/to/Aether Omni.app"
+```
+
+It checks the bundle identifier, executable dependencies and minimum macOS version, the architecture of every native component, runtime paths, signature integrity, the icon, privacy descriptions, weight hashes, vocabulary and notices. The script rejects external symlinks and development files. It does not start Aether or send any files online.
+
+## Build a local copy
+
+Use stable Rust, Swift 6, a macOS 26 SDK or newer, Python 3, CMake and Git. See the [repository setup](../README.md). Use an empty build destination. The first build fetches the model packages whose revisions and checksums are pinned in `scripts/stage_mac_assistant.py`. The models run on the Mac after installation.
+
+```sh
+scripts/build_mac_demo.sh "$HOME/Applications/Aether Omni Local.app"
+scripts/test_mac_notes.sh "$HOME/Applications/Aether Omni Local.app"
+```
+
+For a second architecture, install the Rust target (for example `rustup target add x86_64-apple-darwin`) and set `AETHER_MAC_ARCH=x86_64` for the build. The native test suite links the current Mac's architecture. A translated process on Apple silicon does not measure performance on a physical Intel Mac.
+
+The builder verifies each runtime, the board helper and the app. With no signing identity it uses ad hoc signatures. If you have a registered **Developer ID Application** certificate, supply its label or SHA-1 fingerprint through `AETHER_SIGN_IDENTITY`. The builder then signs inner components first and checks hardened runtime and secure timestamps throughout. Never put a private key or password into the repo.
+
+Developer ID signing and notarisation are separate. A distributor with an enrolled Apple account must submit the resulting archive with Apple's notary service, wait for acceptance, staple and validate the ticket on the app, repackage it, and verify the exact final ZIP before claiming notarisation. Run `scripts/verify_mac_release.py` with `--require-developer-id` to reject a local signature. This flag alone does not validate a notarisation ticket.
+
+## Test a class without sharing a vault
+
+Start with a disposable folder and a short practice note. Save, close, reopen and check the Markdown. Try a question that has an answer in the note, open the source, then try a question outside the folder. Use a generic term for a separate Google search. A web search sends the search term to the selected provider. Opening a result contacts that site.
+
+An exported web page contains visible text. Metadata, local file destinations, external image loads and live query blocks are excluded. Pasted addresses, visible link labels, code examples and personal details in the body remain visible. Inspect the preview. Web links and saved board snapshots are separate opt-ins. Save writes a standalone HTML file on your Mac. No vault is uploaded when the app or website is published.

@@ -51,15 +51,18 @@ def stage_whisper(cache, package, architecture):
     archive = asset(cache, "whisper.cpp-1.8.6.tar.gz",
                     "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.6",
                     "f8e632016ceae556f3132a16c7f704be1e7715595041f474fa81a2b64c1abf7c")
-    built = cache / f"whisper-cli-1.8.6-{architecture}-cpu"
+    built = cache / f"whisper-cli-1.8.6-{architecture}-portable-cpu"
     if not built.is_file():
         cmake = [shutil.which("cmake")] if shutil.which("cmake") else ["uv", "tool", "run", "--from", "cmake==3.31.6", "cmake"]
         with tempfile.TemporaryDirectory(dir=cache) as scratch:
             target = Path(scratch) / "build"
             # Archive bytes are pinned to this upstream release above.
             subprocess.run(["/usr/bin/tar", "-xzf", str(archive), "-C", scratch], check=True)
+            # Keep build-machine paths out of __FILE__ and compiled diagnostics.
+            remap = f'-ffile-prefix-map="{scratch}"=/whisper-source'
             subprocess.run(cmake + ["-S", str(Path(scratch) / "whisper.cpp-1.8.6"), "-B", str(target),
                 f"-DCMAKE_OSX_ARCHITECTURES={architecture}", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0", "-DBUILD_SHARED_LIBS=OFF",
+                f"-DCMAKE_C_FLAGS={remap}", f"-DCMAKE_CXX_FLAGS={remap}",
                 "-DGGML_NATIVE=OFF", "-DGGML_OPENMP=OFF", "-DGGML_METAL=OFF", "-DWHISPER_BUILD_TESTS=OFF",
                 "-DWHISPER_BUILD_SERVER=OFF"], check=True)
             subprocess.run(cmake + ["--build", str(target), "--target", "whisper-cli", "--parallel", "4"], check=True)
@@ -123,7 +126,8 @@ def stage(resources):
                 if path.parent != Path("llama-b11669"):
                     continue
                 if path.name != "llama-completion" and not (
-                    path.name.startswith(("libggml", "libllama", "libmtmd")) and path.suffix == ".dylib"
+                    path.name.startswith(("libggml", "libllama.", "libllama-common.", "libllama-completion-impl."))
+                    and path.suffix == ".dylib"
                 ):
                     continue
                 dest = runtime / path.name

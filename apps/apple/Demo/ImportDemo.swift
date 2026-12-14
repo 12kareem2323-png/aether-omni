@@ -49,7 +49,7 @@ struct AetherNotesApp: App {
           .keyboardShortcut("j", modifiers: [.command, .shift])
           .disabled(session.vault == nil)
         Button("Research Browser…", systemImage: "safari") { session.openResearch() }
-          .keyboardShortcut("b", modifiers: [.shift, .command])
+          .keyboardShortcut("b", modifiers: [.option, .command])
           .disabled(session.vault == nil)
         Button("Command Palette…", systemImage: "command") { session.showFinder(.commands) }
           .keyboardShortcut("k")
