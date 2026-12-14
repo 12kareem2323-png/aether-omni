@@ -16,6 +16,9 @@ struct StorageShelf: View {
   @State private var problem = ""
   @State private var operation: Task<Void, Never>?
   @State private var justCopied: URL?
+  @State private var dropActive = false
+  @State private var typedPath = ""
+  @State private var discovering = true
 
   private var look: StudioLook { session.vaultStyle.look }
   private var provider: StorageProvider {
@@ -63,7 +66,31 @@ struct StorageShelf: View {
               ForEach(StorageProvider.allCases) { service in
                 providerRow(service)
               }
-            }.padding(8).modifier(StudioSurface(radius: 18)).disabled(busy)
+            }.padding(8).modifier(StudioSurface(radius: 18)).disabled(busy || discovering)
+            HStack(spacing: 9) {
+              Image(systemName: "folder.badge.plus").foregroundStyle(look.accent)
+              TextField("Drop a folder or paste its path", text: $typedPath).textFieldStyle(.plain)
+                .onSubmit { inspectPath() }.accessibilityLabel("Local folder path")
+              Button("Review") { inspectPath() }
+                .buttonStyle(StudioActionStyle(small: true)).disabled(typedPath.isEmpty)
+            }.padding(.horizontal, 12).padding(.vertical, 9)
+              .background(look.accent.opacity(dropActive ? 0.14 : 0.05), in: look.tile(14))
+              .overlay {
+                look.tile(14).strokeBorder(look.accent.opacity(dropActive ? 0.9 : 0.38),
+                  style: StrokeStyle(lineWidth: dropActive ? 1.7 : 1, dash: [5, 4])).allowsHitTesting(false)
+              }
+              .animation(reduced ? nil : .easeInOut(duration: 0.15), value: dropActive)
+              .disabled(busy || discovering)
+              .dropDestination(for: URL.self) { urls, _ in
+                guard !busy, !discovering, urls.count == 1, let item = urls.first,
+                      item.isFileURL, let local = NotebookTransfer.localPath(item.absoluteString) else {
+                  problem = "Drop one folder from Finder."
+                  return false
+                }
+                typedPath = local.path
+                inspect(local)
+                return true
+              } isTargeted: { dropActive = $0 }
             if !transferring && !stored.isEmpty {
               Text("Saved on this Mac").font(.headline)
               ForEach(stored) { item in
@@ -117,6 +144,7 @@ struct StorageShelf: View {
     .interactiveDismissDisabled(busy)
     .task {
       roots = await Task.detached(priority: .userInitiated) { StorageProvider.locations() }.value
+      discovering = false
       guard !Task.isCancelled, let url = session.storageCandidate else { return }
       session.storageCandidate = nil
       inspect(url)
@@ -146,10 +174,11 @@ struct StorageShelf: View {
           ForEach(matches) { root in
             Button(root.folder.lastPathComponent) { choose(root) }
           }
-        }.fixedSize().menuStyle(.borderlessButton)
+        }.fixedSize().menuStyle(.borderlessButton).accessibilityLabel("Choose \(service.rawValue) account")
       } else {
         Button(service == .other || matches.isEmpty ? "Browse…" : "Choose folder…") { choose(matches.first) }
           .buttonStyle(StudioActionStyle(small: true))
+          .accessibilityLabel(service == .other ? "Browse for another folder" : "Choose a \(service.rawValue) folder")
       }
     }.padding(.horizontal, 7).padding(.vertical, 5)
   }
@@ -201,6 +230,14 @@ struct StorageShelf: View {
         problem = StorageIssue.mismatch.localizedDescription
         return
       }
+    }
+    inspect(folder)
+  }
+
+  private func inspectPath() {
+    guard !discovering, let folder = NotebookTransfer.localPath(typedPath) else {
+      problem = "Use an absolute path on this Mac or drop a folder from Finder."
+      return
     }
     inspect(folder)
   }

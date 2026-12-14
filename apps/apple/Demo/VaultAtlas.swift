@@ -15,9 +15,33 @@ struct VaultAtlas: View {
   @State private var generation: Task<Void, Never>?
   @State private var themeStatus = ""
   @State private var unlinkedOnly = false
-  @State private var expanded = false
+  @State private var expanded = true
+  @AppStorage("AetherNotes.map.arrangement") private var arrangement = AtlasArrangement.brain
+  @AppStorage("AetherNotes.map.labels") private var labels = true
+  @AppStorage("AetherNotes.map.folders") private var folderColors = true
+  @State private var depth = AtlasDepth.all
+  @State private var localMap: AtlasLinks?
+  @State private var mapRevision = UUID()
+  @State private var localRevision: LocalRequest?
+  var showRelated: (() -> Void)? = nil
+
+  private struct LocalRequest: Hashable {
+    let revision: UUID
+    let centre: URL?
+    let depth: AtlasDepth
+    let saved: Bool
+    let topics: [URL]
+  }
+  private var request: LocalRequest {
+    LocalRequest(revision: mapRevision, centre: depth == .all ? nil : page?.url, depth: depth, saved: showLinks,
+                 topics: depth == .all || !showTopics || results.current != page?.url ? [] : results.pages.filter { !$0.isSaved }.map(\.id))
+  }
+  private var map: AtlasLinks? {
+    if depth == .all { return links }
+    return request == localRevision ? localMap : nil
+  }
   private var screenSize: CGSize { (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1024, height: 750) }
-  private var panelHeight: CGFloat { min(698, max(410, screenSize.height - 116)) }
+  private var panelHeight: CGFloat { min(782, max(410, screenSize.height - 115)) }
   private var look: StudioLook { session.vaultStyle.look }
   private var accent: Color { session.vaultStyle.effectiveAccent }
   private var contrast: Color { look.contrasting }
@@ -38,22 +62,39 @@ struct VaultAtlas: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 10) {
-        Image(systemName: look.icon(VaultTool.atlas.symbol)).font(.title2).foregroundStyle(contrast)
+        Image(systemName: arrangement.symbol).font(.title2)
+          .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace)).foregroundStyle(contrast)
           .frame(width: 35, height: 35).background(contrast.opacity(0.1), in: Circle())
         VStack(alignment: .leading, spacing: 2) {
           Text("Vault map").font(.system(size: 19, weight: .semibold, design: look.design))
           Text(session.vault?.lastPathComponent ?? "Your notes").font(.callout).foregroundStyle(.secondary).lineLimit(1)
         }
         Spacer()
+        if let showRelated {
+          Button("Related notes", systemImage: "link") { showRelated() }
+            .buttonStyle(StudioActionStyle(small: true)).help("Compare the open note with its sources")
+        }
         Button("Done") { dismiss() }.buttonStyle(StudioActionStyle(prominent: true)).keyboardShortcut(.cancelAction)
       }
-      HStack(spacing: 14) {
-        Toggle("Saved links", isOn: $showLinks).tint(accent)
-        Toggle("Topic matches", isOn: $showTopics).tint(contrast)
-        Toggle("Theme", isOn: $showTheme).tint(accent).help("Suggest a theme for this note")
-      }.toggleStyle(.switch).controlSize(.small)
+      HStack(spacing: 12) {
+        StudioTabs(items: AtlasArrangement.allCases, selected: $arrangement, title: { $0.rawValue })
+          .frame(maxWidth: 205)
+        StudioTabs(items: AtlasDepth.allCases, selected: $depth, title: { $0.rawValue })
+          .frame(maxWidth: 278)
+          .help("One hop shows immediate neighbours. Two hops adds their saved links.")
+        Spacer(minLength: 1)
+        Menu {
+          Toggle("Show labels", isOn: $labels)
+          Toggle("Colour by folder", isOn: $folderColors)
+          Divider()
+          Toggle("Saved links", isOn: $showLinks)
+          Toggle("Topic matches", isOn: $showTopics)
+          Toggle("Theme suggestions", isOn: $showTheme)
+        } label: { Label("Layers", systemImage: "square.3.layers.3d") }
+          .fixedSize().menuStyle(.borderlessButton)
+      }
       HStack(alignment: .top, spacing: 14) {
-        pageList.frame(width: 190)
+        pageList.frame(width: min(222, max(162, screenSize.width * 0.19)))
         if let page {
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -68,19 +109,26 @@ struct VaultAtlas: View {
                   if session.note == page.url { dismiss() }
                 }.buttonStyle(StudioActionStyle(prominent: true, small: true)).fixedSize()
               }.padding(.horizontal, 2)
-              let topics = results.pages.filter { !$0.isSaved }
-              if let links {
-                AtlasGraph(links: links, selected: page.url, topics: showTopics ? results.pages : [],
-                           saved: showLinks, look: look, select: choose)
-                  .frame(height: expanded ? max(265, panelHeight - 209) : min(270, max(210, panelHeight * 0.41)))
-                HStack {
+              let topics = results.current == page.url ? results.pages.filter { !$0.isSaved } : []
+              if let map {
+                AtlasGraph(links: map, selected: page.url, topics: showTopics ? topics : [],
+                           saved: showLinks, look: look, select: choose, showLabels: labels, colorFolders: folderColors)
+                  .id(depth == .all ? mapRevision.uuidString : "\(mapRevision)-\(depth)-\(page.url)")
+                  .frame(height: expanded ? max(276, panelHeight - 248) : min(318, max(223, panelHeight * 0.43)))
+                  .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.955)))
+                HStack(spacing: 12) {
                   if showLinks { Label("Saved", systemImage: "line.diagonal").foregroundStyle(accent) }
                   if showTopics { Label("Suggested", systemImage: "ellipsis").foregroundStyle(contrast) }
-                  Spacer()
+                  if !showLinks && !showTopics { Text("All links hidden").foregroundStyle(.secondary) }
+                  Spacer(minLength: 2)
                   Button(expanded ? "Compact" : "Expand", systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.33, bounce: 0.12)) { expanded.toggle() }
                   }.buttonStyle(.plain).foregroundStyle(accent).help("Change the map size")
                 }.font(.caption).padding(.horizontal, 5)
+                Text(map.pages.count <= 512 && map.edges <= 3500
+                  ? "Select a note to explore its links. Drag dots to arrange this view. Pinch to zoom."
+                  : "Select a note to explore its links. Pinch to zoom and drag to pan.")
+                  .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 5)
               } else {
                 ProgressView("Drawing connections…").frame(maxWidth: .infinity, minHeight: 220)
               }
@@ -140,17 +188,33 @@ struct VaultAtlas: View {
         } else { ContentUnavailableView("No notes in this vault", systemImage: "doc") }
       }
     }.foregroundStyle(look.ink).padding(19)
-      .frame(width: min(892, max(595, screenSize.width - 86)), height: panelHeight)
+      .frame(width: min(1080, max(620, screenSize.width - 76)), height: panelHeight)
       .background { WorkspaceBackdrop() }
       .task(id: "\(page?.url.path ?? ""):\(session.catalogRevision):\(showTopics):\(session.semanticSuggestions)") {
         if showTopics, let page { await results.refresh(session, note: page.url) }
       }
-      .task(id: session.catalogRevision) {
+      .task(id: "\(session.catalogRevision):\(arrangement.rawValue)") {
         guard let vault = session.vault else { return }
-        let pages = session.catalog.notes
-        let task = Task.detached(priority: .utility) { AtlasLinks(vault: vault, pages: pages) }
+        let pages = session.catalog.notes, shape = arrangement
+        let task = Task.detached(priority: .userInitiated) { AtlasLinks(vault: vault, pages: pages, arrangement: shape) }
         let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
-        if !Task.isCancelled { links = result }
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.09)) {
+          links = result
+          mapRevision = UUID()
+        }
+      }
+      .task(id: request) {
+        let goal = request
+        guard let links, let url = goal.centre else { localMap = nil; localRevision = nil; return }
+        let job = Task.detached(priority: .userInitiated) {
+          links.neighbourhood(of: url, depth: goal.depth, topics: goal.topics, saved: goal.saved)
+        }
+        let view = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+        guard !Task.isCancelled, request == goal else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+          localMap = view; localRevision = goal
+        }
       }.onChange(of: page?.url) { _, _ in resetTheme() }
       .onChange(of: showTheme) { _, visible in if !visible { resetTheme() } }
       .onDisappear { resetTheme() }
@@ -189,7 +253,10 @@ struct VaultAtlas: View {
               let active = item.url == page?.url
               Button { choose(item.url) } label: {
                 HStack(spacing: 7) {
-                  Image(systemName: look.icon("doc.text")).font(.callout).foregroundStyle(accent)
+                  EmblemMark(icon: session.emblems[item.url], fallback: look.icon("doc.text"), look: look)
+                    .font(.callout)
+                    .foregroundStyle(folderColors ? AtlasInk.palette(look)[links?.folderGroup[item.url] ?? 0] : accent)
+                    .frame(width: 18)
                   VStack(alignment: .leading, spacing: 3) {
                     Text(item.title).font(.callout.weight(.medium)).lineLimit(1)
                     Text(item.url.deletingLastPathComponent().lastPathComponent)

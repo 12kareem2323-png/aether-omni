@@ -141,7 +141,25 @@ struct NotebookTransfer: Sendable {
   var files: [Entry]
   var bytes: Int64 { files.reduce(0) { $0 + $1.stamp.size } }
 
+  /// Only local Finder paths can be reviewed. Never treat an address pasted
+  /// into the path field as permission to mount a server or follow a web link.
+  static func localPath(_ value: String) -> URL? {
+    let path = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !path.contains("\0"), !path.contains(where: \.isNewline) else { return nil }
+    if path.hasPrefix("/") || path.hasPrefix("~/") {
+      guard !path.hasPrefix("//") else { return nil }
+      return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true).standardized
+    }
+    guard let url = URL(string: path), url.isFileURL,
+          url.host == nil || url.host == "" || url.host == "localhost",
+          url.user == nil, url.password == nil, url.port == nil,
+          url.query == nil, url.fragment == nil,
+          url.path.hasPrefix("/"), !url.path.hasPrefix("//"), !url.path.contains("\0") else { return nil }
+    return URL(fileURLWithPath: url.path, isDirectory: true).standardized
+  }
+
   static func checkFolder(_ folder: URL, locations: [StorageProvider.Location], destination: Bool = false) throws -> URL {
+    guard folder.isFileURL, folder.host == nil || folder.host == "" || folder.host == "localhost" else { throw StorageIssue.unavailable }
     let root = NoteFiles.canonical(folder)
     let fm = FileManager.default
     let home = fm.homeDirectoryForCurrentUser
@@ -226,7 +244,7 @@ struct NotebookTransfer: Sendable {
       let src = source.appendingPathComponent(entry.path)
       let dst = stage.appendingPathComponent(entry.path)
       guard NoteFiles.canonical(src).path == src.path, CatalogFileStamp(src) == entry.stamp,
-            dst.standardizedFileURL.path.hasPrefix(stage.path + "/") else { throw StorageIssue.changed(entry.path) }
+            dst.standardized.path.hasPrefix(stage.path + "/") else { throw StorageIssue.changed(entry.path) }
       try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
       let fd = open(src.path, O_RDONLY | O_NOFOLLOW)
       guard fd >= 0 else { throw StorageIssue.changed(entry.path) }

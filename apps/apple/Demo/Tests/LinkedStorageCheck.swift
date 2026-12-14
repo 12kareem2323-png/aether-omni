@@ -13,6 +13,12 @@ import Foundation
     let myDrive = google.appendingPathComponent("My Drive", isDirectory: true)
     for u in [one, myDrive, notebook] { try fm.createDirectory(at: u, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: base); settings.removePersistentDomain(forName: suite) }
+    for value in [myDrive.path, myDrive.absoluteString, myDrive.path + "/../My Drive"] {
+      precondition(NotebookTransfer.localPath(value)?.path == myDrive.path)
+    }
+    for invalid in ["https://example.com/note", "file://server/share", "relative.md", "//host/drive", "", "/bad\0name"] {
+      precondition(NotebookTransfer.localPath(invalid) == nil)
+    }
     let accounts = StorageProvider.locations(home: base)
     precondition(accounts.count == 2)
     precondition(StorageProvider.source(of: myDrive, in: accounts) == .google)

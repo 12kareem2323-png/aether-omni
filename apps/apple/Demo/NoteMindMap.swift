@@ -36,13 +36,25 @@ struct NoteMindMap: View {
     branch.first { $0.id == selection } ?? branch.first(where: \.isIdea) ?? branch.first
   }
 
+  @State private var displayingVault = false
+
   var body: some View {
+    Group {
+      if displayingVault {
+        VaultAtlas(session: session, showRelated: { displayingVault = false })
+      } else { neighbourhood }
+    }.animation(reduceMotion ? nil : .snappy(duration: 0.23), value: displayingVault)
+  }
+
+  private var neighbourhood: some View {
     VStack(alignment: .leading, spacing: 13) {
       HStack(spacing: 10) {
         Image(systemName: look.icon("point.3.connected.trianglepath.dotted")).font(.title2).foregroundStyle(mint)
           .frame(width: 35, height: 35).background(mint.opacity(0.1), in: Circle())
         Text("Mind map").font(.system(size: 19, weight: .semibold, design: look.design))
         Spacer()
+        Button("Vault map", systemImage: "brain") { displayingVault = true }
+          .buttonStyle(StudioActionStyle(small: true))
         StudioTabs(items: [false, true], selected: $currentNote, title: { $0 ? "Outline" : "Related notes" }).frame(width: 200)
         Button("Done") { dismiss() }.buttonStyle(StudioActionStyle(prominent: true)).keyboardShortcut(.cancelAction)
       }

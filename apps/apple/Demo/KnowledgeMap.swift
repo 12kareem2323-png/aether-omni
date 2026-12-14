@@ -6,7 +6,7 @@ import SwiftUI
   @Published private(set) var comparing = false
   @Published private(set) var modelError: String?
   private var ticket = UUID()
-  private var current: URL?
+  private(set) var current: URL?
 
   func refresh(_ session: NotesSession, note: URL, includeAllSaved: Bool = false) async {
     guard let vault = session.vault, let page = session.indexedNote(note) else { return }

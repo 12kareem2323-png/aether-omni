@@ -108,6 +108,7 @@ enum WorkspaceCommand: Hashable {
     let question = ask ? String(query.drop(while: { !$0.isWhitespace }).drop(while: \.isWhitespace)) : query
     let find = lower.hasPrefix("find ") || lower.hasPrefix("search ")
     let prefix = lower.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+    if ["brain", "graph", "graph view", "brain map", "vault map", "knowledge graph"].contains(lower) { return [.tool(.atlas)] }
     if ["chatgpt", "chat gpt", "ask chatgpt", "ask chat gpt"].contains(lower) { return [.chatStudy] }
     if ["google drive", "icloud drive", "one drive", "onedrive", "dropbox"].contains(lower) { return [.storage] }
     if ["google", "scholar", "web"].contains(prefix) {
