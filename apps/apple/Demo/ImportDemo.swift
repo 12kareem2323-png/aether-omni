@@ -33,6 +33,8 @@ struct AetherNotesApp: App {
           .disabled(session.vault == nil)
       }
       CommandMenu("Vault Tools") {
+        Button("Linked Folders…", systemImage: "externaldrive.badge.icloud") { session.showingStorage = true }
+        Divider()
         ForEach(VaultTool.allCases) { tool in
           Button(tool.label, systemImage: tool.symbol) { session.vaultTool = tool }
             .disabled(session.vault == nil || ((tool == .tables || tool == .claudian) && session.note == nil))
@@ -47,6 +49,8 @@ struct AetherNotesApp: App {
           .disabled(session.vault == nil)
         Button("Study Tutor…", systemImage: "sparkles") { session.openTutor() }
           .keyboardShortcut("j", modifiers: [.command, .shift])
+          .disabled(session.vault == nil)
+        Button("Ask ChatGPT…", systemImage: WorkspaceCommand.chatStudy.symbol) { session.showingChatStudy = true }
           .disabled(session.vault == nil)
         Button("Research Browser…", systemImage: "safari") { session.openResearch() }
           .keyboardShortcut("b", modifiers: [.option, .command])
@@ -134,6 +138,7 @@ private struct NotesWorkspace: View {
   @State private var address = ""
   @State private var folderName = ""
   @State private var importing = false
+  @Environment(\.scenePhase) private var scenePhase
   @State private var navigationColumns: NavigationSplitViewVisibility = .automatic
   @FocusState private var editorFocused: Bool
 
@@ -202,13 +207,21 @@ private struct NotesWorkspace: View {
       set: { if !$0 && (session.note == nil || session.isEditing) { session.closeResearch() } }
     )) {
       if let tab = session.researchTab {
-        ResearchShelf(tab: tab, close: session.closeResearch, creatingNote: session.note == nil) { markup in
+        ResearchShelf(tab: tab, close: session.closeResearch,
+          notebook: session.semanticSuggestions ? session.semanticNotebook : nil, creatingNote: session.note == nil) { markup in
           session.keepResearch(markup, from: tab, undo: documentUndo)
         }.frame(minWidth: 440, idealWidth: 810, minHeight: 362, idealHeight: 630)
           .environment(\.noteTheme, session.vaultStyle.theme)
           .onExitCommand { session.closeResearch() }
       }
     }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { session.reviewExternalChanges() }
+    }
+    .sheet(isPresented: $session.showingChatStudy) {
+      ChatGPTStudySheet(session: session).environment(\.noteTheme, session.vaultStyle.theme)
+    }
+    .sheet(isPresented: $session.showingStorage) { StorageShelf(session: session) }
     .sheet(isPresented: $session.showingTasks) { VaultTasks(session: session) }
     .sheet(isPresented: $session.showingBin) { RecentlyDeletedView(session: session) }
     .sheet(item: $session.tutorRequest) { request in
@@ -276,6 +289,7 @@ private struct NotesWorkspace: View {
           .help("New Note (⌘N)")
           .disabled(session.vault == nil)
         if let note = session.note {
+          Button("Ask ChatGPT…", systemImage: WorkspaceCommand.chatStudy.symbol) { session.showingChatStudy = true }
           Button("Mind map", systemImage: "point.3.connected.trianglepath.dotted") { session.showingMindMap = true }
             .help("Compare related notes (⌥⌘M)")
           Button("Class session", systemImage: "waveform") { session.showingLecture = true }
@@ -343,6 +357,14 @@ private struct NotesWorkspace: View {
           .id(receipt.id)
           .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
       }
+      if let page = session.externalRevision, session.note == page, !session.isDirty {
+        HStack(spacing: 9) {
+          Label("This note changed in its linked folder.", systemImage: "icloud.and.arrow.down")
+          Spacer()
+          Button("Reload from disk") { session.refresh() }
+          Button("Keep open") { session.externalRevision = nil }
+        }.font(.callout).padding(12).workspaceGlass(radius: 14).padding(8)
+      }
       if importing {
         ProgressView("Importing…").controlSize(.small).padding(9)
       }
@@ -363,6 +385,8 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .chatStudy: session.showingChatStudy = true
+    case .storage: session.showingStorage = true
     case .web(let engine, let text): session.openResearch(.init(engine: engine, query: text))
     case .tutor(let prompt): session.tutorRequest = TutorRequest(prompt: prompt)
     case .find(let term): session.showVaultSearch(term)
@@ -416,6 +440,10 @@ private struct NotesWorkspace: View {
             Label("Command Palette", systemImage: "command").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
             .disabled(session.vault == nil)
+          Button { session.showingStorage = true } label: {
+            Label("Linked folders", systemImage: session.isLinked ? "checkmark.icloud.fill" : "icloud")
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain).help("Choose a Google Drive, OneDrive, iCloud Drive or Dropbox folder")
           if let vault = session.vault {
             Label("All Notes", systemImage: look.icon("books.vertical")).tag(vault)
           }
@@ -425,6 +453,10 @@ private struct NotesWorkspace: View {
             Label("Study Tutor", systemImage: look.icon("sparkles"))
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Ask about a topic or try a physics lesson (⇧⌘J)")
+          Button { session.showingChatStudy = true } label: {
+            Label("Ask ChatGPT", systemImage: WorkspaceCommand.chatStudy.symbol)
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain).help("Review up to five notes and ask ChatGPT online")
           Button { session.vaultTool = .atlas } label: {
             Label("Vault Map", systemImage: look.icon(VaultTool.atlas.symbol))
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -642,7 +674,18 @@ private struct NotesWorkspace: View {
     panel.allowsMultipleSelection = false
     panel.canCreateDirectories = true
     panel.prompt = "Open Vault"
-    if panel.runModal() == .OK, let folder = panel.url { session.openVault(folder) }
+    if panel.runModal() == .OK, let folder = panel.url {
+      do {
+        let locations = StorageProvider.locations()
+        let root = try NotebookTransfer.checkFolder(folder, locations: locations)
+        if StorageProvider.source(of: root, in: locations) == .other {
+          session.openVault(root)
+        } else {
+          session.storageCandidate = root
+          session.showingStorage = true
+        }
+      } catch { session.error = error.localizedDescription }
+    }
   }
 
   private func importItems(_ urls: [URL]) {

@@ -73,7 +73,8 @@ struct WritingDesk: View {
   }
 
   private func research(_ tab: ResearchTab) -> some View {
-    ResearchShelf(tab: tab, close: session.closeResearch) { markup in
+    ResearchShelf(tab: tab, close: session.closeResearch,
+        notebook: session.semanticSuggestions ? session.semanticNotebook : nil) { markup in
       guard session.note == note else { return }
       session.keepResearch(markup, from: tab, undo: history)
     }

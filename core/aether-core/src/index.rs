@@ -1,6 +1,7 @@
 use crate::markdown_ast::Document;
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, ffi, params};
+use sha2::{Digest, Sha256};
 use std::{
     ffi::{c_char, c_int},
     fs,
@@ -17,6 +18,42 @@ type Entry = unsafe extern "C" fn(
 ) -> c_int;
 static VEC: OnceLock<c_int> = OnceLock::new();
 
+/// The desktop client opts into a device-local index before it opens any
+/// notebook. Markdown can sit in a synced folder. SQLite's live WAL cannot.
+/// Other clients keep the original on-disk format until they opt in.
+static DEVICE_CACHE: OnceLock<PathBuf> = OnceLock::new();
+
+#[uniffi::export]
+pub fn use_device_search_cache(directory: String) -> bool {
+    let root = PathBuf::from(directory);
+    if !root.is_absolute() || root.parent().is_none() {
+        return false;
+    }
+    let selected = DEVICE_CACHE.get_or_init(|| root.clone());
+    selected == &root
+}
+
+fn location(vault: &Path) -> Result<(PathBuf, PathBuf)> {
+    let vault = vault.canonicalize()?;
+    let Some(base) = DEVICE_CACHE.get() else {
+        return Ok((vault.join(".aether"), vault));
+    };
+    ensure!(!base.is_symlink(), "Cache root is a symbolic link");
+    fs::create_dir_all(base)?;
+    let root = base.canonicalize()?;
+    ensure!(
+        !root.starts_with(&vault),
+        "Choose a notes folder outside the application cache"
+    );
+    let name = Sha256::digest(vault.as_os_str().as_encoded_bytes());
+    use std::fmt::Write;
+    let mut key = String::with_capacity(64);
+    for byte in name {
+        write!(&mut key, "{byte:02x}")?;
+    }
+    Ok((root.join(key), root))
+}
+
 pub fn open(vault: &Path) -> Result<Connection> {
     ensure!(vault.is_dir(), "Vault is not an existing directory");
     // sqlite-vec exports SQLite's documented extension entry point. Its Rust crate
@@ -27,12 +64,12 @@ pub fn open(vault: &Path) -> Result<Connection> {
         ffi::sqlite3_auto_extension(Some(init))
     });
     ensure!(*rc == ffi::SQLITE_OK, "Could not register sqlite-vec");
-    let dir = vault.join(".aether");
+    let (dir, parent) = location(vault)?;
     ensure!(!dir.is_symlink(), "Cache directory is a symbolic link");
     fs::create_dir_all(&dir)?;
     ensure!(
-        dir.canonicalize()?.starts_with(vault.canonicalize()?),
-        "Cache outside vault"
+        dir.canonicalize()?.parent() == Some(parent.as_path()),
+        "Unexpected search index location"
     );
     let path = dir.join("index.sqlite");
     for suffix in ["", "-wal", "-shm", "-journal"] {

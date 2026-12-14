@@ -94,6 +94,13 @@ final class NotesSession: ObservableObject {
   var firstTypingNote: URL?
   var firstClassNote: URL?
   @Published var showingBin = false
+  var storageCandidate: URL?
+  @Published var showingStorage = false
+  @Published var showingChatStudy = false
+  @Published var linkedFolderPaths = Set(LinkedNotebook.all().map(\.path))
+  private var linkRefresh: Task<Void, Never>?
+  @Published var externalRevision: URL?
+  var isLinked: Bool { vault.map { linkedFolderPaths.contains($0.path) } == true }
   @Published var webExport: StudyPage?
 
   func previewWebPage() {
@@ -700,11 +707,28 @@ final class NotesSession: ObservableObject {
 
   func start() {
     guard vault == nil else { return }
+    let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+      ?? FileManager.default.temporaryDirectory
+    guard useDeviceSearchCache(directory: base.appendingPathComponent("AetherOmni/Search", isDirectory: true).path) else {
+      error = "Couldn’t initialise the local search cache. Reopen Aether and try again."
+      return
+    }
     LectureCapture.shared.didFinishClass = { [weak self] page, id in
       await self?.classFinished(note: page, sessionID: id)
     }
     do {
       if let path = UserDefaults.standard.string(forKey: "AetherNotes.lastVault"),
+         let saved = LinkedNotebook.all().first(where: { $0.path == path }) {
+        do {
+          let current = try saved.resolve()
+          try NotebookTransfer.requireLocal(current)
+          openVault(current, remember: false)
+          linkedFolderPaths.insert(current.path)
+        } catch {
+          self.error = "The last linked folder is unavailable. Connect the drive and choose Linked folders."
+          showingStorage = true
+        }
+      } else if let path = UserDefaults.standard.string(forKey: "AetherNotes.lastVault"),
         FileManager.default.fileExists(atPath: path)
       {
         openVault(URL(fileURLWithPath: path, isDirectory: true), remember: false)
@@ -717,6 +741,13 @@ final class NotesSession: ObservableObject {
   func openVault(_ url: URL, preferWelcome: Bool = false, remember: Bool = true) {
     guard save() else { return }
     let root = NoteFiles.canonical(url)
+    let speech = QuickDictation.shared
+    guard root == vault || (!LectureCapture.shared.occupied && !speech.busy && speech.state != .review) else {
+      error = "Finish your class or dictation before opening another folder."
+      return
+    }
+    linkRefresh?.cancel()
+    externalRevision = nil
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     previewNote = nil
     closeResearch()
@@ -785,8 +816,31 @@ final class NotesSession: ObservableObject {
     }
   }
 
+  /// Reactivation picks up provider changes. An open editor is never
+  /// replaced from underneath the writer. The normal save path checks bytes.
+  func reviewExternalChanges() {
+    linkRefresh?.cancel()
+    guard let vault, isLinked, !showingStorage, !isIndexing else { return }
+    let selected = note
+    linkRefresh = Task { [weak self] in
+      do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+      guard let self, self.vault == vault, self.note == selected, !isIndexing else { return }
+      if let selected {
+        let current = await Task.detached(priority: .utility) { try? NoteFiles.read(selected, in: vault).1 }.value
+        guard !Task.isCancelled, self.vault == vault, self.note == selected else { return }
+        if current != base && !isDirty { externalRevision = selected }
+      }
+      if !Task.isCancelled, !isDirty, self.vault == vault { reload() }
+    }
+  }
+
   func refresh() {
     guard save() else { return }
+    if externalRevision != nil, let page = note, let vault {
+      do { _ = try NoteFiles.read(page, in: vault) }
+      catch { self.error = error.localizedDescription; return }
+    }
+    externalRevision = nil
     let previouslyOpen = note
     let editing = isEditing
     clearSelection()
@@ -836,6 +890,7 @@ final class NotesSession: ObservableObject {
       let (source, bytes) = try NoteFiles.read(url, in: vault)
       forgetArrangementUndo()
       linkStatus = ""
+      externalRevision = nil
       text = source
       savedText = source
       base = bytes
@@ -957,6 +1012,7 @@ final class NotesSession: ObservableObject {
       vaultSearch.update(note)
       rememberRemovedLinks(before: savedText, after: text, note: note, vault: vault)
       savedText = text
+      externalRevision = nil
       isDirty = false
       error = nil
       updateCatalogueEntry(note)
@@ -975,6 +1031,13 @@ final class NotesSession: ObservableObject {
     vaultSearch.update(url)
     topicIndex.update(page)
     if isIndexing { reload() }
+  }
+
+  func keepStudyDraft(_ answer: String) -> Bool {
+    guard vault != nil, !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    let previous = note
+    createPage(name: "ChatGPT study draft", source: StudyPacket.draft(answer))
+    return note != nil && note != previous
   }
 
   func newNote() { createPage(name: "Untitled", source: "# \n\n") }

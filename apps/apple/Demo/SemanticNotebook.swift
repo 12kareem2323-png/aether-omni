@@ -207,13 +207,15 @@ actor SemanticNotebook {
 
   /// Match short questions to lesson descriptions. Rank in the same vector
   /// space as notes without storing a history of what the student asked.
-  func closest(to text: String, among descriptions: [String]) throws -> [(Int, Float)] {
+  func closest(to text: String, among descriptions: [String], transient: Bool = false) throws -> [(Int, Float)] {
     guard !text.isEmpty, !descriptions.isEmpty else { return [] }
     let question = try embed(text)
     var scores: [(Int, Float)] = []
     for (index, description) in descriptions.enumerated() {
       try Task.checkCancellation()
-      let sample = try cache.vector(for: description) { try embed($0) }
+      // An explicitly opened web article belongs only to this reading. Do not
+      // keep it, its digest or its vectors in the student's vault cache.
+      let sample = try transient ? embed(description) : cache.vector(for: description) { try embed($0) }
       scores.append((index, vDSP.dot(question, sample)))
     }
     return scores.sorted { $0.1 > $1.1 }

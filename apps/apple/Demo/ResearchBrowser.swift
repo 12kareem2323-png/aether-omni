@@ -15,6 +15,7 @@ final class ResearchTab: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   @Published var canBack = false
   @Published var canForward = false
   @Published var current: URL?
+  @Published private(set) var pageID = UUID()
 
   override init() {
     let config = WKWebViewConfiguration()
@@ -78,6 +79,7 @@ final class ResearchTab: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   }
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     navigationID = navigation
+    pageID = UUID()
     loading = true; message = ""; current = nil
   }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -101,25 +103,61 @@ final class ResearchTab: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     canBack = web.canGoBack; canForward = web.canGoForward
   }
 
+  func onPage(_ id: UUID, _ url: URL) -> Bool {
+    !loading && id == pageID && url == current && web.url == url && Self.navigable(url)
+  }
+
+  /// All script here is constant and runs in WebKit's isolated app world.
+  /// No note, query or vault path is passed to the site's JavaScript.
+  func article(onlySelection: Bool) async throws -> ResearchReading.Input {
+    guard let url = current, Self.navigable(url), !loading else { throw URLError(.badURL) }
+    let id = pageID
+    let prelude = #"""
+    (() => {
+      const result = {title: document.title.slice(0,180), selected:"", page:"", limited:""};
+      const ignore = 'nav,header,footer,aside,form,input,textarea,select,button,script,style,template,[hidden],[aria-hidden="true"],[contenteditable],[role="navigation"],[role="dialog"]';
+      const selection = window.getSelection();
+      const anchor = selection && selection.anchorNode;
+      const owner = anchor && (anchor.nodeType === 1 ? anchor : anchor.parentElement);
+      if (owner && !owner.closest(ignore)) result.selected = selection.toString().trim().slice(0,30001);
+    """#
+    let article = #"""
+      if (!result.selected) {
+        const main = document.querySelector('article,main,[role="main"]') || document.body;
+        if (!main) return result;
+        const nodes = main.querySelectorAll('p,li,blockquote,dd,[role="article"],[data-sncf]');
+        for (let i = 0; i < Math.min(nodes.length,1600); i++) {
+          const node = nodes[i];
+          if (node.closest(ignore) || node.querySelector(ignore) || node.querySelector('p,li,dd,blockquote')) continue;
+          if (!node.getClientRects().length || getComputedStyle(node).visibility !== 'visible') continue;
+          const line = node.innerText.trim().slice(0,90001);
+          if (line.length > 12) result.page += line + '\n';
+          if (result.page.length > 90000) break;
+        }
+        if (nodes.length > 1600 || result.page.length > 90000) result.limited = "yes";
+        result.page = result.page.slice(0,90000);
+      }
+    """#
+    let script = prelude + (onlySelection ? "" : article) + "\nreturn result; })()"
+    guard let parts = try await web.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient) as? [String: String],
+          onPage(id, url) else { throw URLError(.cancelled) }
+    try Task.checkCancellation()
+    let label = [parts["title"], web.title, title, url.host].compactMap { $0 }.first {
+      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    } ?? "Website"
+    let selection = parts["selected"] ?? ""
+    return .init(url: url, title: label, text: selection.isEmpty ? (parts["page"] ?? "") : String(selection.prefix(30_000)),
+                 selection: !selection.isEmpty, limited: !((parts["limited"] ?? "").isEmpty) || selection.count > 30_000)
+  }
+
   func citation() async -> String? {
     guard !clipping, !loading, let url = current, Self.navigable(url) else { return nil }
+    let id = pageID
     clipping = true
     defer { clipping = false }
-    let selection = try? await web.evaluateJavaScript(
-      "({title: document.title.slice(0,180), quote: window.getSelection().toString().slice(0,600)})"
-    ) as? [String: String]
-    guard !Task.isCancelled, current == url, web.url == url else { return nil }
-    let label = [selection?["title"], web.title, title, url.host].compactMap { $0 }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? "Website"
-    let pageTitle = String(label.prefix(180)).components(separatedBy:.newlines).joined(separator:" ")
-      .replacingOccurrences(of:"\\",with:"\\\\").replacingOccurrences(of:"[",with:"\\[").replacingOccurrences(of:"]",with:"\\]")
-    let link = "[\(pageTitle)](<\(url.absoluteString)>)"
-    let excerpt = (selection?["quote"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
-    guard !excerpt.isEmpty else { return link }
-    let escaped = excerpt.reduce(into: "") { result, char in
-      if "\\\u{60}*_[]<>!|#".contains(char) { result.append("\\") }
-      result.append(char)
-    }
-    return escaped.components(separatedBy:.newlines).map { "> " + $0 }.joined(separator:"\n") + "\n\n" + link
+    let source = try? await article(onlySelection: true)
+    guard !Task.isCancelled, onPage(id, url) else { return nil }
+    return ResearchReading.citation(title: source?.title ?? title, url: url, passage: source?.text ?? "")
   }
 }
 
@@ -132,6 +170,7 @@ private struct BrowserSurface: NSViewRepresentable {
 struct ResearchShelf: View {
   @ObservedObject var tab: ResearchTab
   let close: () -> Void
+  let notebook: SemanticNotebook?
   var creatingNote = false
   let insert: (String) -> Void
   @Environment(\.noteTheme) private var theme
@@ -139,6 +178,7 @@ struct ResearchShelf: View {
   @FocusState private var editing: Bool
   @State private var clipping: Task<Void, Never>?
   @State private var feedback = ""
+  @State private var reading = false
 
   var body: some View {
     let look = StudioLook(preset: theme)
@@ -211,6 +251,22 @@ struct ResearchShelf: View {
             .lineLimit(1).truncationMode(.middle)
         }
         Spacer(minLength: 0)
+        Button("Ask page", systemImage: "sparkle.magnifyingglass") { reading = true }
+          .buttonStyle(StudioActionStyle(prominent: false, small: true))
+          .help("Find the key passages in the page or selection on this Mac")
+          .disabled(tab.current == nil || tab.loading)
+          .popover(isPresented: $reading, arrowEdge: .top) {
+            ResearchReader(tab: tab, notebook: notebook, creatingNote: creatingNote, close: { reading = false }) { value in
+              reading = false
+              insert(value)
+              feedback = "Clipped"
+              clipping?.cancel()
+              clipping = Task {
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { feedback = "" }
+              }
+            }
+          }
         Button(creatingNote ? "Save as note" : "Clip to note", systemImage:"text.badge.plus") {
           clipping?.cancel()
           clipping = Task {
@@ -227,6 +283,7 @@ struct ResearchShelf: View {
     }
     .background(.regularMaterial)
     .onAppear { if tab.address.isEmpty { editing = true } }
+    .onChange(of: tab.pageID) { _, _ in reading = false; feedback = "" }
     .onDisappear { clipping?.cancel() }
   }
 }
