@@ -45,6 +45,7 @@ mkdir -p "$bindings"
 bundle="$staging/Aether Omni.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$bundle/Contents/Resources"
 cp apps/apple/Demo/Resources/AetherOmni.icns "$bundle/Contents/Resources/"
+cp docs/assets/aether-in-60-seconds.{mp4,vtt} "$bundle/Contents/Resources/"
 cp "$artifacts/libaether_core.dylib" "$bundle/Contents/Frameworks/"
 install_name_tool -id @rpath/libaether_core.dylib "$bundle/Contents/Frameworks/libaether_core.dylib"
 codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
@@ -64,8 +65,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.11.0</string>
-<key>CFBundleVersion</key><string>34</string>
+<key>CFBundleShortVersionString</key><string>0.11.1</string>
+<key>CFBundleVersion</key><string>35</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Use the microphone when you choose Dictate or Record microphone. Aether transcribes speech on this Mac.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>

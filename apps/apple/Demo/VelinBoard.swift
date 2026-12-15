@@ -38,6 +38,41 @@ enum VelinBoardLink {
         return token(file, beside: note)
     }
 
+    /// Build the sketch first so the new note can never refer to a missing board.
+    /// Its sibling name is only an anchor for relative paths, never an overwrite target.
+    static func practiceNote(in vault: URL, folder: URL, dark: Bool) throws -> URL {
+        try NoteFiles.validate(folder, in: vault)
+        let title = "Balanced forces — Practice"
+        let anchor = folder.appendingPathComponent(title + ".md")
+        let file = try newFile(in: vault, beside: anchor)
+        try VelinLinked.create(at: file, title: title, paper: dark ? .dark : .blank, showingForces: true)
+        let stamp = CatalogFileStamp(file)
+        let source = """
+        # \(title)
+
+        A trolley is already moving. The forces on it balance, so its acceleration is zero.
+
+        Mark the equal and opposite forces on the same trolley.
+
+        \(token(file, beside: anchor))
+
+        ## What happens next?
+
+        Explain how the trolley moves and why.
+
+        - [ ] Compare your explanation with Newton’s first law.
+
+        """
+        do {
+            return try NoteFiles.create(vault, in: folder, name: title, text: source)
+        } catch {
+            if let stamp, (try? NoteFiles.validate(file, in: vault)) != nil, CatalogFileStamp(file) == stamp {
+                try? FileManager.default.removeItem(at: file)
+            }
+            throw error
+        }
+    }
+
     static func importBoard(from source: URL, in vault: URL, beside note: URL) throws -> String {
         let resolved = source.standardizedFileURL
         if resolved.pathExtension.lowercased() == "excalidraw" {

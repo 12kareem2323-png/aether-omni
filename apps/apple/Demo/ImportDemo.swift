@@ -39,6 +39,9 @@ struct AetherNotesApp: App {
           .keyboardShortcut("n", modifiers: [.command, .shift])
           .disabled(session.vault == nil)
       }
+      CommandGroup(replacing: .help) {
+        Button("Aether in 60 Seconds…", systemImage: "play.rectangle") { session.showingWalkthrough = true }
+      }
       CommandMenu("Vault Tools") {
         Button("Obsidian plugin directory…", systemImage: "puzzlepiece.extension") { session.showingDirectory = true }
         Button("Linked Folders…", systemImage: "externaldrive.badge.icloud") { session.showingStorage = true }
@@ -49,6 +52,12 @@ struct AetherNotesApp: App {
         }
       }
       CommandGroup(after: .newItem) {
+        Button("Open Vault…", systemImage: "folder") { session.filePanel = .openVault }
+          .disabled(session.isImporting)
+        Button("Import Notes and Files…", systemImage: "square.and.arrow.down") { session.filePanel = .importFiles }
+          .keyboardShortcut("i", modifiers: [.command, .shift])
+          .disabled(session.vault == nil || session.isImporting)
+        Divider()
         Button("Quick Open…", systemImage: "magnifyingglass") { session.showFinder(.pages) }
           .keyboardShortcut("o")
           .disabled(session.vault == nil)
@@ -153,14 +162,15 @@ private struct NotesWorkspace: View {
   @Environment(\.openSettings) private var openSettings
   @State private var pendingCommand: WorkspaceCommand?
   @Environment(\.notebookReduceMotion) private var reduceMotion
-  @State private var showFilePicker = false
+  @State private var afterTour: NotebookWalkthrough.Action?
+  @Environment(\.colorScheme) private var colourScheme
   @State private var requestURL = false
   @Environment(\.undoManager) private var documentUndo
   @State private var arranging = false
   @State private var requestFolder = false
   @State private var address = ""
   @State private var folderName = ""
-  @State private var importing = false
+  private var importing: Bool { session.isImporting }
   @Environment(\.scenePhase) private var scenePhase
   @State private var navigationColumns: NavigationSplitViewVisibility = .automatic
   @FocusState private var editorFocused: Bool
@@ -358,13 +368,29 @@ private struct NotesWorkspace: View {
         }
       }
     }
-    .fileImporter(
-      isPresented: $showFilePicker, allowedContentTypes: [.item], allowsMultipleSelection: true
-    ) { result in
-      switch result {
-      case .success(let urls): importItems(urls)
-      case .failure(let failure): session.error = failure.localizedDescription
+    .onChange(of: session.filePanel) { _, panel in
+      guard let panel else { return }
+      session.filePanel = nil
+      switch panel {
+      case .openVault: chooseVault()
+      case .importFiles: chooseImports()
       }
+    }
+    .sheet(isPresented: $session.showingWalkthrough, onDismiss: {
+      let action = afterTour
+      afterTour = nil
+      switch action {
+      case .practice: session.startForcePractice(dark: colourScheme == .dark)
+      case .importNote: session.filePanel = .importFiles
+      case nil: break
+      }
+    }) {
+      NotebookWalkthrough(look: session.vaultStyle.look,
+        destination: (session.folder ?? session.vault)?.lastPathComponent,
+        canImport: !importing) { action in
+          afterTour = action
+          session.showingWalkthrough = false
+        }
     }
     .alert("Import Web Page", isPresented: $requestURL) {
       TextField("https://", text: $address)
@@ -418,6 +444,8 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .walkthrough: session.showingWalkthrough = true
+    case .importFiles: session.filePanel = .importFiles
     case .findHere: session.pageCommands.send(.findHere)
     case .cover:
       if let note = session.note { session.coverTarget = EmblemTarget(id: note, folder: false) }
@@ -598,7 +626,7 @@ private struct NotesWorkspace: View {
         Button("Open Vault", systemImage: "folder") { chooseVault() }
         Spacer()
         Menu("Import", systemImage: "square.and.arrow.down") {
-          Button("Import Files…") { showFilePicker = true }
+          Button("Import Notes and Files…") { session.filePanel = .importFiles }
           Button("Import Web Page…") {
             address = ""
             requestURL = true
@@ -714,6 +742,18 @@ private struct NotesWorkspace: View {
     }
   }
 
+  private func chooseImports() {
+    guard !importing, session.vault != nil else { return }
+    let panel = NSOpenPanel()
+    panel.title = "Import Notes and Files"
+    panel.message = "Choose files or an export. For a note saved on the Aether website, choose the ZIP or its whole unzipped folder to keep your drawings editable."
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = true
+    panel.allowsMultipleSelection = true
+    panel.prompt = "Import"
+    if panel.runModal() == .OK { importItems(panel.urls) }
+  }
+
   private func chooseVault() {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
@@ -737,11 +777,11 @@ private struct NotesWorkspace: View {
 
   private func importItems(_ urls: [URL]) {
     guard !urls.isEmpty, !importing else { return }
-    importing = true
+    session.isImporting = true
     Task {
       let messages = await session.importURLs(urls)
       if !messages.isEmpty { session.error = messages.joined(separator: "\n") }
-      importing = false
+      session.isImporting = false
     }
   }
 }

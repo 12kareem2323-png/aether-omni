@@ -78,6 +78,9 @@ def run(options):
     resources = content / "Resources"
     icon = resources / (info["CFBundleIconFile"] + ".icns")
     require(icon.read_bytes()[:4] == b"icns", "Missing Mac icon")
+    if int(info["CFBundleVersion"]) >= 35:
+        verify(resources / "aether-in-60-seconds.mp4", "8c702b1b9ebe414e1b62c25a16bc765471e7d8e1472ad081ef2ceba7f877c079")
+        verify(resources / "aether-in-60-seconds.vtt", "d84f2d01b042685586cba03f99ed818de38d48764e28b730be1a05ac2ab8f740")
     assistant = resources / "LocalAssistant"
     runtime = assistant / "runtime"
     for file, sha in {

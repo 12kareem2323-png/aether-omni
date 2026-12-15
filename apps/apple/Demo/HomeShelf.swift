@@ -123,7 +123,17 @@ struct HomeShelf: View {
           Image(systemName: "graduationcap.fill").font(.system(size: 18)).foregroundStyle(accent)
           Text("Quick Class").font(.system(size: 20, weight: .semibold, design: look.design))
           ClassOrbit(trigger: pulse)
-        }
+          Spacer(minLength: 0)
+          Button {
+            session.showingWalkthrough = true
+          } label: {
+            Label("1 min", systemImage: "play.circle.fill")
+              .font(.callout.weight(.medium)).padding(.vertical, 5).padding(.horizontal, 10)
+              .background(look.paper.opacity(0.82), in: Capsule())
+          }.buttonStyle(.plain).fixedSize()
+            .accessibilityLabel("Aether in 60 seconds")
+            .help("Watch the offline tutorial or try a force diagram")
+        }.frame(maxWidth: 310)
       }
       HStack(spacing: 8) {
         if layout.compact {

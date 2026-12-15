@@ -6,7 +6,7 @@ enum WorkspaceCommand: Hashable {
   case web(ResearchEngine, String)
   case findHere, cover, emblem, storage, chatStudy, exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
-  case goHome, makeHome, quickAdd
+  case goHome, makeHome, quickAdd, walkthrough, importFiles
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
@@ -19,7 +19,8 @@ enum WorkspaceCommand: Hashable {
       if !session.isEditing { items += [.findHere, .recap] }
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
-    items += [.allNotes, .chatStudy, .storage, .recentlyDeleted]
+    items += [.allNotes, .chatStudy, .storage, .recentlyDeleted, .walkthrough]
+    if session.vault != nil && !session.isImporting { items.append(.importFiles) }
     items += VaultTool.allCases.filter { tool in
       tool != .styleSettings && (session.note != nil || (tool != .claudian && tool != .tables))
     }.map(Self.tool)
@@ -44,6 +45,8 @@ enum WorkspaceCommand: Hashable {
     case .goHome: "Open Home Note"
     case .makeHome: session.homeNote == session.note ? "Start in All Notes" : "Make Home Note"
     case .quickAdd: "Quick Add to Note"
+    case .walkthrough: "Aether in 60 Seconds"
+    case .importFiles: "Import Notes and Files…"
     case .quickClass: "Quick Class"
     case .recording: "Class Session"
     case .exportPage: "Export Web Page…"
@@ -78,6 +81,8 @@ enum WorkspaceCommand: Hashable {
     case .applyTheme(let theme): StudioLook(preset: theme).badge
     case .goHome, .makeHome: "house"
     case .quickAdd: "text.badge.plus"
+    case .walkthrough: "play.rectangle"
+    case .importFiles: "square.and.arrow.down"
     case .quickClass: "graduationcap"
     case .recording: "waveform"
     case .exportPage: "square.and.arrow.up"
@@ -103,6 +108,7 @@ enum WorkspaceCommand: Hashable {
     case .search, .find: "⇧⌘F"
     case .mindMap: "⌥⌘M"
     case .quickAdd: "⌥⌘A"
+    case .importFiles: "⇧⌘I"
     case .quickClass: "⇧⌘N"
     case .newNote: "⌘N"
     case .recording: "⇧⌘L"
@@ -173,6 +179,8 @@ enum WorkspaceCommand: Hashable {
     case .themed: "themes appearance glass styles colour dark light typeface"
     case .applyTheme(let theme): theme.rawValue
     case .quickAdd: "quickadd capture template task append log"
+    case .walkthrough: "tutorial video tour practise practice lesson balanced forces start getting started help learn whiteboard"
+    case .importFiles: "browser demo save for mac transfer bring zip folder craft markdown pdf picture files"
     case .goHome: "homepage start page"
     case .makeHome: "homepage startup choose first launch page"
     case .quickClass: "create lecture study template"

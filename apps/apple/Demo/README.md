@@ -1,11 +1,14 @@
 # Aether Omni for Mac
 
-## Try the 0.11.0 notebook
+## Try the 0.11.1 notebook
 
 Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Class** and press **Return** or use **⇧⌘N**. Aether places the caret beneath Key ideas. Starting a page leaves the microphone off.
 
 | What you want to do | Where to go |
 |---|---|
+| Watch the lesson | Choose **Help → Aether in 60 Seconds…** or search for **tutorial** in **⌘K**. Start with a chapter, or play the film from the beginning. It works offline and starts muted. |
+| Practise with the diagram | Choose **Create practice note** under the film. Move one of the force arrows, then write below it. Aether saves a new note and board each time. |
+| Bring your own demo back | In the [browser notebook](https://12kareem2323-png.github.io/aether-omni/#practice), choose **Save for Mac**. On the Mac, press **⇧⌘I** and select the ZIP or its whole expanded folder. Keep the Markdown and drawings together. |
 | Draw and carry on writing | Type `/whiteboard` on a blank line. Pick a pen or open the template gallery. Click below the canvas to continue. The drawing stays linked to the note. |
 | Capture something quickly | **⌥⌘A** opens Quick Add. Choose Log, Idea, Task or Question, check the destination path and press Return. **⌘Z** undoes the insertion. |
 | Link words in a sentence | Select a phrase, press **⌘L** and choose another page. The Markdown link preserves the selected words as its label. |
@@ -47,7 +50,7 @@ Aether is a notes app. The workspace opens with folders on the left, a central w
 
 Use Command–N to create a page and Command–S to save. Click a paragraph to write, or use the pencil beside a block. Return splits the paragraph and continues a list. Return on an empty list item ends the list. Use Add Block or type / in a block to pick a heading, list, to-do, quote or divider. Command–E switches between the page and its Markdown source. Edits also save after a brief pause. Pages stay in the chosen vault. New Folder adds a folder under the current selection. The page list can filter note titles, filenames and first excerpts.
 
-Import is a toolbar action. It brings files or a web page into the selected folder and opens the first imported note. Imported notes use the same Markdown storage as notes written in Aether.
+Use **File → Import Notes and Files…** for files and folders. The toolbar also lets you bring in a web page. Aether opens the first imported note if you stay on the same page and leave your text unchanged while it imports. Imported notes use the same Markdown storage as notes written in Aether.
 
 Build this workspace with scripts/build_mac_demo.sh from the repository root. The app is named Aether Omni.app. Version 0.4 adds a folder library with document cards, a list view and Starred documents. Open a folder from the sidebar or directly from the library. A Markdown export copied into a vault preserves its nested directories and relative attachment paths. The first GitHub release contains the earlier import preview.
 

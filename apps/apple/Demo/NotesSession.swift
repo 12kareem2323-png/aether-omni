@@ -44,6 +44,10 @@ final class NotesSession: ObservableObject {
   @Published private var recentPaths: [String] = []
   @Published private(set) var homeNote: URL?
   @Published var showingQuickAdd = false
+  @Published var showingWalkthrough = false
+  enum FilePanel { case openVault, importFiles }
+  @Published var filePanel: FilePanel?
+  @Published var isImporting = false
 
   func setHome(_ url: URL?) {
     guard let vault else { return }
@@ -821,7 +825,7 @@ final class NotesSession: ObservableObject {
     isIndexing = true
     let previous = notesByURL
     let revision = catalogRevision
-    let priorSelection = note
+    let priorSelection = (note, folder, text, search)
     Task {
       defer { if id == generation { isIndexing = false } }
       do {
@@ -830,19 +834,20 @@ final class NotesSession: ObservableObject {
           return (records, WritingTopicIndex(records.notes))
         }.value
         guard id == generation else { return }
+        // Import and directory indexing suspend separately. The writer may
+        // have changed their text or navigated during either operation.
+        let stillHere = !isDirty && (note, folder, text, search) == priorSelection
         if revision != catalogRevision {
           // A save or a class checkpoint landed while the directory was
           // being scanned. Reuse its newer stamp instead of losing its index.
-          reload(selecting: note == priorSelection ? url : nil, edit: edit, refreshSearch: false)
+          reload(selecting: stillHere ? url : nil, edit: edit, refreshSearch: false)
           return
         }
         topicIndex = topics
         catalog = records
         recoverLinks(in: vault, generation: id)
-        if note == priorSelection, let url, records.notes.contains(where: { $0.url.path == url.path }) {
-          if let found = records.notes.first(where: { $0.url.path == url.path })?.url {
-            openNote(found, edit: edit)
-          }
+        if stillHere, let url, let found = records.notes.first(where: { $0.url.path == url.path })?.url {
+          openNote(found, edit: edit)
         }
       } catch {
         guard id == generation else { return }
@@ -1119,6 +1124,16 @@ final class NotesSession: ObservableObject {
 
   func newNote() { createPage(name: "Untitled", source: "# \n\n") }
 
+  func startForcePractice(dark: Bool) {
+    guard let vault, save() else { return }
+    do {
+      let url = try VelinBoardLink.practiceNote(in: vault, folder: folder ?? vault, dark: dark)
+      search = ""
+      indexNewPage(url)
+      openNote(url)
+    } catch { self.error = error.localizedDescription }
+  }
+
   func quickClass(_ subject: String = "") {
     let page = QuickClassPage(subject: subject)
     createPage(name: page.filename, source: page.markdown, isClass: true)
@@ -1221,7 +1236,7 @@ final class NotesSession: ObservableObject {
 
   func importURLs(_ urls: [URL]) async -> [String] {
     guard let vault, save() else { return [] }
-    let sourceFolder = folder
+    let priorSelection = (note, folder, text, search)
     let destination =
       folder.map { $0.pathComponents.dropFirst(vault.pathComponents.count).joined(separator: "/") }
       ?? ""
@@ -1243,7 +1258,9 @@ final class NotesSession: ObservableObject {
       return (receipts, messages)
     }.value
     if self.vault == vault {
-      if folder == sourceFolder, let first = results.0.first {
+      // A long PDF or browser-note import may finish after the student has moved
+      // to another note or resumed typing. Refresh search without moving focus.
+      if !isDirty, (note, folder, text, search) == priorSelection, let first = results.0.first {
         search = ""
         reload(selecting: vault.appendingPathComponent(first))
       } else {

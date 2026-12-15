@@ -146,12 +146,15 @@ public enum VelinLinked {
         }
     }
 
-    public static func create(at url: URL, title: String, paper: Paper = .grid) throws {
+    public static func create(at url: URL, title: String, paper: Paper = .grid, showingForces: Bool = false) throws {
         try LinkedBoardFile.validateLocation(url)
         var board = Board()
         board.title = title
         board.background = paper.kind
         board.width = 1200; board.height = 650
+        if showingForces {
+            board.elements = BoardStencil.forces.components(at: CGPoint(x: 600, y: 325), scale: 1.35)
+        }
         let data = try BoardFile.encode(board)
         try data.write(to: url, options: .withoutOverwriting)
     }
