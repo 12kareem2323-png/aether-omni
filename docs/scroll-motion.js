@@ -1,12 +1,12 @@
 (() => {
-  const motion = matchMedia("screen and (prefers-reduced-motion: no-preference)");
+  const motion = deskMotion.allow;
   const compact = matchMedia("(max-width: 600px), (max-height: 500px)");
   const hero = document.querySelector(".hero");
   const launch = document.querySelector(".demo-launch");
   const story = document.querySelector(".file-story");
   const stage = document.querySelector(".file-stage");
   const reveals = document.querySelectorAll(
-    ".section-intro, .explorer, .feature-grid article, .roadmap-list article, .faq-grid, .download-grid"
+    ".reveal, .section-intro, .explorer, .feature-grid article, .roadmap-list article, .faq-grid, .download-grid, .inside article, .theme-bar, .ink-copy"
   );
   if (!hero || !stage || !story || !window.IntersectionObserver) return;
 
@@ -55,14 +55,18 @@
 
   const entrances = new IntersectionObserver(entries => {
     if (!motion.matches) return;
-    for (const {target, isIntersecting} of entries) {
+    const rows = new Map();
+    for (const {target, isIntersecting, boundingClientRect: rect} of entries) {
       if (!isIntersecting || played.has(target)) continue;
       played.add(target);
       entrances.unobserve(target);
       if (!target.animate || target.matches(":focus-within, :target")) continue;
+      const row = Math.round(rect.top / 4);
+      const delay = 150 * Math.min(3, rows.get(row) || 0);
+      rows.set(row, (rows.get(row) || 0) + 1);
       const animation = target.animate(
-        [{opacity: .76, transform: "translateY(18px)"}, {opacity: 1, transform: "none"}],
-        {duration: 510, easing: "cubic-bezier(.2,.75,.25,1)"}
+        [{opacity: 0, transform: "translate3d(0,40px,0)"}, {opacity: 1, transform: "translate3d(0,0,0)"}],
+        {duration: 600, delay, fill:"backwards", easing: "cubic-bezier(.18,.8,.24,1)"}
       );
       animations.set(target, animation);
       animation.onfinish = animation.oncancel = () => animations.delete(target);
@@ -86,8 +90,31 @@
     launch.style.removeProperty("--pull-y");
   }
 
+  // Smoothed pointer response on a decorative layer. Never transform the
+  // text editor or a pointer hit target while the student is typing.
+  const sky = hero.querySelector(".starfield");
+  let parallax = 0, x = 0, y = 0, tx = 0, ty = 0;
+  function follow() {
+    parallax = 0;
+    if (!visible.has(hero) || !motion.matches || document.hidden) return;
+    x += (tx-x)*.13;
+    y += (ty-y)*.13;
+    sky.style.transform = "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0)";
+    hero.style.setProperty("--vista-x",(-.31*x).toFixed(2)+"px");
+    if (Math.abs(tx-x)+Math.abs(ty-y)>.08) parallax=requestAnimationFrame(follow);
+  }
+  function tilt(event) {
+    if (event.pointerType==="touch" || !visible.has(hero) || compact.matches) return;
+    const outside = event.type==="pointerleave" || event.target.closest(".notebook");
+    tx=outside ? 0 : (event.clientX/window.innerWidth-.5)*30;
+    ty=outside ? 0 : (event.clientY/window.innerHeight-.5)*18;
+    if (!parallax) parallax=requestAnimationFrame(follow);
+  }
+
   function configure() {
     if (motion.matches) {
+      hero.addEventListener("pointermove", tilt);
+      hero.addEventListener("pointerleave", tilt);
       launch.addEventListener("pointermove", pullLaunch);
       launch.addEventListener("pointerleave", resetLaunch);
       scenes.observe(hero);
@@ -96,6 +123,12 @@
       window.addEventListener("resize", requestPaint);
       document.addEventListener("focusin", revealFocusedContent);
     } else {
+      hero.removeEventListener("pointermove", tilt);
+      hero.removeEventListener("pointerleave", tilt);
+      cancelAnimationFrame(parallax);
+      parallax=0; x=0; y=0; tx=0; ty=0;
+      sky.style.removeProperty("transform");
+      hero.style.removeProperty("--vista-x");
       launch.removeEventListener("pointermove", pullLaunch);
       launch.removeEventListener("pointerleave", resetLaunch);
       resetLaunch();

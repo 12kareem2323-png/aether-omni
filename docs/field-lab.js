@@ -44,7 +44,7 @@ function mountFieldLab(panel, record) {
   const capture = panel.querySelector("[data-record]");
   const lengthOutput = panel.querySelector("[data-string]");
   const periodOutput = panel.querySelector("[data-period]");
-  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  const motion = deskMotion.allow;
   const ease = "cubic-bezier(.37,0,.63,1)";
   const swing = arm.animate?.([
     {transform: "rotate(-10deg)", easing: ease},

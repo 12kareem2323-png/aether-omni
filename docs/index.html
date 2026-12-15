@@ -3,66 +3,129 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111217">
-  <meta name="description" content="Write in Markdown, draw beside your notes and accept private on-device writing suggestions with Tab. Aether Omni is available for Apple Silicon Macs.">
-  <meta property="og:title" content="Aether Omni — A workspace for what you learn">
-  <meta property="og:description" content="A local-first Mac notebook with Tab-to-accept writing suggestions, linked whiteboards and lecture notes.">
+  <meta name="theme-color" content="#070d1a">
+  <meta name="description" content="Write, sketch and search your notes with private, on-device AI. Try the Aether Omni notebook in your browser, then download the Mac app.">
+  <meta property="og:title" content="Aether Omni — Notes that think with you">
+  <meta property="og:description" content="A Mac notebook for class notes, whiteboards and questions. Local study tools with optional ChatGPT and synced folders.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://12kareem2323-png.github.io/aether-omni/">
+  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg?v=11">
+  <meta property="og:image:alt" content="Aether Omni's interactive notebook under the northern lights">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta property="og:image:alt" content="Aether Omni browser notebook showing a timing experiment and a suggested total of 15 minutes">
-  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg">
-  <link rel="icon" href="assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="style.css?v=board-pens-1">
-  <title>Aether Omni — A workspace for what you learn</title>
+  <meta name="twitter:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg?v=11">
+  <meta name="twitter:image:alt" content="The Aether Omni notebook in a dark blue workspace beneath the northern lights">
+  <link rel="canonical" href="https://12kareem2323-png.github.io/aether-omni/">
+  <link rel="icon" href="assets/icon.png?v=11" type="image/png">
+  <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
+  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="aurora.css?v=11">
+  <link rel="stylesheet" href="vault-map.css?v=11">
+  <title>Aether Omni — Notes that think with you</title>
+  <script src="motion-preference.js?v=11" defer></script>
   <script src="ink-pointer.js" defer></script>
-  <script src="inline-board.js?v=board-pens-1" defer></script>
+  <script src="inline-board.js?v=11" defer></script>
   <script src="note-library.js" defer></script>
-  <script src="notebook.js?v=board-pens-1" defer></script>
-  <script src="field-lab.js" defer></script>
-  <script src="site.js?v=field-notebook-1" defer></script>
-  <script src="scroll-motion.js?v=field-notebook-1" defer></script>
-  <script src="ink.js?v=inline-boards-1" defer></script>
+  <script src="notebook.js?v=11" defer></script>
+  <script src="page-icons.js?v=11" defer></script>
+  <script src="page-covers.js?v=11" defer></script>
+  <script src="vault-map.js?v=11" defer></script>
+  <script src="study-desk.js?v=11" defer></script>
+  <script src="themes.js?v=11" defer></script>
+  <script src="field-lab.js?v=11" defer></script>
+  <script src="site.js?v=11" defer></script>
+  <script src="scroll-motion.js?v=11" defer></script>
+  <script src="ink.js?v=11" defer></script>
+  <script src="tutorial.js?v=11" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="sym-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="sym-book" viewBox="0 0 24 24"><path d="M12 6v15C10 18 6 17 2 18V4Q9 3 12 6Q15 3 22 4V18C18 17 14 18 12 21Z"/></symbol>
+    <symbol id="sym-stars" viewBox="0 0 24 24"><path d="m10 4 1.2 4.6A4 4 0 0 0 14 11.4L18 13l-4 1.1a4 4 0 0 0-2.9 2.9L10 21l-1.1-4a4 4 0 0 0-2.9-2.9L2 13l4.4-1.5A4 4 0 0 0 9 8.6ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="sym-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1.5" fill="var(--paper, currentColor)"/><path d="m8.5 13 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="sym-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10H21M8 14h2m4 0h2m-8 3h2"/></symbol>
+    <symbol id="sym-formula" viewBox="0 0 24 24"><path d="M5 13h3l2 6 4-14h8m-6 8 5 5m0-5-5 5"/></symbol>
+    <symbol id="sym-whiteboard" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M5.5 14c4.5-8 8.5-7 5-2s.5 5.5 4 .5c1.5-2 1 2 4 0"/></symbol>
+    <symbol id="sym-heading" viewBox="0 0 24 24"><path d="M4 5v14M15 5v14M4 12h11m3 1 2-1v7"/></symbol>
+    <symbol id="sym-bullet" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11m-16-12h.5M4 12h.5M4 18h.5" stroke-width="2.5"/></symbol>
+    <symbol id="sym-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8m-8 4h6"/></symbol>
+    <symbol id="sym-pen" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-7 2Zm-1 1 5 5M14 5l5 5"/></symbol>
+    <symbol id="sym-lab" viewBox="0 0 24 24"><path d="M9 3h6m-5 .5V10L4 18q-2 3 2 3h12q4 0 2-3l-6-8V3.5M7.5 14h9"/></symbol>
+    <symbol id="sym-scope" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></symbol>
+    <symbol id="sym-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="sym-next" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+    <symbol id="sym-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="sym-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="sym-split" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M15 4v16"/></symbol>
+    <symbol id="sym-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8z"/></symbol>
+    <symbol id="sym-network" viewBox="0 0 24 24"><circle cx="5" cy="10" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="17" cy="18" r="3"/><path d="m8 9 7-3M8 12l6 4"/></symbol>
+    <symbol id="sym-upload" viewBox="0 0 24 24"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 3v13m-6-6 6-7 6 7"/></symbol>
+    <symbol id="sym-check" viewBox="0 0 24 24"><path d="m4 11 5 5L20 5"/></symbol>
+    <symbol id="sym-cloud" viewBox="0 0 24 24"><path d="M7 19h11a4.5 4.5 0 0 0 0-9 7 7 0 0 0-13.5-1A5.3 5.3 0 0 0 7 19Z"/></symbol>
+    <symbol id="sym-chat" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4ZM7 9h10M7 13h6"/></symbol>
+    <symbol id="sym-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="sym-apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.2 12.57c.02 3.31 2.92 4.42 2.95 4.43-.03.08-.46 1.58-1.52 3.13-.92 1.34-1.87 2.67-3.37 2.7-1.48.03-1.96-.87-3.65-.87-1.69 0-2.22.84-3.62.9-1.44.05-2.54-1.45-3.47-2.78-1.89-2.74-3.34-7.75-1.4-11.12.96-1.67 2.68-2.73 4.55-2.76 1.42-.03 2.77.96 3.64.96.87 0 2.49-1.19 4.22-1.02.72.03 2.74.29 4.04 2.21-.1.06-2.4 1.41-2.37 4.22Zm-2.77-8.24C15.2 3.4 15.74 2.1 15.6.8c-1.12.05-2.46.74-3.26 1.67-.72.82-1.34 2.13-1.17 3.4 1.24.09 2.49-.63 3.26-1.54Z"/></symbol>
+    <symbol id="sym-gh" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.59.1.78-.24.78-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.52-1.32-1.27-1.67-1.27-1.67-1.04-.7.08-.7.08-.7 1.15.09 1.75 1.2 1.75 1.2 1.03 1.76 2.68 1.26 3.36.95.11-.74.41-1.26.74-1.55-2.57-.29-5.27-1.29-5.27-5.73 0-1.26.45-2.3 1.2-3.11-.13-.29-.53-1.47.12-3.05 0 0 .98-.31 3.16 1.18a11.4 11.4 0 0 1 5.78 0C17.1 4.94 18.08 5.25 18.08 5.25c.64 1.58.24 2.76.12 3.05.74.81 1.2 1.85 1.2 3.11 0 4.46-2.71 5.44-5.29 5.73.42.36.79 1.07.79 2.16v3.14c0 .33.2.68.8.56A11.4 11.4 0 0 0 12 .8Z"/></symbol>
+  </svg>
   <header class="mast">
     <div class="frame nav">
-      <a class="brand" href="./"><img src="assets/icon.png" width="34" height="34" alt=""> Aether Omni</a>
-      <nav aria-label="Main navigation">
+      <a class="brand" href="./"><img src="assets/icon.png?v=11" width="41" height="41" alt="">Aether Omni</a>
+      <nav aria-label="Main navigation" id="nav-links">
         <a href="#notebook">Notebook</a>
-        <a href="#field-lab">Field lab</a>
-        <a href="#pen-lab">Pen lab</a>
-        <a href="#inside">Inside Aether</a>
+        <a href="#map">Mind map</a>
+        <a href="#themes">Themes</a>
+        <a href="#workspace">Study tools</a>
+        <a href="#inside">How it works</a>
         <a href="#feedback">Feedback</a>
       </nav>
-      <a class="button nav-button" href="#download">Get the Mac app <span aria-hidden="true">↗</span></a>
+      <div class="nav-tools">
+        <button type="button" class="quiet-toggle" aria-label="Reduce motion" aria-pressed="false" title="Reduce motion" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path class="pause-lines" d="M4 2h3v12H4zM10 2h3v12h-3z"/><path class="play-lines" d="M4 2l10 6-10 6z"/></svg>
+        </button>
+        <a class="repo-link" href="https://github.com/12kareem2323-png/aether-omni" aria-label="Aether Omni on GitHub"><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-gh"/></svg> <span>GitHub</span></a>
+        <button type="button" class="nav-menu" aria-expanded="false" aria-controls="nav-links" aria-label="Navigation menu" hidden>
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8h16M3 14h16"/></svg>
+        </button>
+      </div>
     </div>
   </header>
-
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
+      <div class="vista" aria-hidden="true">
+        <div class="peaks"></div><div class="curtain"></div>
+        <div class="starfield"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="frame hero-grid">
         <div class="hero-copy">
-          <p class="release-tag"><span></span> Mac preview 0.9.0</p>
-          <h1 id="hero-title">Class notes,<br><em>in your words.</em></h1>
-          <p>Write through a lecture, work out a total, or sketch beside a paragraph. Your notes live in a Markdown folder on your Mac.</p>
-          <div class="actions">
-            <a class="demo-launch" href="#demo-text"><span class="button launch-face">Try the editor <span aria-hidden="true">↗</span></span></a>
-            <a class="button hero-secondary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.9.0/Aether-Omni-0.9.0-macOS-arm64.zip"><span class="download-arrow" aria-hidden="true">↓</span> Download for Mac</a>
+          <div class="release-bar">
+            <a class="edition" href="#roadmap"><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-stars"/></svg> What’s new in 0.11</a>
+            <a class="edition film-link" href="#tutorial" aria-label="Watch the 60-second Mac tutorial"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.2c0-1 1.1-1.6 1.9-1l9.3 5.7c.9.5.9 1.7 0 2.2l-9.3 5.7c-.8.6-1.9 0-1.9-1Z"/></svg> Watch 1 min</a>
           </div>
-          <p class="compatibility">Apple Silicon · macOS 15+ · Open source</p>
+          <h1 id="hero-title">Notes that think <em>with you.</em></h1>
+          <p class="lead">Write, sketch and ask questions across your class notes.<br> Aether connects ideas with AI that runs on your Mac.</p>
+          <div class="actions">
+            <a class="button hero-download" href="#download"><svg class="symbol" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Download for Mac</a>
+            <a class="demo-launch" href="#notebook"><span class="button launch-face">Try the notebook <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></span></a>
+          </div>
+          <p class="compatibility">macOS 15+<span aria-hidden="true">·</span>Apple silicon and Intel<span aria-hidden="true">·</span>Free and open source</p>
         </div>
-        <section class="notebook" id="notebook" data-paper="ink" aria-labelledby="notebook-title">
+        <section class="notebook" id="notebook" data-paper="ink" aria-label="Interactive notebook">
           <div class="paper-stack">
             <div class="notebook-bar">
-              <span><span class="book-glyph" aria-hidden="true"></span> Notebook</span>
-              <button id="new-note" class="new-note" type="button" data-demo-control hidden disabled><span aria-hidden="true">＋</span> New note</button>
+              <span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="desk-heading"><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-book"/></svg> <span>Study space</span></div>
+              <button id="new-note" class="new-note" type="button" data-demo-control hidden disabled><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-plus"/></svg> New note</button>
               <div class="swatches" data-demo-control role="group" aria-label="Paper theme" hidden>
                 <button type="button" data-theme="linen" aria-label="Linen paper" title="Linen" aria-pressed="false"></button>
                 <button type="button" data-theme="sage" aria-label="Sage paper" title="Sage" aria-pressed="false"></button>
                 <button type="button" data-theme="ink" aria-label="Ink paper" title="Ink" aria-pressed="true"></button>
               </div>
+              <button id="tools-toggle" aria-expanded="true" aria-controls="tools-pane" aria-label="Page tools" title="Show or hide page tools" type="button" hidden><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-split"/></svg></button>
               <button id="expand-notebook" type="button" title="Expand notebook" aria-label="Expand notebook" aria-haspopup="dialog" aria-controls="notebook-window" data-demo-control hidden>
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                   <path class="expand-symbol" d="M7.5 3H3v4.5M3 3l5 5m4.5 9H17v-4.5M17 17l-5-5"/>
@@ -79,16 +142,35 @@
                 <div class="library-section">
                   <p class="library-label">Examples</p>
                   <div class="page-switcher" role="group" aria-label="Example notes">
-                    <button type="button" data-page="lab" aria-pressed="true">Lab notes</button>
-                    <button type="button" data-page="journal" aria-pressed="false">Journal</button>
-                    <button type="button" data-page="study" aria-pressed="false">Study cards</button>
-                    <button type="button" data-page="pendulum" aria-pressed="false" hidden>Pendulum</button>
-                    <button type="button" data-page="lecture" aria-pressed="false" hidden>Class brief</button>
+                    <button type="button" data-page="lab" aria-pressed="true"><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-lab"/></svg>Lab notes</button>
+                    <button type="button" data-page="journal" aria-pressed="false"><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-pen"/></svg>Journal</button>
+                    <button type="button" data-page="study" aria-pressed="false"><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-book"/></svg>Study cards</button>
+                    <button type="button" data-page="force" aria-pressed="false"><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-bolt"/></svg>Motion</button>
+                    <button type="button" data-page="pendulum" aria-pressed="false" hidden><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-network"/></svg>Pendulum</button>
+                    <button type="button" data-page="lecture" aria-pressed="false" hidden><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-file"/></svg>Class brief</button>
                   </div>
+                </div>
+                <div class="library-section rail-tips">
+                  <p class="library-label">Shortcuts</p>
+                  <button type="button" data-open-search><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-scope"/></svg>Find a note</button>
+                  <button type="button" data-open-map><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-network"/></svg>Vault map</button>
+                  <button type="button" data-show-themes><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-sun"/></svg>Page styles</button>
                 </div>
               </aside>
               <div class="document-pane">
                 <div class="note-sheet">
+                  <div class="note-meta">
+                    <button type="button" id="page-icon" aria-label="Change note icon" title="Change note icon" aria-haspopup="dialog" hidden><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-file"/></svg></button>
+                    <span id="desk-topic">Physics lab</span><i></i><span id="desk-kind">Example note</span>
+                    <button type="button" id="page-cover" data-choose-cover aria-haspopup="dialog" aria-label="Add a cover" hidden>
+                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.6"/>
+                      </svg><span>Cover</span>
+                    </button>
+                  </div>
+                  <button type="button" id="cover-banner" data-choose-cover aria-haspopup="dialog" hidden>
+                    <img alt="" width="1280" height="292">
+                  </button>
                   <h2 id="notebook-title">Timing the trials</h2>
                   <input type="text" id="personal-title" aria-label="Note title" placeholder="Untitled note" maxlength="120" autocomplete="off" hidden>
                   <label class="sr-only" for="demo-text">Note text</label>
@@ -111,26 +193,192 @@ Total time (min): 10 plus 5</textarea>
                 </div>
                 <p id="local-save-state" role="status" hidden></p>
               </div>
+              <aside class="tools-pane" id="tools-pane" aria-label="Page tools" hidden>
+                <div class="desk-tabs" role="group" aria-label="Choose a page tool">
+                  <button type="button" data-tool="insert" aria-pressed="true">Insert</button>
+                  <button type="button" data-tool="find" aria-pressed="false">Search</button>
+                  <button type="button" data-tool="style" aria-pressed="false">Style</button>
+                </div>
+                <div data-tool-panel="insert">
+                  <div class="tile-set">
+                    <button type="button" data-insert="whiteboard"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-whiteboard"/></svg></span>Whiteboard</button>
+                    <button type="button" data-insert="clipboard"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-clipboard"/></svg></span>To-do</button>
+                    <button type="button" data-insert="calendar"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-calendar"/></svg></span>Today</button>
+                    <button type="button" data-insert="heading"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-heading"/></svg></span>Heading</button>
+                    <button type="button" data-insert="bullet"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-bullet"/></svg></span>Bullets</button>
+                    <button type="button" data-insert="formula"><span><svg class="symbol" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-formula"/></svg></span>Formula</button>
+                  </div>
+                  <button type="button" class="open-finder" data-open-search><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-scope"/></svg>Search these notes <svg class="symbol" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-chevron"/></svg></button>
+                </div>
+                <div data-tool-panel="find" hidden>
+                  <label class="tool-search"><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-scope"/></svg><input type="search" aria-label="Find a passage" id="find-line" placeholder="Ask your notes…" maxlength="220" autocomplete="off"></label>
+                  <div class="suggested-queries">
+                    <button type="button" data-example-query="How long was the second trial?">How long was trial two?</button>
+                    <button type="button" data-example-query="What causes acceleration?">What causes acceleration?</button>
+                  </div>
+                  <p class="result-hint" role="status" id="result-hint">This demo matches words in your pages. The Mac app also understands related ideas.</p>
+                  <div id="found-passages"></div>
+                  <a id="search-online" href="https://www.google.com/" target="_blank" rel="noopener noreferrer" hidden>Search on Google ↗</a>
+                </div>
+                <div data-tool-panel="style" hidden>
+                  <div id="chosen-cover">
+                    <img width="230" height="138" alt="" src="assets/themes/halo-dark.webp">
+                    <span>Halo</span>
+                  </div>
+                  <label class="sr-only" for="page-theme">Notebook theme</label>
+                  <select id="page-theme"></select>
+                  <button id="change-paper" type="button"><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-sun"/></svg><span>Use light paper</span></button>
+                  <button type="button" id="style-cover" data-choose-cover aria-haspopup="dialog" hidden>Add a cover</button>
+                </div>
+              </aside>
             </div>
           </div>
+          <dialog id="icon-picker" aria-labelledby="icon-picker-title">
+            <form method="dialog">
+              <h3 id="icon-picker-title">Note icon</h3>
+              <button value="close" aria-label="Close icon picker">×</button>
+            </form>
+            <input type="search" placeholder="Find an emoji" aria-label="Find an emoji" autocomplete="off" autofocus>
+            <div id="emoji-set" role="group" aria-label="Emoji for this note"></div>
+            <button type="button" id="default-icon">Use default icon</button>
+          </dialog>
+          <dialog id="cover-picker" aria-labelledby="cover-picker-title" aria-describedby="cover-hint">
+            <form method="dialog">
+              <h3 id="cover-picker-title">Page cover</h3>
+              <button value="close" aria-label="Close cover picker">×</button>
+            </form>
+            <div id="cover-options" role="group" aria-label="Cover artwork"></div>
+            <p id="cover-hint"></p>
+            <button type="button" id="cover-remove">Remove cover</button>
+          </dialog>
           <dialog id="notebook-window" aria-label="Expanded notebook"></dialog>
-          <p id="demo-help" data-demo-control hidden>Choose <strong>New note</strong> to save a personal note in this browser. Type <kbd>/whiteboard</kbd> and press Enter to draw on the page.</p>
+          <p id="demo-help" data-demo-control hidden><svg class="symbol" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-pen"/></svg> <span>Try <kbd>/whiteboard</kbd> and press Enter. <strong>New note</strong> saves in this browser only.</span></p>
           <noscript><p>Enable JavaScript to edit this sample in your browser.</p></noscript>
         </section>
       </div>
     </section>
 
-    <div class="format-strip">
-      <div class="frame format-row">
-        <p>Bring in material you already have</p>
-        <ul aria-label="Supported sources">
-          <li><span class="format-symbol" aria-hidden="true">▤</span> PDFs</li>
-          <li><span class="format-symbol" aria-hidden="true">◫</span> Images</li>
-          <li><span class="format-symbol" aria-hidden="true">◇</span> Craft exports</li>
-          <li><span class="format-symbol" aria-hidden="true">↗</span> Web pages</li>
-        </ul>
+    <section class="section frame tutorial" id="tutorial" aria-labelledby="tutorial-title">
+      <div class="section-intro">
+        <div><p class="eyebrow">Mac walkthrough · 1 minute</p><h2 id="tutorial-title">From one note to <em>a map.</em></h2></div>
+        <p>Follow a physics lesson in the Mac app. Watch from the start or pick a step to see it in action.</p>
       </div>
-    </div>
+      <div class="film-grid">
+        <div class="film-screen">
+          <video id="mac-film" width="1920" height="1080" preload="none" controls playsinline
+              poster="assets/tutorial-poster.webp" aria-label="Aether Omni for Mac in 60 seconds" aria-describedby="film-help">
+            <source src="assets/aether-in-60-seconds.mp4" type="video/mp4">
+            <track kind="captions" srclang="en" label="English" src="assets/aether-in-60-seconds.vtt">
+            <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4">Download the video</a>
+          </video>
+          <button type="button" class="film-play" aria-label="Play the one-minute tutorial" aria-controls="mac-film" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4.8c0-1 1.1-1.5 1.9-1l10.7 7.1c.8.5.8 1.7 0 2.2L9.9 20.2c-.8.5-1.9 0-1.9-1Z" fill="currentColor"/></svg><span>Play tutorial</span>
+          </button>
+        </div>
+        <nav aria-label="Video chapters" class="film-chapters" hidden>
+          <button type="button" data-at="2.5" aria-controls="mac-film"><span aria-hidden="true">0:02</span>Start a class note</button>
+          <button type="button" data-at="10" aria-controls="mac-film"><span aria-hidden="true">0:10</span>Capture the idea</button>
+          <button type="button" data-at="17.5" aria-controls="mac-film"><span aria-hidden="true">0:17</span>Add a whiteboard</button>
+          <button type="button" data-at="25" aria-controls="mac-film"><span aria-hidden="true">0:25</span>Mark the forces</button>
+          <button type="button" data-at="32.5" aria-controls="mac-film"><span aria-hidden="true">0:32</span>Write below the sketch</button>
+          <button type="button" data-at="40" aria-controls="mac-film"><span aria-hidden="true">0:40</span>Check a link</button>
+          <button type="button" data-at="47.5" aria-controls="mac-film"><span aria-hidden="true">0:47</span>Explore the map</button>
+        </nav>
+      </div>
+      <p class="film-status" role="status" hidden></p>
+      <div class="film-footer">
+        <p id="film-help">Recorded in Aether Omni 0.11.0 with sample notes. All steps appear on screen.</p>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-save">Download MP4 · 34 MB <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="film-example">
+        <div><h3>Open the physics notebook</h3>
+          <p>Unzip the sample and select <strong>Physics Studio</strong> with Open Vault on your Mac. The folder contains 16 Markdown notes and the drawing from the video.</p></div>
+        <a href="assets/Aether-Physics-Studio.zip" download class="film-save">Get sample ZIP <span aria-hidden="true">↓</span></a>
+      </div>
+      <details class="film-transcript">
+        <summary>Read the walkthrough</summary>
+        <ol>
+          <li><strong>Start a class note</strong> In All Notes, enter “Balanced forces” in Quick Class. Click the arrow to start a note with sections for ideas, questions and actions.</li>
+          <li><strong>Capture the idea</strong> Click under Key ideas. Write “When forces balance, acceleration is zero.” Press Return to start a new line.</li>
+          <li><strong>Add a whiteboard</strong> Type <code>/whiteboard</code> and press Return. The drawing area opens between paragraphs. Click the grid icon on its toolbar.</li>
+          <li><strong>Mark the forces</strong> Choose Forces. Select Draw and pick an ink colour. Draw matching marks across each pair of opposing arrows.</li>
+          <li><strong>Write below the sketch</strong> Click the empty line beneath the board. Add “The trolley keeps moving at constant velocity.”</li>
+          <li><strong>Check a link</strong> With Auto-link on, Aether finds a related passage in the practice notebook. Click Why? beside Newton’s first law to compare the two sentences. Matches depend on the notes in your folder.</li>
+          <li><strong>Explore the map</strong> Open Vault map to see the notebook. Choose 1 hop to focus on nearby notes. Solid lines are saved links. Dotted lines are suggestions.</li>
+        </ol>
+        <a href="#notebook">Try writing and drawing in the browser demo <span aria-hidden="true">↑</span></a>
+      </details>
+    </section>
+
+    <section class="section frame memory-map" id="map" aria-labelledby="map-title">
+      <div class="section-intro">
+        <div><p class="eyebrow">Interactive mind map</p><h2 id="map-title">Follow a <em>connection.</em></h2></div>
+        <p>Pick a dot to preview a note. Drag it to rearrange the map, or switch to Network to see which ideas travel together.</p>
+      </div>
+      <div class="atlas" id="web-atlas">
+        <div class="atlas-bar">
+          <div class="atlas-name"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-network"/></svg>Vault map</div>
+          <div class="atlas-tabs" role="group" aria-label="Map layout">
+            <button type="button" data-layout="brain" aria-pressed="true">Brain</button>
+            <button type="button" data-layout="network" aria-pressed="false">Network</button>
+          </div>
+          <div class="atlas-tabs" role="group" aria-label="Visible connections">
+            <button type="button" data-hops="0" aria-pressed="true">All notes</button>
+            <button type="button" data-hops="1" aria-pressed="false">1 hop</button>
+            <button type="button" data-hops="2" aria-pressed="false">2 hops</button>
+          </div>
+          <button type="button" class="atlas-reset" aria-label="Reset map positions" title="Reset map positions"><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-reset"/></svg></button>
+        </div>
+        <div class="atlas-chart">
+          <div class="atlas-stage">
+            <svg class="brain-outline" viewBox="0 0 1000 660" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <g id="lobe">
+                  <path d="M489 133C478 32 394 -7 324 33C268 -1 203 39 163 88C94 112 60 174 57 253C12 308 -6 390 23 460C-3 542 7 618 42 666C52 773 88 810 137 832C167 934 235 968 289 946C372 1018 456 980 484 898C500 834 477 773 480 690C497 580 470 470 486 390C498 312 476 223 489 133Z" />
+                  <path class="folds" d="M324 33C276 101 345 189 407 171M57 253C160 156 264 230 240 371M163 88C146 136 166 176 190 224M23 460C90 475 85 300 154 348M487 308C433 303 368 370 365 475M490 550C363 550 374 430 250 471M42 666C115 547 216 650 217 558M137 832C105 740 200 671 268 741M289 946C337 840 274 810 398 790M480 690C447 632 342 669 332 613" />
+                </g>
+              </defs>
+              <use href="#lobe" transform="scale(1 .66)"/>
+              <use href="#lobe" transform="translate(1000 0) scale(-1 .66)"/>
+            </svg>
+            <svg class="atlas-links" aria-hidden="true"></svg>
+            <div class="atlas-nodes" role="group" aria-label="Notes on the map"></div>
+          </div>
+          <div class="atlas-caption"><span>Note link</span><span>Shared words</span><span id="map-count"></span></div>
+        </div>
+        <div class="atlas-detail">
+          <label class="atlas-select">Find a page
+            <select id="map-find" aria-label="Select a note on the map"></select>
+          </label>
+          <div id="map-preview" aria-live="polite" aria-atomic="true">
+            <p class="atlas-topic"></p><h3></h3><p class="atlas-quote"></p>
+          </div>
+          <div class="map-actions">
+            <button type="button" id="map-open">Open note <svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></button>
+            <button type="button" id="map-link">Link to current note</button>
+          </div>
+          <p id="map-status" role="status"></p>
+          <div class="atlas-neighbours"></div>
+        </div>
+      </div>
+      <p class="map-caption">Type <kbd>[[Force and motion]]</kbd> in a note to draw a link. This demo matches words in your browser. The Mac app also finds related ideas with on-device AI.</p>
+    </section>
+
+    <section id="themes" class="section frame studio-themes" aria-labelledby="themes-title">
+      <div class="section-intro">
+        <div><p class="eyebrow">28 notebook themes</p><h2 id="themes-title">A page that feels <em>like yours.</em></h2></div>
+        <p>Choose a cover to try its colours, type and paper in the notebook above. Your words and sketches stay in place.</p>
+      </div>
+      <div class="theme-bar">
+        <div role="group" aria-label="Theme collection" id="theme-sets"></div>
+        <button type="button" id="theme-light"><svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-sun"/></svg><span>See light themes</span></button>
+      </div>
+      <div class="covers" id="theme-covers" role="group" aria-label="Select a theme"></div>
+      <div class="selection-row">
+        <p id="theme-notice" role="status">Your notebook is using Halo.</p>
+        <a href="#notebook">See in notebook <svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
+      </div>
+    </section>
 
     <section class="section frame" id="workspace" aria-labelledby="workspace-title">
       <div class="section-intro">
@@ -250,25 +498,25 @@ Total time (min): 10 plus 5</textarea>
       <div class="build-steps">
         <details name="build-step" open><summary>Writing <span>SwiftUI · Markdown</span></summary>
           <p>The native editor shows paragraphs and checklists as blocks. Accepting a suggestion updates the active paragraph and saves the text in your vault’s Markdown file.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/apps/apple/Demo/MarkdownPage.swift">Read the editor source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/apps/apple/Demo/MarkdownPage.swift">Read the editor source ↗</a></details>
         <details name="build-step"><summary>Finding <span>Rust · SQLite FTS5</span></summary>
           <p>When you import a document, the Rust core adds its text to a local full-text index. Searching for a term like “torque” can then find the imported note.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/core/aether-core/src/index.rs">Read the search source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/core/aether-core/src/index.rs">Read the search source ↗</a></details>
         <details name="build-step"><summary>Suggesting <span>Qwen · llama.cpp</span></summary>
           <p>After a pause, the Mac app sends nearby note text to its bundled model running on your computer. A short continuation appears in the editor. Tab adds it to the note.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.9.0/apps/apple/Demo/AssistantEngine.swift">Read the local assistant source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/apps/apple/Demo/AssistantEngine.swift">Read the local assistant source ↗</a></details>
       </div>
     </section>
 
     <section class="section frame" id="roadmap" aria-labelledby="roadmap-title">
       <div class="section-intro">
-        <div><p class="eyebrow">Mac release 0.9.0</p><h2 id="roadmap-title">Inside this release.</h2></div>
-        <p>Open any Markdown folder to use these features. The writing assistant and English lecture transcription run on your Mac.</p>
+        <div><p class="eyebrow">New in 0.11.0</p><h2 id="roadmap-title">Bring your notes <em>together.</em></h2></div>
+        <p>Choose where to keep your notes and which passages to share. The notebook works offline without an account.</p>
       </div>
       <div class="roadmap-list">
-        <article><span class="roadmap-label shipped"><i></i> Available</span><h3>Writing suggestions</h3><p>Type <code>10 plus 5</code> to preview <code>= 15</code>, or <code>/today</code> for the date. Press Tab to insert the suggestion.</p><a href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0" aria-label="Open the Writing suggestions release">↗</a></article>
-        <article><span class="roadmap-label shipped"><i></i> Available</span><h3>Study Studio</h3><p>Record microphone audio, catch up on the last five minutes and create a class brief with a local model.</p></article>
-        <article><span class="roadmap-label shipped"><i></i> Available</span><h3>Inline whiteboards</h3><p>Insert a Velin whiteboard in a page and draw beside your text. Reopen the same drawing from its linked board.</p></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-cloud"/></svg><h3>Linked folders</h3><p>Work in a folder kept offline by Google Drive, OneDrive, iCloud Drive or Dropbox. Review the files before you make a copy.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Connections.md#use-a-synced-folder-on-a-mac">Set up a folder ↗</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-chat"/></svg><h3>Ask ChatGPT</h3><p>Compare up to five notes or make a quiz. Review and edit the exact text before sending it through your own Codex connection.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Connections.md#ask-chatgpt-about-your-notes">Connect on Mac ↗</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-scope"/></svg><h3>Ask a web page</h3><p>Open an article, ask a question on your Mac and jump to the supporting passage. Clip it with a link back to the source.</p><kbd>⌥ ⌘ B</kbd></article>
       </div>
     </section>
 
@@ -276,10 +524,12 @@ Total time (min): 10 plus 5</textarea>
       <div class="frame faq-grid">
         <div><p class="eyebrow">Before you install</p><h2 id="faq-title">Good to know.</h2></div>
         <div class="faq-items">
-          <details><summary>Which Mac can run the preview?</summary><p>It targets Apple Silicon Macs running macOS 15 or later. Download and unzip the archive, then open Aether Omni. This developer preview is signed ad hoc. Gatekeeper may block the download because the app is not Apple-notarized.</p></details>
-          <details><summary>Do I need an account or a connection?</summary><p>The editor, local writing suggestions and local file imports work offline without an account. Importing a live web URL needs a connection to fetch the page.</p></details>
+          <details><summary>Which Mac can run Aether?</summary><p>Use macOS 15 or later. Choose Apple menu → About This Mac. If Chip starts with Apple M, download Apple silicon. If Processor says Intel, use the Intel version. This preview is locally signed. Gatekeeper may block it because Apple hasn’t notarised it.</p></details>
+          <details><summary>What stays on my Mac?</summary><p>The Mac app stores notes as Markdown files and runs its models locally. No account is needed. Choosing Google, Scholar or a web link contacts the selected site. A synced folder follows its storage provider’s settings. Ask ChatGPT sends the text you review to OpenAI only when you press Send.</p></details>
+          <details><summary>Do I need ChatGPT?</summary><p>No. Study Tutor, spelling, dictation and topic matching run on your Mac. To use Ask ChatGPT, install the official Codex CLI or a supported Codex Mac app and sign in with a plan that includes Codex. Plan limits apply. The website demo has no access to these accounts.</p></details>
+          <details><summary>Does the demo save my notes?</summary><p>Choose New note to save a page in this browser. Changes to the examples last until you reload. Use Save .md to download a copy. Drawings are included in a ZIP. Clearing site data removes local drafts.</p></details>
           <details><summary>Where are my files saved?</summary><p>You choose the vault and destination when you open the app. Each import gets its own folder with Markdown and any source assets. Aether stores its search index in the vault’s hidden <code>.aether</code> folder.</p></details>
-          <details><summary>Can I record and catch up on a lecture yet?</summary><p>Open Class session to record microphone audio or add a script. During recording, choose Last 5 minutes for a recap. Stopping the recording creates a brief you can revisit beside the note.</p></details>
+          <details><summary>Can I record and catch up on a lecture yet?</summary><p>Get permission before recording. Open Class Session to record microphone audio or add a script. During recording, choose Last 5 minutes for a recap. Stopping the recording creates a brief you can revisit beside the note.</p></details>
         </div>
       </div>
     </section>
@@ -297,11 +547,16 @@ Total time (min): 10 plus 5</textarea>
 
     <section class="download-section" id="download" aria-labelledby="download-title">
       <div class="frame download-grid">
-        <div><p class="eyebrow">Mac preview 0.9.0</p><h2 id="download-title">Start with one lecture.</h2><p>Open a folder of Markdown notes, write a paragraph and try a Tab suggestion.</p></div>
+        <div>
+          <img src="assets/icon.png?v=11" width="72" height="72" alt="" loading="lazy">
+          <h2 id="download-title">Take it to class.</h2>
+          <p>Mac preview 0.11.0 · Build 34 · macOS 15 or later</p>
+          <p class="install-note">This free preview is locally signed and hasn’t been notarised by Apple. Gatekeeper may block it. You can also <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Mac-release.md">build from source</a>.</p>
+        </div>
         <div class="download-links">
-          <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.9.0/Aether-Omni-0.9.0-macOS-arm64.zip"><span class="download-arrow" aria-hidden="true">↓</span> Download Mac ZIP</a>
-          <a class="text-link" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.9.0">Release notes and checksum <span aria-hidden="true">↗</span></a>
-          <p>Apple Silicon · macOS 15+</p>
+          <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-0.11.0-build-34-macOS-arm64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Apple silicon <small>506 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
+          <a class="button intel" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-0.11.0-build-34-macOS-x86_64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Intel Mac <small>507 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
+          <a class="text-link" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0">Release notes and checksums <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -309,10 +564,10 @@ Total time (min): 10 plus 5</textarea>
 
   <footer class="foot">
     <div class="frame footer-row">
-      <a class="brand" href="./"><img src="assets/icon.png" width="31" height="31" alt=""> Aether Omni</a>
+      <a class="brand" href="./"><img src="assets/icon.png?v=11" width="31" height="31" alt=""> Aether Omni</a>
       <nav aria-label="Project links">
         <a href="https://github.com/12kareem2323-png/aether-omni">GitHub <span aria-hidden="true">↗</span></a>
-        <a href="https://www.linkedin.com/feed/update/urn:li:activity:7536398845434421248/">Launch post <span aria-hidden="true">↗</span></a>
+        <a href="#tutorial">Watch the tutorial <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/releases">Releases <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/issues">Report an issue <span aria-hidden="true">↗</span></a>
       </nav>

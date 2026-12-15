@@ -1,0 +1,116 @@
+"""Check the actual Mac film on the web player, both cold and after a seek."""
+import io
+import json
+import os
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from zipfile import ZipFile
+
+from playwright.sync_api import expect, sync_playwright
+from study_desk import Handler
+
+
+class MediaHandler(Handler):
+    # Match a browser's single-range media requests to a static site.
+    def do_GET(self):
+        if self.path.endswith(".mp4") and self.headers.get("Range", "").startswith("bytes="):
+            data = Path(self.translate_path(self.path)).read_bytes()
+            start, _, end = self.headers["Range"][6:].partition("-")
+            first, last = int(start or 0), min(len(data)-1, int(end or len(data)-1))
+            if not 0 <= first <= last:
+                self.send_error(416)
+                return
+            self.send_response(206)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Range", f"bytes {first}-{last}/{len(data)}")
+            self.send_header("Content-Length", str(last-first+1))
+            self.end_headers()
+            try:
+                self.wfile.write(data[first:last+1])
+            except (ConnectionResetError, BrokenPipeError):
+                pass  # Chromium released this range when the user sought elsewhere.
+            return
+        super().do_GET()
+
+
+def exercise(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 812}, reduced_motion="reduce")
+    page.set_default_timeout(20000)
+    errors, requests = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+    page.on("request", lambda r: requests.append(r.url))
+    page.goto(base)
+    player = page.locator("#mac-film")
+    controls = page.locator(".film-chapters button")
+    page.locator(".film-link").click()
+    expect(page).to_have_url(base + "#tutorial")
+    expect(controls).to_have_count(7)
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    assert not any(urlsplit(url).path.endswith(".mp4") for url in requests), requests
+    assert player.evaluate("el=>el.paused && el.preload==='none' && !el.autoplay")
+    player.evaluate("el=>el.muted=true")
+    if width < 500:
+        # Metadata hasn't loaded. A chapter click still needs to reach 47.5s.
+        controls.last.click()
+    else:
+        page.locator(".film-play").press("Enter")
+    page.wait_for_function("() => {const v=document.querySelector('video#mac-film'); return v.readyState>=2 && !v.paused && v.currentTime>0}")
+    assert player.evaluate("v=>v.controls && Math.abs(v.duration-60)<.06 && v.videoWidth>=1280")
+    if width < 500:
+        page.wait_for_function("document.getElementById('mac-film').currentTime >= 47.45")
+        expect(controls.last).to_have_attribute("aria-current","step")
+    player.evaluate("v=>v.textTracks[0].mode='showing'")
+    page.wait_for_function("document.querySelector('#mac-film track').readyState===2")
+    assert player.evaluate("v=>v.textTracks[0].cues.length===16")
+    for i in (4, 2, 6, 0, 1, 3, 5):
+        btn = controls.nth(i)
+        btn.click()
+        seconds = float(btn.get_attribute("data-at"))
+        page.wait_for_function("""start=>{
+          const el=document.getElementById('mac-film')
+          return !el.seeking && !el.paused && el.currentTime>=start-.06 &&
+                 el.currentTime < start+3 && el.readyState>=2
+        }""", arg=seconds)
+        expect(btn).to_have_attribute("aria-current", "step")
+        assert page.locator('.film-chapters [aria-current="step"]').count()==1
+    player.evaluate("v=>v.currentTime=59.4")
+    page.wait_for_function("document.getElementById('mac-film').ended")
+    expect(page.locator('.film-chapters [aria-current]')).to_have_count(0)
+    page.locator(".film-transcript summary").click()
+    expect(page.locator(".film-transcript li")).to_have_count(7)
+    expect(page.locator(".film-transcript li").last).to_be_visible()
+    with page.expect_download() as d:
+        page.locator(".film-example a").click()
+    download = d.value
+    assert download.suggested_filename == "Aether-Physics-Studio.zip"
+    with ZipFile(io.BytesIO(download.path().read_bytes())) as example:
+        assert example.testzip() is None and len(example.namelist()) == 17
+        assert all(name.startswith("Physics Studio/") and ".." not in name for name in example.namelist())
+        note = example.read("Physics Studio/Balanced forces.md").decode()
+        assert "[[Newton’s first law]]" in note
+        board = note.split("[Whiteboard](<")[1].split(">)")[0]
+        drawing = json.loads(example.read("Physics Studio/" + board))
+        assert len(drawing["elements"]) == 15
+    assert not errors, errors
+    assert not [url for url in requests if url.startswith("http") and urlsplit(url).netloc!=urlsplit(base).netloc]
+    print(f"{width}px. No autoplay or initial video fetch. Playback, 7 chapters, captions, end, transcript and sample passed")
+    page.close()
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[2] / "docs"
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(MediaHandler, directory=root)) as http, sync_playwright() as pw:
+        Thread(target=http.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
+        try:
+            url = os.environ.get("TEST_SITE", f"http://127.0.0.1:{http.server_port}/")
+            for size in (1360, 390):
+                exercise(browser, url, size)
+        finally:
+            browser.close()
+            http.shutdown()

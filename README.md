@@ -2,9 +2,21 @@
 
 Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](apps/apple/Demo/README.md) to write, sketch with Velin, find a phrase in a recording or ask a question about a passage. Your pages remain editable with a text editor.
 
-[Website](https://12kareem2323-png.github.io/aether-omni/) · [Mac releases](https://github.com/12kareem2323-png/aether-omni/releases) · [Research and design decisions](docs/Notebook-design.md)
+[Try the notebook](https://12kareem2323-png.github.io/aether-omni/#notebook) · [Watch one minute](https://12kareem2323-png.github.io/aether-omni/#tutorial) · [Download for Mac](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0) · [Design decisions](docs/Notebook-design.md)
 
-The current Mac source builds 0.11.0 for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
+[![Watch a one-minute walkthrough of the Mac app, from a class note to a force diagram and a linked mind map.](docs/assets/tutorial-poster.webp)](https://12kareem2323-png.github.io/aether-omni/#tutorial)
+
+### Follow the physics lesson
+
+1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
+2. Open **Balanced forces** to see the finished sketch. Click **Why?** beside **Newton’s first law** to compare both passages.
+3. For a fresh page, start **Quick Class**, type a sentence under **Key ideas**, then enter `/whiteboard` on its own line. Press Return and click the grid in the board toolbar to insert a diagram. Click below it to keep writing.
+
+[Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4) · [English captions](docs/assets/aether-in-60-seconds.vtt)
+
+## Mac preview
+
+Aether Omni 0.11.0 (build 34) is available for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
 
 - Choose **Linked folders** for a folder kept offline in Google Drive, OneDrive, iCloud Drive, Dropbox or another local sync service. Review a copy before transferring a notebook.
 - Pick **Vault Map** for a brain-shaped overview. Select a dot, drag it, zoom in or use **1 hop** to see its closest neighbours. **Network** spreads the same notes out by their links.

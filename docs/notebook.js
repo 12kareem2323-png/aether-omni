@@ -17,13 +17,15 @@ const rail = notebook.querySelector(".library-rail");
 const savedInk = new WeakMap();
 const personalList = notebook.querySelector("#personal-list");
 const localStatus = notebook.querySelector("#local-save-state");
-const motionSetting = matchMedia("(prefers-reduced-motion: reduce)");
+const motionSetting = deskMotion.reduce;
 let library;
 let pageAnimation;
 let navigationCount = 0;
 
 const pages = {
-  lab: { title: heading.textContent, text: editor.defaultValue },
+  lab: { title: heading.textContent, text: editor.defaultValue, topic: "Physics lab" },
+  force: { title: "Force and motion", topic: "Mechanics",
+    text: "A resultant force causes acceleration.\n\nWith a fixed mass, twice the force gives twice the acceleration.\n\nForce (N): 4 times 3" },
   pendulum: { title: "Pendulum field notes", text: "Small-angle model · g = 9.81 m/s²", source: "#field-lab", back: "Back to field lab ↗" },
   lecture: { title: "Mechanics class brief", text: "Sample lecture · Rotational motion", source: "#tab-study", back: "Back to Study Studio ↗" },
   journal: { title: "Field journal", text: "A clear morning at the field station.\n\nObservation date: /today" },
@@ -35,6 +37,28 @@ let dismissed = false;
 
 function displayTitle(page) {
   return page.title.trim() || "Untitled note";
+}
+
+function notebookTextParts(key) {
+  const draft = key === currentPage ? [...blocks.children] : drafts.get(key);
+  if (draft) return draft.map(node => node.matches("textarea") ? node.value : "");
+  const page = pages[key];
+  return page.personal ? page.parts.map(part => typeof part === "string" ? part : "") : [page.text];
+}
+// The map has a few linked sample pages, shown in the rail on first open.
+function ensureExampleRow(key) {
+  const page = pages[key];
+  if (!page || page.personal) return;
+  const examples = rail.querySelector('[aria-label="Example notes"]');
+  let row = examples.querySelector('[data-page="' + key + '"]');
+  if (!row) {
+    row = examples.querySelector('[data-page="lecture"]').cloneNode(true);
+    row.dataset.page = key;
+    row.lastChild.textContent = displayTitle(page);
+    row.setAttribute("aria-pressed", "false");
+    examples.append(row);
+  }
+  row.hidden = false;
 }
 
 function snapshotBlocks() {
@@ -63,6 +87,8 @@ function updateLibraryRow(key) {
   button.setAttribute("aria-pressed", String(currentPage === key));
   button.title = title;
   button.firstElementChild.textContent = title;
+  if (page.emoji) button.dataset.emoji = page.emoji;
+  else delete button.dataset.emoji;
   button.lastElementChild.textContent = preview?.trim().split("\n", 1)[0].slice(0, 100)
     || (page.parts.length > 1 ? "Whiteboard" : "Empty note");
   notebook.querySelector("#personal-section").hidden = false;
@@ -73,8 +99,10 @@ function installRecord(record) {
       !Array.isArray(record.parts) || record.parts.length % 2 !== 1 ||
       !record.parts.every((part, i) => i % 2 === 0 ? typeof part === "string" :
         isSavedBoard(part))) return;
-  pages[record.id] = {...record, personal: true, status: "Saved in this browser"};
+  const emoji = typeof record.emoji === "string" && record.emoji.length <= 16 && /\p{Extended_Pictographic}/u.test(record.emoji) ? record.emoji : "";
+  pages[record.id] = {...record, emoji, personal: true, status: "Saved in this browser"};
   updateLibraryRow(record.id);
+  notebook.dispatchEvent(new Event('librarychange'));
 }
 
 function showSaveState() {
@@ -99,7 +127,7 @@ function persistCurrentNote() {
   page.revision = revision;
   page.status = "Saving…";
   showSaveState();
-  const record = {id: key, title: page.title, created: page.created, revision, parts: page.parts};
+  const record = {id: key, title: page.title, emoji: page.emoji, cover: page.cover, created: page.created, revision, parts: page.parts};
   writePersonalNote(library, record, previous).then(preserved => {
     if (preserved) installRecord(preserved);
     if (page.revision === revision) page.status = "Saved in this browser";
@@ -253,10 +281,14 @@ function insertSuggestion() {
 }
 
 function showPage(key) {
+  ensureExampleRow(key);
   currentPage = key;
+  notebook.dataset.note = key;
   dismissed = false;
   const page = pages[key];
   heading.textContent = displayTitle(page);
+  notebook.querySelector("#desk-topic").textContent = page.topic || (page.personal ? "My notes" : "Study space");
+  notebook.querySelector("#desk-kind").textContent = page.personal ? "This browser" : "Example note";
   heading.classList.toggle("sr-only", !!page.personal);
   titleInput.hidden = !page.personal;
   titleInput.value = page.personal ? page.title : "";
@@ -277,6 +309,7 @@ function showPage(key) {
   ) : [makeEditor(page.text, true)]);
   delete page.redoHistory;
   blocks.replaceChildren(...content);
+  notebook.dispatchEvent(new CustomEvent("pagechange", {detail: {key}}));
   if (page.personal) blocks.firstElementChild.placeholder = "Start writing, or type /whiteboard to draw…";
   const position = page.position;
   editor = blocks.children[position?.index ?? 0] ?? blocks.firstElementChild;
@@ -441,6 +474,8 @@ notebook.querySelector("#add-board").addEventListener("click", insertBoard);
 reset.addEventListener("click", () => {
   drafts.delete(currentPage);
   delete pages[currentPage].position;
+  delete pages[currentPage].emoji;
+  delete pages[currentPage].cover;
   showPage(currentPage);
   editor.focus({preventScroll: true});
 });
@@ -473,7 +508,8 @@ expandButton.addEventListener("click", () => {
 notebookWindow.addEventListener("close", () => {
   notebookWindow.before(paperStack);
   setExpandLabel("Expand notebook");
-  expandButton.focus({preventScroll: true});
+  if (!notebookWindow.dataset.followMap) expandButton.focus({preventScroll: true});
+  delete notebookWindow.dataset.followMap;
 });
 notebook.querySelector("#return-to-workspace").addEventListener("click", () => {
   if (notebookWindow.open) notebookWindow.close();
@@ -502,6 +538,7 @@ deleteNote.addEventListener("click", async () => {
   row.remove();
   notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
   delete pages[key];
+  notebook.dispatchEvent(new Event('librarychange'));
   (next ?? newNote).focus({preventScroll: true});
   if (library) {
     try {

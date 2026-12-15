@@ -5,7 +5,7 @@
   const count = document.querySelector("#stroke-count");
   const undo = document.querySelector("#undo-stroke");
   const slider = document.querySelector("#resistance");
-  const motion = matchMedia("screen and (prefers-reduced-motion: no-preference)");
+  const motion = deskMotion.allow;
   let resistance = slider.valueAsNumber / 100;
 
   // Integrate a damped spring in small time steps, independent of display refresh rate.
