@@ -67,7 +67,7 @@
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
   <link rel="stylesheet" href="style.css?v=14">
-  <link rel="stylesheet" href="aurora.css?v=13">
+  <link rel="stylesheet" href="aurora.css?v=14">
   <link rel="stylesheet" href="vault-map.css?v=11">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=14" defer></script>
@@ -340,13 +340,24 @@ Total time (min): 10 plus 5</textarea>
       <p class="film-status" role="status" hidden></p>
       <div class="film-footer">
         <p id="film-help">Recorded in Aether Omni 0.11.0 with sample notes. All steps appear on screen.</p>
-        <div class="film-actions">
-          <button type="button" class="film-share" hidden>Copy tutorial link</button>
-          <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-save">Download MP4 · 34 MB <span aria-hidden="true">↓</span></a>
-        </div>
+        <button type="button" class="film-share" hidden>Copy tutorial link</button>
       </div>
       <p class="film-share-status" role="status"></p>
       <input class="film-url" aria-label="Copy this video link" readonly hidden>
+      <div class="film-files" id="video-files" role="group" aria-label="Download the one-minute tutorial">
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-60s-Feed.mp4" class="film-file" download>
+          <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="5" y="2.75" width="18" height="22.5" rx="3"/><path d="m12 10 6 4-6 4Z"/></svg>
+          <span>Portrait video<small>1080 × 1350 · MP4 · 23 MB</small></span><span aria-hidden="true">↓</span>
+        </a>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-file" download>
+          <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="7.25" width="24" height="13.5" rx="2.5"/><path d="m12 11 5 3-5 3Z"/></svg>
+          <span>Widescreen video<small>1920 × 1080 · MP4 · 34 MB</small></span><span aria-hidden="true">↓</span>
+        </a>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.srt" class="film-file" download>
+          <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="5" width="24" height="18" rx="4"/><path d="M7 13h5m4 0h5M7 17h9m3 0h2"/></svg>
+          <span>English captions<small>SRT · For both videos</small></span><span aria-hidden="true">↓</span>
+        </a>
+      </div>
       <div id="practice">
         <div class="film-practice" hidden>
           <div><h3>Try the same diagram here</h3>

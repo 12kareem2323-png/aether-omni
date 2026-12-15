@@ -51,6 +51,14 @@ def exercise(browser, base, width):
     page.locator(".film-link").click()
     expect(page).to_have_url(base + "#tutorial")
     expect(controls).to_have_count(7)
+    downloads = page.locator("#video-files a[download]")
+    expect(downloads).to_have_count(3)
+    for idx, filename in enumerate(("Aether-Omni-60s-Feed.mp4", "Aether-Omni-in-60-seconds.mp4",
+                                    "Aether-Omni-in-60-seconds.srt")):
+        asset = downloads.nth(idx)
+        expect(asset).to_be_visible()
+        assert asset.get_attribute("href").endswith("/" + filename)
+        assert asset.evaluate("a => a.getBoundingClientRect().height >= 44 && a.scrollWidth <= a.clientWidth+1")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     assert not any(urlsplit(url).path.endswith(".mp4") for url in requests), requests
     assert player.evaluate("el=>el.paused && el.preload==='none' && !el.autoplay")

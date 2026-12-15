@@ -530,8 +530,20 @@ button, a { -webkit-tap-highlight-color:transparent; }
 .film-status { margin-top:18px; color:#ffd397; }
 .film-save, .film-transcript a { display:inline-block; color:#a8d6ff; font-weight:600; font-size:.92rem; }
 .film-save:hover, .film-transcript a:hover { text-decoration:underline; text-underline-offset:4px; }
-.film-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 22px; }
-.film-actions .film-save, .film-share { min-height:44px; display:inline-flex; align-items:center; gap:6px; }
+.film-share { min-height:44px; display:inline-flex; align-items:center; gap:6px; }
+.film-files { display:flex; flex-wrap:wrap; gap:10px;
+  scroll-margin-top:105px; margin:0 0 22px; }
+.film-file { display:flex; flex:1 1 268px; min-width:0; align-items:center; gap:14px; padding:13px 16px; border-radius:14px; color:#e3edff;
+  border:1px solid #c9dcff20; background:#acbcff09; font-weight:600; font-size:.95rem; }
+.film-file svg { flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; color:#b9ccff; }
+.film-file:first-child svg { color:#9aead7; }
+.film-file small { display:block; margin-top:4px; color:#bbcae1; font-weight:400; font-size:.8rem; }
+.film-file span:last-child { margin-left:auto; font-size:1.22rem; color:#acc6e9; }
+.film-file:is(:hover,:focus-visible) { background:#a9dbff14; border-color:#9feade91; }
+@media (prefers-reduced-motion: no-preference) {
+  .film-file span:last-child { transition:transform .22s ease; }
+  .film-file:is(:hover,:focus-visible) span:last-child { transform:translateY(3px); }
+}
 .film-share { color:#b1eede; border:none; background:transparent; font-size:.92rem; font-weight:600; padding:0; }
 .film-share:hover { text-decoration:underline; text-underline-offset:4px; }
 .film-share-status { margin:0; color:#bbfce8; font-size:.92rem; }
