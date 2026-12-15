@@ -39,6 +39,17 @@ def check(browser, url):
             expect(loc('#nav-links a[href="#notebook"]')).to_be_visible()
             page.keyboard.press("Escape")
             expect(loc(".nav-menu")).to_have_attribute("aria-expanded", "false")
+            expect(loc(".nav-menu")).to_be_focused()
+            loc(".nav-menu").press("Enter")
+            expect(loc('#nav-links a[href="#notebook"]')).to_be_focused()
+            page.keyboard.press("Escape")
+            expect(loc(".nav-menu")).to_be_focused()
+            loc(".nav-menu").click()
+            loc('#nav-links a[href="#map"]').click()
+            expect(loc(".nav-menu")).to_have_attribute("aria-expanded", "false")
+            expect(page).to_have_url(url+"#map")
+            loc(".mast .brand").click()
+            expect(page).to_have_url(url)
     print("Checked layout and keyboard navigation at", len(widths), "widths", flush=True)
 
     loc("#new-note").click()
@@ -118,8 +129,18 @@ def check(browser, url):
     expect(loc(".quiet-toggle")).to_have_attribute("aria-pressed", "true")
     loc(".quiet-toggle").click()
     expect(loc("html")).not_to_have_attribute("data-quiet", "")
-    page.emulate_media(reduced_motion="reduce")
-    expect(loc("html")).to_have_attribute("data-quiet", "")
+    # Simulate an animation reading the preference before a queued change
+    # callback has run. The class, toggle and drawing code must still agree.
+    for preference in ("reduce", "no-preference", "reduce"):
+        page.emulate_media(reduced_motion=preference)
+        page.evaluate("() => deskMotion.reduce.matches")
+        if preference == "reduce":
+            expect(loc("html")).to_have_attribute("data-quiet", "")
+            expect(loc(".quiet-toggle")).to_be_hidden()
+        else:
+            expect(loc("html")).not_to_have_attribute("data-quiet", "")
+            expect(loc(".quiet-toggle")).to_be_visible()
+        assert page.evaluate("() => deskMotion.reduce.matches") == (preference == "reduce")
     assert not errors, errors
     assert not [r for r in requests if r.startswith("http") and urlsplit(r).netloc != urlsplit(url).netloc]
     print("28 themes in both modes, stored preferences, motion override and same-origin requests passed")

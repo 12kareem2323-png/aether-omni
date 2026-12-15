@@ -5,16 +5,21 @@ const deskMotion = (() => {
   const screen = matchMedia("screen");
   const toggle = document.querySelector(".quiet-toggle");
   const storageKey = "aether-motion";
+  // Read the native queries once, then use the change events. A scroll
+  // callback can run before Chromium delivers a pending media change.
+  // Every consumer must see the same state as the toggle and the page.
+  let systemQuiet = system.matches;
+  let onScreen = screen.matches;
   let quiet = false;
   try { quiet = localStorage.getItem(storageKey) === "quiet"; } catch { /* Tab only. */ }
   class Setting extends EventTarget {
     constructor(reduced) { super(); this.reduced = reduced; }
-    get matches() { return this.reduced === (system.matches || quiet || !screen.matches); }
+    get matches() { return this.reduced === (systemQuiet || quiet || !onScreen); }
   }
   const allow = new Setting(false), reduce = new Setting(true);
   function refresh() {
     document.documentElement.toggleAttribute("data-quiet", reduce.matches);
-    toggle.hidden = system.matches;
+    toggle.hidden = systemQuiet;
     toggle.title = quiet ? "Resume animations" : "Reduce motion";
     toggle.setAttribute("aria-pressed", String(reduce.matches));
     for (const control of [allow,reduce]) control.dispatchEvent(new Event("change"));
@@ -29,8 +34,14 @@ const deskMotion = (() => {
     try { localStorage.setItem(storageKey, quiet ? "quiet" : "normal"); } catch { /* Tab only. */ }
     refresh();
   });
-  system.addEventListener("change", refresh);
-  screen.addEventListener("change", refresh);
+  system.addEventListener("change", event => {
+    systemQuiet = event.matches;
+    refresh();
+  });
+  screen.addEventListener("change", event => {
+    onScreen = event.matches;
+    refresh();
+  });
   refresh();
   return {allow,reduce};
 })();

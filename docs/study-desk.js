@@ -9,21 +9,29 @@
     nav.classList.remove("open");
   };
   menu.hidden = false;
-  menu.addEventListener("click", () => {
-    menu.setAttribute("aria-expanded", String(nav.classList.toggle("open")));
+  const firstLink = nav.querySelector("#nav-links a");
+  menu.addEventListener("click", e => {
+    const open = nav.classList.toggle("open");
+    menu.setAttribute("aria-expanded", String(open));
+    // The links precede the menu button in tab order. Keyboard users
+    // should arrive on the first link without having to tab backwards.
+    if (open && e.detail === 0) firstLink.focus({preventScroll: true});
   });
   document.addEventListener("click", e => {
     if (!menu.contains(e.target)) closeMenu();
   });
-  nav.addEventListener("keydown", e => {
-    if (e.key === "Escape" && nav.classList.contains("open")) {
+  // A WebKit pointer click can leave focus on the document body.
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !e.isComposing && nav.classList.contains("open")) {
+      e.preventDefault();
       closeMenu();
-      menu.focus();
+      menu.focus({preventScroll: true});
     }
   });
-  nav.addEventListener("focusout", event => {
-    if (!nav.contains(event.relatedTarget)) closeMenu();
+  document.addEventListener("focusin", event => {
+    if (nav.classList.contains("open") && !nav.contains(event.target)) closeMenu();
   });
+  matchMedia("(max-width: 940px)").addEventListener("change", closeMenu);
 
   const compact = matchMedia("(max-width: 900px)");
   const toggle = document.querySelector("#tools-toggle");
