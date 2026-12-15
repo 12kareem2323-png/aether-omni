@@ -26,5 +26,7 @@ jobs:
         run: python tests/web/inline_whiteboard.py
       - name: Responsive layout, themes and map editing
         run: python tests/web/study_desk.py
+      - name: Editable whiteboards from the browser to the Mac
+        run: python tests/web/mac_transfer.py
       - name: Click-to-play, seeking, captions and example notebook
         run: python tests/web/tutorial.py

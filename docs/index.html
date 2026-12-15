@@ -5,18 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#070d1a">
   <meta name="description" content="Write, sketch and search your notes with private, on-device AI. Try the Aether Omni notebook in your browser, then download the Mac app.">
-  <meta property="og:title" content="Aether Omni — Notes that think with you">
-  <meta property="og:description" content="A Mac notebook for class notes, whiteboards and questions. Local study tools with optional ChatGPT and synced folders.">
+  <meta property="og:site_name" content="Aether Omni">
+  <meta property="og:title" content="Aether Omni · A class note in 60 seconds">
+  <meta property="og:description" content="Watch a force diagram take shape between two paragraphs. Try the whiteboard in your browser, then keep editing the note on your Mac.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://12kareem2323-png.github.io/aether-omni/">
-  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg?v=11">
-  <meta property="og:image:alt" content="Aether Omni's interactive notebook under the northern lights">
+  <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/lesson-card.jpg">
+  <meta property="og:image:alt" content="Aether Omni for Mac with a trolley sketch and four labelled forces between two paragraphs of a class note.">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg?v=11">
-  <meta name="twitter:image:alt" content="The Aether Omni notebook in a dark blue workspace beneath the northern lights">
+  <meta name="twitter:title" content="Aether Omni · A class note in 60 seconds">
+  <meta name="twitter:description" content="Watch a force diagram take shape between two paragraphs. Try the whiteboard in your browser, then keep editing the note on your Mac.">
+  <meta name="twitter:image" content="https://12kareem2323-png.github.io/aether-omni/assets/lesson-card.jpg">
+  <meta name="twitter:image:alt" content="Aether Omni for Mac with a trolley sketch and four labelled forces between two paragraphs of a class note.">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -63,15 +66,15 @@
   <link rel="icon" href="assets/icon.png?v=11" type="image/png">
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <link rel="stylesheet" href="aurora.css?v=13">
   <link rel="stylesheet" href="vault-map.css?v=11">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=14" defer></script>
   <script src="ink-pointer.js" defer></script>
-  <script src="inline-board.js?v=13" defer></script>
+  <script src="inline-board.js?v=14" defer></script>
   <script src="note-library.js" defer></script>
-  <script src="notebook.js?v=13" defer></script>
+  <script src="notebook.js?v=14" defer></script>
   <script src="page-icons.js?v=11" defer></script>
   <script src="page-covers.js?v=11" defer></script>
   <script src="vault-map.js?v=13" defer></script>
@@ -229,9 +232,15 @@ Total time (min): 10 plus 5</textarea>
                 <div class="page-foot" data-demo-control hidden>
                   <button type="button" id="add-board" title="Insert a whiteboard at the cursor">＋ Whiteboard</button>
                   <button type="button" id="export-page">Save .md <span aria-hidden="true">↓</span></button>
+                  <button type="button" id="save-for-mac" title="Download this note with editable Mac whiteboards" aria-describedby="mac-export-help"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="11" rx="2"/><path d="M1 16.5h18"/></svg>Save for Mac</button>
                   <a id="return-to-workspace" href="#field-lab" hidden>Back to field lab ↗</a>
                   <button type="button" id="reset-page" disabled>Reset page</button>
                   <button type="button" id="delete-note" hidden>Delete note</button>
+                </div>
+                <span id="mac-export-help" class="sr-only">Keep editing this page and its whiteboards in Aether Omni for Mac.</span>
+                <div class="mac-transfer" hidden>
+                  <p role="status" id="mac-result"></p>
+                  <button type="button" aria-label="Dismiss Mac export instructions">×</button>
                 </div>
                 <p id="local-save-state" role="status" hidden></p>
               </div>
@@ -341,7 +350,7 @@ Total time (min): 10 plus 5</textarea>
       <div id="practice">
         <div class="film-practice" hidden>
           <div><h3>Try the same diagram here</h3>
-            <p>Mark each pair of forces and write below the drawing. Your practice note stays in this browser.</p>
+            <p>Mark each pair of forces and write below the drawing. Keep the note here or choose <strong>Save for Mac</strong> to edit your pen strokes in Aether.</p>
           </div>
           <button id="practice-note" type="button" disabled aria-controls="notebook">Start practice</button>
         </div>
@@ -583,7 +592,7 @@ Total time (min): 10 plus 5</textarea>
           <details><summary>Which Mac can run Aether?</summary><p>Use macOS 15 or later. Choose Apple menu → About This Mac. If Chip starts with Apple M, download Apple silicon. If Processor says Intel, use the Intel version. This preview is locally signed. Gatekeeper may block it because Apple hasn’t notarised it.</p></details>
           <details><summary>What stays on my Mac?</summary><p>The Mac app stores notes as Markdown files and runs its models locally. No account is needed. Choosing Google, Scholar or a web link contacts the selected site. A synced folder follows its storage provider’s settings. Ask ChatGPT sends the text you review to OpenAI only when you press Send.</p></details>
           <details><summary>Do I need ChatGPT?</summary><p>No. Study Tutor, spelling, dictation and topic matching run on your Mac. To use Ask ChatGPT, install the official Codex CLI or a supported Codex Mac app and sign in with a plan that includes Codex. Plan limits apply. The website demo has no access to these accounts.</p></details>
-          <details><summary>Does the demo save my notes?</summary><p>Choose New note to save a page in this browser. Changes to the examples last until you reload. Use Save .md to download a copy. Drawings are included in a ZIP. Clearing site data removes local drafts.</p></details>
+          <details><summary>Does the demo save my notes?</summary><p>Choose New note to save a page in this browser. Changes to the examples last until you reload. Choose Save .md for text, or Save note + drawings for Markdown with SVG images. Save for Mac keeps your whiteboards editable. Drag that ZIP or its unzipped folder onto All Notes in Aether Omni. Each download contains just the open note. Clearing site data removes local drafts.</p></details>
           <details><summary>Where are my files saved?</summary><p>You choose the vault and destination when you open the app. Each import gets its own folder with Markdown and any source assets. Aether stores its search index in the vault’s hidden <code>.aether</code> folder.</p></details>
           <details><summary>Can I record and catch up on a lecture yet?</summary><p>Get permission before recording. Open Class Session to record microphone audio or add a script. During recording, choose Last 5 minutes for a recap. Stopping the recording creates a brief you can revisit beside the note.</p></details>
         </div>

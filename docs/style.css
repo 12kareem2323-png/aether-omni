@@ -334,6 +334,20 @@ h1 em { color: #afc1ff; font-style: normal; }
 .accept-hint:disabled { visibility: hidden; }
 .page-foot { margin-top: 2px; border-top: 1px solid var(--paper-edge); padding: 4px 17px; }
 .page-foot button { border: 0; background: transparent; color: var(--mark); font: 700 .8rem var(--sans); padding: 8px; min-height: 36px; }
+.page-foot #save-for-mac {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 9px;
+  background: var(--hint); color: var(--mark); padding-inline: 10px;
+}
+.mac-transfer {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0 14px 12px;
+  padding: 11px 9px 11px 14px; color: var(--writing); background: var(--hint);
+  border-radius: 12px; font: 500 .84rem/1.55 var(--sans); overflow-wrap: anywhere;
+}
+.mac-transfer[hidden] { display: none; }
+.mac-transfer p { flex: 1; margin: 0; color: inherit; }
+.mac-transfer button {
+  background: none; border: 0; color: inherit; font-size: 1.15rem; min-width: 32px; min-height: 32px;
+}
 .page-foot button:disabled { color: var(--quiet); opacity: .65; }
 .page-foot button:hover:enabled, .page-switcher button:hover { text-decoration: underline; text-underline-offset: 3px; }
 #demo-help, .notebook noscript p { margin: 18px 0 0; color: #e1dbee; font-size: .77rem; line-height: 1.55; }

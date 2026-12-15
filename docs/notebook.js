@@ -3,6 +3,9 @@ const blocks = notebook.querySelector("#note-blocks");
 let editor = blocks.querySelector("textarea");
 const textTemplate = editor.cloneNode(false);
 const save = notebook.querySelector("#export-page");
+const saveMac = notebook.querySelector("#save-for-mac");
+const transfer = notebook.querySelector(".mac-transfer");
+const macResult = notebook.querySelector("#mac-result");
 const heading = notebook.querySelector("#notebook-title");
 const accept = notebook.querySelector("#accept-hint");
 const hint = notebook.querySelector("#demo-hint");
@@ -290,6 +293,7 @@ function insertSuggestion() {
 }
 
 function showPage(key) {
+  transfer.hidden = true;
   ensureExampleRow(key);
   currentPage = key;
   notebook.dataset.note = key;
@@ -611,6 +615,65 @@ deleteNote.addEventListener("click", async () => {
 motionSetting.addEventListener("change", () => { if (motionSetting.matches) pageAnimation?.cancel(); });
 window.addEventListener("pagehide", () => { if (blocks.querySelector(".inking")) persistCurrentNote(); });
 
+function downloadPage(file, filename) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  notebook.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// Freeze one page before loading the exporter. Switching pages during the
+// download must never mix one note's title with another note's text or ink.
+function macParts() {
+  return [...blocks.children].map(block => {
+    if (block.matches("textarea")) return block.value;
+    let pointCount = 0;
+    const strokes = Array.from(block.querySelectorAll(".board-lines polyline"), line => {
+      pointCount += line.points.numberOfItems;
+      if (pointCount > 300000) throw new RangeError("This board has too many pen points.");
+      const points = new Float32Array(line.points.numberOfItems * 2);
+      for (let i = 0; i < line.points.numberOfItems; i++) {
+        const pt = line.points.getItem(i);
+        points[2 * i] = pt.x;
+        points[2 * i + 1] = pt.y;
+      }
+      return {points, width: Number(line.getAttribute("stroke-width")), pen: line.dataset.ink};
+    });
+    return {strokes, diagram: block.querySelector("[data-diagram]").value};
+  });
+}
+
+transfer.querySelector("button").addEventListener("click", () => {
+  transfer.hidden = true;
+  saveMac.focus({preventScroll: true});
+});
+
+saveMac.addEventListener("click", async () => {
+  const title = displayTitle(pages[currentPage]);
+  const name = Array.from(safeNoteFilename(title)).slice(0, 55).join("") + " - Aether.zip";
+  const dark = notebook.dataset.paper === "ink";
+  transfer.hidden = false;
+  saveMac.disabled = true;
+  macResult.textContent = "Preparing a copy of this note…";
+  try {
+    const parts = macParts();
+    const {macNoteZip} = await import("./mac-note.js?v=1");
+    const zip = await macNoteZip(title, parts, dark, boardDiagrams);
+    downloadPage(zip, name);
+    macResult.textContent = "On your Mac, drag “" + name +
+      "” onto All Notes in Aether Omni. If it unzips, drag the whole folder. Your browser copy stays here.";
+  } catch (error) {
+    macResult.textContent = (error instanceof RangeError ? error.message : "Couldn’t prepare the Mac ZIP.") +
+      " Your page is still here. Try the regular Markdown download.";
+  } finally {
+    saveMac.disabled = false;
+  }
+});
+
 save.addEventListener("click", async () => {
   const title = displayTitle(pages[currentPage]);
   const stem = safeNoteFilename(title);
@@ -639,14 +702,7 @@ save.addEventListener("click", async () => {
       save.disabled = false;
     }
   }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  notebook.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadPage(file, filename);
 });
 
 for (const control of notebook.querySelectorAll("[data-demo-control]")) control.hidden = false;

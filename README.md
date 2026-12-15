@@ -8,7 +8,10 @@ Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](ap
 
 ### Follow the physics lesson
 
-[Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces, type below the sketch and select **Save note + drawings** to keep the Markdown and SVG files. Use **Resume practice** to reopen it in the same browser.
+[Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces, then type below the sketch. Click **Resume practice** to revisit the exercise in this browser.
+
+- **Save for Mac** packages the open note and its editable Velin drawings. Drag the ZIP or the whole unzipped folder onto **All Notes** in Aether Omni 0.11.0 or later. You can move arrows, change labels and add strokes. The import is a separate local copy.
+- **Save note + drawings** keeps a Markdown page and SVG images for other apps. For a text-only note choose **Save .md**.
 
 For the Mac app, follow these steps.
 

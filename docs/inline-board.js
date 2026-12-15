@@ -10,17 +10,17 @@ function readStroke(line) {
   return {points: line.getAttribute("points"), pen: line.dataset.ink, width: Number(line.getAttribute("stroke-width"))};
 }
 
-// The diagram is an independent guide layer. Replacing it never rewrites the
-// student's strokes. Persist only a known key and recreate the shapes locally.
+// A single set of primitives feeds the browser, SVG snapshots and editable
+// Velin files. The student's ink always sits above the guide in the same space.
 const boardDiagrams = new Map([
   ["forces", {
     description: "A trolley with equal and opposite arrows for push and drag, and for support and weight.",
-    draw({path, label}) {
-      path("M232 99 H368 V181 H232 Z");
-      path("M300 96 V18 M290 34 L300 18 L310 34", "green");
-      path("M300 184 V262 M290 246 L300 262 L310 246", "coral");
-      path("M373 140 H543 M526 130 L543 140 L526 150", "blue");
-      path("M227 140 H57 M74 130 L57 140 L74 150");
+    draw({shape, label}) {
+      shape("rectangle", 232, 99, 368, 181);
+      shape("arrow", 300, 96, 300, 18, "green");
+      shape("arrow", 300, 184, 300, 262, "coral");
+      shape("arrow", 373, 140, 543, 140, "blue");
+      shape("arrow", 227, 140, 57, 140);
       label("Support", 326, 52, "start");
       label("Weight", 326, 246, "start");
       label("Drag", 143, 121);
@@ -29,10 +29,11 @@ const boardDiagrams = new Map([
   }],
   ["graph", {
     description: "A blank grid with labelled horizontal x and vertical y axes.",
-    draw({path, label}) {
-      for (let x = 110; x < 551; x += 40) path("M" + x + " 30 v200", "paper", 1.5, .21);
-      for (let y = 30; y < 230; y += 40) path("M70 " + y + " h480", "paper", 1.5, .21);
-      path("M70 14 V230 H570 M60 30 L70 14 L80 30 M554 220 L570 230 L554 240", "blue");
+    draw({shape, label}) {
+      for (let x = 110; x < 551; x += 40) shape("line", x, 30, x, 230, "paper", 1.5, .21);
+      for (let y = 30; y < 230; y += 40) shape("line", 70, y, 550, y, "paper", 1.5, .21);
+      shape("arrow", 70, 230, 70, 14, "blue");
+      shape("arrow", 70, 230, 570, 230, "blue");
       label("x", 567, 266);
       label("y", 40, 33);
       label("0", 54, 256);
@@ -40,18 +41,42 @@ const boardDiagrams = new Map([
   }],
   ["beam", {
     description: "A beam on a pin and roller support with a single downward load at the centre.",
-    draw({path, label}) {
-      path("M68 116 H532 V140 H68 Z");
-      path("M300 26 V106 M289 89 L300 106 L311 89", "coral");
-      path("M100 143 L72 188 H128 Z M64 194 H136", "blue");
-      path("M500 143 L472 188 H528 Z M464 210 H536", "blue");
-      for (const x of [483, 500, 517]) path("M" + x + " 192 a7 7 0 1 1 -.01 0", "blue", 2.5);
+    draw({shape, label}) {
+      shape("rectangle", 68, 116, 532, 140);
+      shape("arrow", 300, 26, 300, 106, "coral");
+      for (const x of [100, 500]) {
+        shape("triangle", x - 28, 143, x + 28, 188, "blue");
+        const y = x === 100 ? 194 : 210;
+        shape("line", x - 36, y, x + 36, y, "blue");
+      }
+      for (const x of [483, 500, 517]) shape("ellipse", x - 7, 192, x + 7, 206, "blue", 2.5);
       label("Load", 324, 56, "start");
       label("Pin", 100, 239);
       label("Roller", 500, 239);
     }
   }]
 ]);
+
+function boardShapePath(kind, x, y, endX, endY) {
+  const segment = "M" + x + " " + y + "L" + endX + " " + endY;
+  switch (kind) {
+    case "line": return segment;
+    case "rectangle": return "M" + x + " " + y + "H" + endX + "V" + endY + "H" + x + "Z";
+    case "triangle": return "M" + (x + endX) / 2 + " " + y + "L" + x + " " + endY + "H" + endX + "Z";
+    case "ellipse": {
+      const rx = (endX - x) / 2, ry = (endY - y) / 2;
+      const arc = "a" + rx + " " + ry + " 0 1 0 ";
+      return "M" + x + " " + (y + ry) + arc + (2 * rx) + " 0" + arc + (-2 * rx) + " 0Z";
+    }
+    case "arrow": {
+      const len = Math.hypot(endX - x, endY - y);
+      const dx = (endX - x) / len, dy = (endY - y) / len;
+      const wing = side => [endX - 16 * dx + side * dy, endY - 16 * dy - side * dx].join(" ");
+      return segment + "M" + wing(-10) + "L" + endX + " " + endY + "L" + wing(10);
+    }
+    default: throw new Error("Unknown diagram shape");
+  }
+}
 
 function makeBoardGuide(board, key) {
   const diagram = boardDiagrams.get(key);
@@ -65,7 +90,8 @@ function makeBoardGuide(board, key) {
     group.append(element);
     return element;
   };
-  function path(d, ink = "paper", size = 4, opacity = 1) {
+  function shape(kind, x, y, endX, endY, ink = "paper", size = 4, opacity = 1) {
+    const d = boardShapePath(kind, x, y, endX, endY);
     add("path", {d, fill:"none", "data-ink":ink, "stroke-width":size,
       "stroke-linecap":"round", "stroke-linejoin":"round", opacity});
   }
@@ -73,7 +99,7 @@ function makeBoardGuide(board, key) {
     add("text", {x, y, "font-size":22, "font-family":"system-ui, sans-serif",
       "font-weight":550, "text-anchor":anchor}).textContent = text;
   }
-  diagram.draw({path, label});
+  diagram.draw({shape, label});
   return group;
 }
 
@@ -282,8 +308,7 @@ function createInlineBoard(saved = [], redoStack = []) {
   return board;
 }
 
-// Include the diagram and ink, without the cursor or editing controls.
-// so the drawing stays legible in a light or dark Markdown viewer.
+// Copy the paper, diagram and ink without the pointer or editing controls.
 function exportInlineBoard(board) {
   const surface = board.querySelector(".board-surface");
   const svg = document.createElementNS(surface.namespaceURI, "svg");
