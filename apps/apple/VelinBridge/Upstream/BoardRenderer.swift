@@ -29,10 +29,21 @@ enum BoardRenderer {
     }
 
     static func visibleColor(_ color: InkColor, board: Board) -> NSColor {
-        if (board.background == .blueprint || board.background == .dark) && color == .graphite {
-            return NSColor(srgbRed: 0.91, green: 0.96, blue: 1, alpha: color.a)
+        // Match the swatches, wet ink, saved strokes and PNG. Stored colours
+        // stay portable when someone later changes the paper in Velin.
+        guard board.background == .blueprint || board.background == .dark else { return color.ns }
+        func light(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> NSColor {
+            NSColor(srgbRed: red / 255, green: green / 255, blue: blue / 255, alpha: color.a)
         }
-        return color.ns
+        switch color {
+        case .graphite: return light(232, 245, 255)
+        case .blue: return light(130, 188, 255)
+        case .teal: return light(74, 231, 205)
+        case .red: return light(255, 137, 133)
+        case .amber: return light(255, 202, 99)
+        case .violet: return light(196, 156, 255)
+        default: return color.ns
+        }
     }
 
     private static func drawBackground(_ board: Board, context: CGContext) {

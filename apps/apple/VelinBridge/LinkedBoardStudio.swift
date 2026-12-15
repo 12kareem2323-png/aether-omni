@@ -48,6 +48,7 @@ struct LinkedViewport: Equatable {
 /// Additive insertion and one history checkpoint keep students' own ink intact.
 enum BoardStencil: String, CaseIterable, Identifiable {
     case map = "Mind map", axes = "Graph axes", sequence = "Process flow", compare = "Compare two ideas"
+    case forces = "Forces", results = "Results table", timeline = "Timeline", wave = "Sine wave"
     var id: Self { self }
     var symbol: String {
         switch self {
@@ -55,6 +56,10 @@ enum BoardStencil: String, CaseIterable, Identifiable {
         case .axes: return "chart.xyaxis.line"
         case .sequence: return "arrow.right.square"
         case .compare: return "rectangle.split.2x1"
+        case .forces: return "arrow.up.and.down.and.arrow.left.and.right"
+        case .results: return "tablecells"
+        case .timeline: return "timeline.selection"
+        case .wave: return "waveform.path"
         }
     }
 
@@ -105,6 +110,46 @@ enum BoardStencil: String, CaseIterable, Identifiable {
         case .compare:
             path(.ellipse, -370, -185, 60, 185, .blue, 5)
             path(.ellipse, -60, -185, 370, 185, .teal, 5)
+        case .forces:
+            path(.rectangle, -74, -46, 74, 46, .graphite)
+            path(.arrow, 0, -52, 0, -184, .teal, 6)
+            path(.arrow, 0, 52, 0, 184, .red, 6)
+            path(.arrow, -80, 0, -310, 0, .violet, 6)
+            path(.arrow, 80, 0, 310, 0, .blue, 6)
+            label("Support", 18, -158)
+            label("Weight", 18, 122)
+            label("Drag", -225, -44)
+            label("Push", 163, -44)
+        case .results:
+            path(.rectangle, -380, -182, 380, 182, .graphite)
+            for x in [-262.0, 0, 256] { path(.line, x, -182, x, 182, .teal, 3) }
+            for y in [-118.0, -43, 32, 107] { path(.line, -380, y, 380, y, y == -118 ? .blue : .teal, 3) }
+            label("Trial", -350, -162)
+            label("Input", -176, -162)
+            label("Output", 82, -162)
+            label("Unit", 290, -162)
+            for i in 1...4 { label(String(i), -330, Double(i) * 75 - 172) }
+        case .timeline:
+            path(.arrow, -390, 0, 390, 0)
+            for (i, colour) in [InkColor.blue, .teal, .amber, .violet].enumerated() {
+                let x = -300.0 + 200 * Double(i)
+                let sign = i.isMultiple(of: 2) ? -1.0 : 1.0
+                path(.line, x, 0, x, sign * 66, colour, 5)
+                path(.ellipse, x-11, -11, x+11, 11, colour, 7)
+                path(.rectangle, x-89, sign * 127 - 58, x+89, sign * 127 + 58, colour, 4)
+            }
+        case .wave:
+            path(.arrow, -385, 0, 390, 0)
+            path(.arrow, -340, 182, -340, -182)
+            for y in [-127.0, 127] {
+                path(.line, -340, y, 340, y, .teal, 2)
+                result[result.count - 1].dash = "Dashed"
+            }
+            let points = (0...200).map { step -> InkPoint in
+                let t = Double(step) / 200
+                return point(-340 + 680 * t, -127 * sin(4 * .pi * t))
+            }
+            result.append(DrawingElement(kind: .stroke, points: points, color: .blue, width: 7 * factor))
         }
         return result
     }

@@ -13,6 +13,7 @@ struct PageFinder: View {
   let query: String
   let compact: Bool
   @Binding var selected: Int
+  var excluding: URL? = nil
   let activate: (NoteFile) -> Void
   @State private var found: [NoteFile] = []
   @State private var displayedKey: PageSearchKey?
@@ -30,7 +31,9 @@ struct PageFinder: View {
           activate(page)
         } label: {
           HStack(spacing: 11) {
-            Image(systemName: session.vaultStyle.look.icon("doc.text")).foregroundStyle(session.vaultStyle.effectiveAccent)
+            EmblemMark(icon: session.emblems[page.url], fallback: session.vaultStyle.look.icon("doc.text"),
+                       look: session.vaultStyle.look)
+              .frame(width: 22).foregroundStyle(session.vaultStyle.effectiveAccent)
             VStack(alignment: .leading, spacing: 2) {
               Text(page.title).font(.body.weight(.medium)).lineLimit(1)
               Text(session.relativePath(page))
@@ -58,9 +61,10 @@ struct PageFinder: View {
     .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
     .task(id: key) {
       let request = key
-      let results = await session.matchPages(query, limit: compact ? 4 : 7)
+      let limit: UInt32 = compact ? 4 : 7
+      let results = await session.matchPages(query, limit: limit + (excluding == nil ? 0 : 1))
       guard !Task.isCancelled, request == key else { return }
-      found = results
+      found = Array(results.lazy.filter { $0.url != excluding }.prefix(Int(limit)))
       displayedKey = request
       selected = 0
     }
@@ -68,7 +72,7 @@ struct PageFinder: View {
       selected = min(max(0, value), max(0, matches.count - 1))
     }
     .onReceive(session.pickPage) { picker in
-      guard picker == (compact ? .link : .switcher), matches.indices.contains(selected) else {
+      guard picker == (excluding != nil ? .phrase : compact ? .link : .switcher), matches.indices.contains(selected) else {
         return
       }
       activate(matches[selected])

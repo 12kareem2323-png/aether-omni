@@ -10,6 +10,7 @@ struct WorkspaceSettings: View {
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
   @AppStorage("AetherNotes.showRecents") private var recents = true
+  @AppStorage("AetherNotes.resumeTabs") private var resumeTabs = true
   @AppStorage("AetherNotes.showTabs") private var tabs = true
   @AppStorage("AetherNotes.showExcerpts") private var excerpts = true
   @AppStorage("AetherNotes.writingSuggestions") private var suggestions = true
@@ -48,6 +49,7 @@ struct WorkspaceSettings: View {
         Toggle("Quick Class and task widgets", isOn: $widgets)
         Toggle("Recent notes in the sidebar", isOn: $recents)
         Toggle("Open note tabs above the page", isOn: $tabs)
+        Toggle("Return to my place when switching tabs", isOn: $resumeTabs)
         Toggle("Text previews in note lists and cards", isOn: $excerpts)
       }
     }.formStyle(.grouped)

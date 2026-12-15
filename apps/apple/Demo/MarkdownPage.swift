@@ -8,6 +8,8 @@ struct MarkdownPage: View {
   let typeface: PageTypeface
   let wide: Bool
   @State private var active: Int?
+  @State private var viewport = NoteViewport()
+  @AppStorage("AetherNotes.resumeTabs") private var resumeTabs = true
   @State private var draft = ""
   @State private var activeCode = false
   private var line: WritingLine { WritingLine(draft, code: activeCode) }
@@ -40,8 +42,12 @@ struct MarkdownPage: View {
   @State private var wordRequest: WordRequest?
   @State private var words: WritingSuggestion?
   @State private var highlightedBlock: Int?
+  @State private var findRequest: UUID?
+  @State private var findQuery = ""
+  @State private var found: NoteFindQuery.Match?
   @State private var recap: RecapResult?
   @State private var showBacklinks = false
+  @State private var linkPhrase: LinkPhrase?
   private struct InsertRequest: Identifiable {
     let id = UUID()
     let anchor: BlockDestination
@@ -59,13 +65,22 @@ struct MarkdownPage: View {
     ScrollViewReader { scroll in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: session.vaultStyle.spacing.points) {
+          if !session.writingFocus, let picture = session.covers.art(for: note) {
+            Button { session.coverTarget = EmblemTarget(id: note, folder: false) } label: {
+              CoverBand(picture: picture)
+                .frame(height: 126).clipShape(session.vaultStyle.look.tile(16))
+                .overlay { session.vaultStyle.look.tile(16).strokeBorder(ink.opacity(0.09)) }
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain).padding(.bottom, 8)
+              .accessibilityLabel("Change cover, \(picture.title)").help("Change or remove the cover")
+          }
           ForEach(blocks) { block in
             if let query = queries[block.id] {
               VaultQueryResults(session: session, query: query)
             }
             blockRow(block, showPrompt: block.id == firstEmpty)
               .background {
-                if highlightedBlock == block.id {
+                if highlightedBlock == block.id || found?.block == block.id {
                   RoundedRectangle(cornerRadius: 8).fill(session.vaultStyle.effectiveAccent.opacity(0.2)).padding(-4)
                     .transition(.opacity).allowsHitTesting(false)
                 }
@@ -102,52 +117,19 @@ struct MarkdownPage: View {
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
       }
-      .modifier(InlineBlockMoves(session: session, note: note, appearance: $blockMotion) { kind, offset in
+      .modifier(InlineBlockMoves(session: session, note: note, appearance: $blockMotion, viewport: viewport) { kind, offset in
         insert(kind, droppingAt: offset)
       })
       .safeAreaInset(edge: .top, spacing: 0) {
-        HStack {
-          ViewThatFits(in: .horizontal) {
-            pageHeader
-            pageIcon
-          }
-          writingControls
-          if active != nil && selection.length > 0 && !isComposing {
-            Button {
-              if let request = TutorRequest.selection(selection, in: visibleDraft) { session.tutorRequest = request }
-            } label: {
-              ViewThatFits(in: .horizontal) {
-                Label("Explain", systemImage: session.vaultStyle.look.icon("sparkles")).fixedSize()
-                Image(systemName: session.vaultStyle.look.icon("sparkles"))
-              }
-            }.buttonStyle(StudioActionStyle(prominent: true, small: true))
-              .accessibilityLabel("Explain selection").help("Explain only the selected words on this Mac (⇧⌘J)")
-              .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.94)))
-          }
-          Spacer(minLength: 8)
-          if !headings.isEmpty {
-            Menu {
-              ForEach(headings) { heading in
-                Button(
-                  String(
-                    heading.source.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces))
-                ) {
-                  withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-                    scroll.scrollTo(heading.id, anchor: .top)
-                  }
-                }
-              }
-            } label: { Label("Outline", systemImage: "list.bullet.indent").labelStyle(.iconOnly) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel("Outline").help("Jump to a heading")
-          }
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: 5) { DocumentStatus(session: session, note: note) }
-            Image(systemName: session.isDirty ? "pencil.circle" : "checkmark.circle")
-              .accessibilityLabel(session.isDirty ? "Unsaved edits" : "Saved locally")
+        Group {
+          if let ticket = findRequest {
+            NoteFindStrip(session: session, query: $findQuery, request: ticket, hit: $found,
+                          select: selectMatch, close: closeFind)
+              .transition(reduceMotion ? .identity : .opacity)
+          } else {
+            writingBar(headings: headings, scroll: scroll)
           }
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.1), value: selection.length > 0)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .workspaceGlass(radius: 14)
         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -173,6 +155,19 @@ struct MarkdownPage: View {
       }
       // Wait until AppKit restores the parent window before creating a new
       // first responder. The dismissing sheet otherwise steals the caret.
+      .sheet(item: $linkPhrase) { request in
+        PhraseLinkPicker(session: session, note: note, request: request) { target in
+          guard session.note == note, active == request.offset, !activeCode, !isComposing,
+                let vault = session.vault, let current = session.indexedNote(target.url) else { return false }
+          let index = WikiLinkIndex(vault: vault, notes: session.catalog.notes)
+          guard let edit = request.linking(to: current, from: note, in: index, current: draft,
+                                           revision: session.textRevision) else { return false }
+          updateDraft(edit.source, action: "Link Selected Words")
+          guard draft.utf8.elementsEqual(edit.source.utf8) else { return false }
+          setCaret(edit.selection)
+          return true
+        }
+      }
       .sheet(item: $deferredInsert, onDismiss: finishInsert) { request in
         if request.kind == .illustration || request.kind == .diagram {
           StudyVisualSheet(session: session, note: note,
@@ -183,6 +178,11 @@ struct MarkdownPage: View {
       }
       .onAppear {
         session.pageEdits.connect(undo)
+        viewport.owner = note
+        session.activeViewport = viewport
+        viewport.enabled = resumeTabs
+        let resume = session.resumeTab == note
+        if resume { session.resumeTab = nil }
         if session.firstClassNote == note,
           let header = blocks.firstIndex(where: { $0.source == "## Key ideas" }),
           let body = blocks.dropFirst(header + 1).first(where: { $0.source.isEmpty }) {
@@ -193,9 +193,26 @@ struct MarkdownPage: View {
           namingTitle = title.id
           draft = title.source
           active = title.id
+        } else if resume && resumeTabs, session.anchor == nil, session.searchReveal == nil,
+                  let stop = session.tabStops[note], let row = stop.locate(in: page) {
+          if let caret = stop.caret {
+            edit(row, selected: NSRange(location: caret, length: 0))
+            hideSuggestions = true
+          }
+          scroll.scrollTo(row.id, anchor: stop.caret == nil ? .top : .center)
         }
       }
-      .onDisappear { session.hasActiveParagraph = false }
+      .onChange(of: resumeTabs) { _, enable in viewport.enabled = enable }
+      .onChange(of: isComposing) { _, _ in captureSelection() }
+      .onChange(of: findRequest) { _, _ in captureSelection() }
+      .onDisappear {
+        if session.note == note {
+          session.hasActiveParagraph = false
+          session.activeEmphasis = []
+        }
+      }
+      .onChange(of: selection) { _, _ in refreshEmphasis() }
+      .onChange(of: session.textRevision) { _, _ in refreshEmphasis() }
       .environment(\.openURL, OpenURLAction { url in open(url) })
       .background { RecapPreparation(session: session, note: note, output: $recap) }
       .task(id: session.recapRequest) {
@@ -223,6 +240,12 @@ struct MarkdownPage: View {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { highlightedBlock = nil }
         session.searchReveal = nil
       }
+      .onChange(of: found) { _, hit in
+        guard let hit, hit.revision == session.textRevision else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.18)) {
+          scroll.scrollTo(hit.block, anchor: .center)
+        }
+      }
       .onChange(of: session.anchor, initial: true) { _, anchor in
         guard let anchor else { return }
         if let block = blocks.first(where: {
@@ -244,14 +267,123 @@ struct MarkdownPage: View {
         draft = ""
       }
       .onChange(of: active) { _, id in
+        guard session.note == note else { return }
         if namingTitle != id { namingTitle = nil }
         session.editingLineOffset = id
         session.hasActiveParagraph = id != nil
+        refreshEmphasis()
         if let id { scroll.scrollTo(id, anchor: nil) }
         else { focusedBlock = nil }
         isComposing = false
       }
     }
+  }
+
+  private func writingBar(headings: [MarkdownBlock], scroll: ScrollViewProxy) -> some View {
+    HStack {
+      let selecting = active != nil && selection.length > 0 && !isComposing && !activeCode && !voice.busy
+      if selecting {
+        FormatActions(compact: true, active: session.activeEmphasis) { handle(.inline($0)) }
+          .transition(reduceMotion ? .identity : .opacity)
+      } else {
+        ViewThatFits(in: .horizontal) {
+          pageHeader
+          pageIcon
+        }
+        writingControls
+      }
+      if selecting {
+        Button {
+          if let active {
+            linkPhrase = LinkPhrase(source: draft, selection: selectedRange, offset: active,
+                                    revision: session.textRevision)
+            if linkPhrase == nil {
+              session.error = "Select plain words outside links or code and try again."
+            }
+          }
+        } label: {
+          Image(systemName: "link").frame(width: 25, height: 21).contentShape(Rectangle())
+        }.buttonStyle(InsertTileStyle())
+          .keyboardShortcut("l", modifiers: .command)
+          .accessibilityLabel("Link selected words").help("Keep these words and link to another note (⌘L)")
+        Button {
+          if let request = TutorRequest.selection(selection, in: visibleDraft) { session.tutorRequest = request }
+        } label: {
+          ViewThatFits(in: .horizontal) {
+            Label("Explain", systemImage: session.vaultStyle.look.icon("sparkles")).fixedSize()
+            Image(systemName: session.vaultStyle.look.icon("sparkles"))
+          }
+        }.buttonStyle(StudioActionStyle(prominent: true, small: true))
+          .accessibilityLabel("Explain selection").help("Explain only the selected words on this Mac (⇧⌘J)")
+          .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.94)))
+      }
+      Spacer(minLength: 8)
+      if selecting {
+        Button("Clear selection", systemImage: "xmark.circle.fill") {
+          setCaret(NSRange(location: NSMaxRange(selectedRange), length: 0))
+        }.buttonStyle(.plain).foregroundStyle(.secondary).labelStyle(.iconOnly).help("Clear selection")
+      } else if !headings.isEmpty {
+        Menu {
+          ForEach(headings) { heading in
+            Button(
+              String(
+                heading.source.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces))
+            ) {
+              withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                scroll.scrollTo(heading.id, anchor: .top)
+              }
+            }
+          }
+        } label: { Label("Outline", systemImage: "list.bullet.indent").labelStyle(.iconOnly) }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("Outline").help("Jump to a heading")
+      }
+      if !selecting {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 5) { DocumentStatus(session: session, note: note) }
+          Image(systemName: session.isDirty ? "pencil.circle" : "checkmark.circle")
+            .accessibilityLabel(session.isDirty ? "Unsaved edits" : "Saved locally")
+        }
+      }
+    }
+    .animation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.1), value: selection.length > 0)
+  }
+
+  private func closeFind() {
+    findRequest = nil
+    found = nil
+  }
+
+  private func selectMatch(_ hit: NoteFindQuery.Match) {
+    guard session.note == note, !isComposing,
+          let target = hit.inPage(session.pageSnapshot, revision: session.textRevision),
+          !target.isCode, target.generatedReference == nil, !target.source.hasPrefix("!["),
+          hit.range.location >= WritingLine(target.source).prefix.utf16.count else { return }
+    closeFind()
+    edit(target, selected: hit.range)
+    hideSuggestions = true
+  }
+
+  // Only a collapsed insertion point may be restored. Typing on return
+  // cannot overwrite text that happened to be selected in the old tab.
+  private func captureSelection() {
+    guard session.note == note else { return }
+    if let active, !isComposing, findRequest == nil, selection.location != NSNotFound,
+       NSMaxRange(selection) <= visibleDraft.utf16.count {
+      viewport.writing = (active, NSMaxRange(line.sourceRange(selection)))
+    } else {
+      viewport.writing = nil
+    }
+  }
+
+  private func refreshEmphasis() {
+    captureSelection()
+    guard session.note == note else { return }
+    var result: Set<InlineStyle> = []
+    if active != nil, !activeCode, !isComposing, selection.length > 0 || draft.utf16.count <= 2048 {
+      result = FormattingSpan(draft, selection: line.sourceRange(selection))?.active ?? []
+    }
+    if session.activeEmphasis != result { session.activeEmphasis = result }
   }
 
   private var pageHeader: some View {
@@ -283,6 +415,8 @@ struct MarkdownPage: View {
           Button(style.rawValue, systemImage: style.symbol) { handle(.inline(style)) }
         }.disabled(active == nil || activeCode)
         Divider()
+        Button("Find in This Note…", systemImage: "magnifyingglass") { handle(.findHere) }
+        EditCoverButton(session: session, note: note)
         Toggle("Writing suggestions", isOn: $writingSuggestions)
         Toggle("Check spelling", isOn: $spelling)
         Toggle("Correct spelling automatically", isOn: $autocorrect).disabled(!spelling)
@@ -353,7 +487,7 @@ struct MarkdownPage: View {
   }
 
   private func applyStyle(_ style: ParagraphStyle) {
-    guard active != nil && !activeCode else { put(style.prefix, editAfter: true); return }
+    guard !isComposing, active == nil || !activeCode else { return }
     namingTitle = nil
     handle(.format(style))
   }
@@ -368,7 +502,7 @@ struct MarkdownPage: View {
             setCaret(caret)
           }
           editor(for: block)
-        }.padding(.leading, 21).padding(.vertical, 2)
+        }.padding(.leading, 21 + line.margin).padding(.vertical, 2)
         if let preview {
           Button { accept(preview) } label: {
             HStack(spacing: 7) {
@@ -451,6 +585,7 @@ struct MarkdownPage: View {
             .onTapGesture { edit(block, mouse: NSEvent.mouseLocation) }
         }
       }
+      .padding(.leading, block.isCode ? 0 : WritingLine(block.source).margin)
       .onHover { inside in
         if inside { hovered = block.id } else if hovered == block.id { hovered = nil }
       }
@@ -663,8 +798,12 @@ struct MarkdownPage: View {
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
     } else if line == "***" || line == "---" {
       Divider().padding(.vertical, 7)
-    } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
-      inline("•  " + line.dropFirst(2))
+    } else if WritingLine(line).isListItem {
+      let item = WritingLine(line)
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        markerView(item, source: line) { _ in }
+        inline(item.content(of: line))
+      }
     } else {
       inline(line)
     }
@@ -822,27 +961,40 @@ struct MarkdownPage: View {
 
   private func handle(_ action: StudioCommand) {
     switch action {
+    case .nesting(let indent):
+      guard let active, session.note == note, !activeCode, !isComposing,
+            session.pageSnapshot.row(at: active)?.source.utf8.elementsEqual(draft.utf8) == true else { return }
+      guard let change = ListOutline.adjust(session.text, at: active, indent: indent) else {
+        session.error = indent ? "Start a second list item before indenting. Keep code examples outside the item." :
+          "This item can’t move further left."
+        return
+      }
+      let previous = selectedRange
+      session.changeStructure(change.text, undo: undo, action: indent ? "Indent List" : "Outdent List")
+      draft = change.line
+      setCaret(NSRange(location: max(0, previous.location + change.delta), length: previous.length))
+      hideSuggestions = true
+    case .findHere:
+      guard !isComposing else { return }
+      if findRequest == nil, active != nil, selection.length > 0, selection.length < 256,
+         let range = Range(selection, in: visibleDraft) {
+        findQuery = String(visibleDraft[range])
+      }
+      findRequest = UUID()
     case .insert(let kind): insert(kind)
     case .markup(let value): put(value, editAfter: false)
     case .format(let style):
       guard active != nil else { put(style.prefix, editAfter: true); return }
+      guard !activeCode, !isComposing,
+            let change = style.applying(to: draft, selection: selectedRange) else { return }
       namingTitle = nil
-      updateDraft(style.prefix + visibleDraft)
-      setCaret(NSRange(location: draft.utf16.count, length: 0))
+      if draft != change.source { updateDraft(change.source, action: "Change Paragraph Style") }
+      if draft == change.source { setCaret(change.selection) }
     case .inline(let style):
-      guard active != nil else { return }
-      let original = draft as NSString
-      var range = selectedRange
-      if range.length == 0 { range = line.sourceRange(NSRange(location: 0, length: visibleDraft.utf16.count)) }
-      let selected = original.substring(with: range)
-      let marker = style.marker
-      let wrapped = selected.hasPrefix(marker) && selected.hasSuffix(marker)
-        && selected.count >= 2 * marker.count
-      let value = wrapped ? String(selected.dropFirst(marker.count).dropLast(marker.count))
-        : marker + selected + marker
-      updateDraft(original.replacingCharacters(in: range, with: value))
-      setCaret(NSRange(location: range.location + (wrapped ? 0 : marker.utf16.count),
-                      length: wrapped ? value.utf16.count : selected.utf16.count))
+      guard active != nil, !activeCode, !isComposing,
+            let change = style.toggling(in: draft, selection: selectedRange) else { return }
+      updateDraft(change.source, action: style.rawValue)
+      if draft == change.source { setCaret(change.selection) }
     case .attach: insert(.file)
     case .linkBoard: insert(.importBoard)
     }

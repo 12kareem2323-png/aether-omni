@@ -33,6 +33,7 @@ struct LinkedBoardDock: View {
     @State private var colours: [PenKind: InkColor] = [:]
     @State private var lastPen = PenKind.technical
     @State private var customColour = false
+    @State private var showDiagrams = false
 
     private var camera: LinkedViewport { .init(zoom: session.zoom, origin: session.cameraOffset) }
     private var hasSelection: Bool { !session.selectedIDs.isEmpty }
@@ -166,12 +167,15 @@ struct LinkedBoardDock: View {
     }
 
     private var stencilMenu: some View {
-        Menu {
-            ForEach(BoardStencil.allCases) { stencil in
-                Button(stencil.rawValue, systemImage: stencil.symbol) { stencil.insert(into: session, viewport: size) }
+        button("Insert diagram", "square.grid.2x2", selected: showDiagrams) {
+            showDiagrams = true
+        }
+        .popover(isPresented: $showDiagrams, arrowEdge: .bottom) {
+            DiagramGallery(paper: session.board.background) { stencil in
+                showDiagrams = false
+                stencil.insert(into: session, viewport: size)
             }
-        } label: { Image(systemName: "square.grid.2x2").frame(width: 23, height: 25) }
-            .fixedSize().accessibilityLabel("Insert diagram").help("Add graph axes, a mind map, a process flow or comparison circles")
+        }
     }
 
     @ViewBuilder private func choices(full: Bool) -> some View {
@@ -196,7 +200,7 @@ struct LinkedBoardDock: View {
                             Button {
                                 setColour(swatch)
                             } label: {
-                                Circle().fill(swatch.swift).frame(width: 15, height: 15)
+                                Circle().fill(Color(nsColor: BoardRenderer.visibleColor(swatch, board: session.board))).frame(width: 15, height: 15)
                                     .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.5) }
                                     .frame(width: 21, height: 24)
                                     .overlay {
@@ -215,7 +219,7 @@ struct LinkedBoardDock: View {
                     Button("Custom colour…") { customColour = true }
                 } label: {
                     Image(systemName: full ? "paintpalette" : "circle.fill")
-                        .foregroundStyle(full ? Color.primary : session.color.swift).frame(width: 21, height: 25)
+                        .foregroundStyle(full ? Color.primary : Color(nsColor: BoardRenderer.visibleColor(session.color, board: session.board))).frame(width: 21, height: 25)
                 }.fixedSize().accessibilityLabel("Ink colour").help("Ink colour")
                     .popover(isPresented: $customColour) {
                         ColorPicker("Custom colour", selection: Binding(get: { session.color.swift }, set: { value in

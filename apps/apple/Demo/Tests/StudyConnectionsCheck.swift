@@ -36,6 +36,12 @@ import Foundation
       body: "Photosynthesis allows vegetation to produce sugar using light from the sun.",
       in: vault, notes: [unrelated])
     precondition(classroom.isEmpty, "A classroom label alone is insufficient evidence of shared ideas")
+    let idea = IdeaMatch(page: tool, source: "Acceleration depends on force and mass.",
+      evidence: tool.summary, similarity: 0.75)
+    let related = KnowledgeConnections.matches(for: current, title: "Mechanics",
+      body: idea.source, in: vault, notes: [tool,unrelated], ideas: [idea])
+    precondition(related.count == 1 && related.first?.id == tool.url)
+    precondition(related.first?.idea?.evidence == tool.summary && related.first?.isIdea == true)
     let hub = (1...18).map { NoteFile(url: vault.appendingPathComponent("Page \($0).md"),
       title: "Page \($0)", summary: "", modified: .now, wikiLinks: []) }
     let many = hub.map { "> Same idea · [[\($0.title)]]" }.joined(separator: "\n\n")

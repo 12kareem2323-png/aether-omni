@@ -335,6 +335,15 @@ final class DrawingSession: ObservableObject {
     }
     init(board: Board, storesPreferences: Bool = true) { self.board = board; self.storesPreferences = storesPreferences; loadBrushSettings() }
     func loadBrushSettings() {
+        // Linked boards commonly fit at 30–45%. Give a new pen a readable
+        // width at that size without rewriting existing strokes or preferences.
+        if !storesPreferences {
+            var settings = BrushSettings.defaults(for: pen)
+            if pen == .technical { settings.minWidth = 4; settings.maxWidth = 4 }
+            brushSettings = settings
+            color = pen == .highlighter ? .amber : .graphite
+            return
+        }
         if let data = UserDefaults.standard.data(forKey: "engineeringboard.brush.\(pen.rawValue)"),
            let saved = try? JSONDecoder().decode(BrushSettings.self, from: data),
            saved.minWidth.isFinite, saved.maxWidth.isFinite, saved.opacity.isFinite,

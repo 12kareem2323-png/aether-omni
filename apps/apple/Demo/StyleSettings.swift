@@ -14,9 +14,16 @@ struct VaultStyle: Codable, Equatable, Sendable {
   var measure: Measure = .normal
   var spacing: Spacing = .normal
   var theme: NoteTheme?
+  // Optional for existing vaults saved before font overrides.
+  var face: PageTypeface?
+  var readingFace: PageTypeface {
+    if let face, face != .vault { return face }
+    return theme?.typeface ?? .system
+  }
 
   mutating func choose(_ preset: NoteTheme) {
     theme = preset
+    face = nil
     accent = .system
     measure = preset.design.measure
     spacing = preset.design.spacing

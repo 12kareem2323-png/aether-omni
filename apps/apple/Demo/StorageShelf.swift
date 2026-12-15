@@ -10,6 +10,8 @@ struct StorageShelf: View {
   @State private var transferring = false
   @State private var includeAssets = false
   @State private var pending: NotebookTransfer?
+  @State private var comparison: NotebookComparison?
+  @State private var combining = false
   @State private var location: URL?
   @State private var previousPath: String?
   @State private var busy = false
@@ -49,6 +51,8 @@ struct StorageShelf: View {
               Button("Show copy in Finder") { NSWorkspace.shared.activateFileViewerSelecting([copied]) }
               Button("Open copy") { open(copied) }.buttonStyle(StudioActionStyle(prominent: true, small: true))
             }
+          } else if let comparison {
+            reviewChanges(comparison)
           } else if let pending, let location {
             review(pending, directory: location)
           } else {
@@ -126,7 +130,7 @@ struct StorageShelf: View {
       if busy {
         HStack {
           ProgressView().controlSize(.small)
-          Text(pending == nil ? "Checking files…" : "Copying files…")
+          Text(combining ? "Checking notes…" : pending == nil ? "Checking files…" : "Copying files…")
           Spacer()
           Button("Cancel") { operation?.cancel() }
         }
@@ -207,11 +211,99 @@ struct StorageShelf: View {
     }
     HStack {
       Button("Back") { pending = nil; location = nil; problem = "" }
+      if !transferring, let source = session.vault, source.path != directory.path {
+        Button("Compare notes…") { compare(source, directory) }
+          .help("Look for different Markdown files without changing either notebook.")
+      }
       Spacer()
       Button(transferring ? "Copy to new folder" : "Link and open") {
         if transferring { copy(transfer, to: directory) } else { open(directory) }
       }.buttonStyle(StudioActionStyle(prominent: true))
     }.disabled(busy)
+  }
+
+  @ViewBuilder private func reviewChanges(_ plan: NotebookComparison) -> some View {
+    Label("Compare notes", systemImage: "doc.on.doc").font(.headline).foregroundStyle(look.accent)
+    Text("Here is \(plan.here.source.path)\nOther is \(plan.there.source.path)")
+      .font(.callout).textSelection(.enabled)
+    Text("\(plan.unchanged) identical · \(plan.changes.count) different")
+      .font(.headline)
+    if !plan.changes.isEmpty {
+      Text("The combined folder will keep \(plan.total) notes. When two versions differ, the second file gets “(other)” in its name. Both originals stay where they are.")
+      Label("Only Markdown files are copied. Images, boards and recordings stay behind. Check links in the new folder.", systemImage: "paperclip")
+        .font(.callout).foregroundStyle(.secondary)
+      Text("A synced destination can upload these notes.").font(.callout)
+    }
+    HStack {
+      Button("Back") { comparison = nil; problem = "" }
+      Spacer()
+      if !plan.changes.isEmpty {
+        Button("Save combined copy…") { saveCombined(plan) }.buttonStyle(StudioActionStyle(prominent: true))
+      }
+    }.disabled(busy)
+    LazyVStack(alignment: .leading, spacing: 9) {
+      ForEach(plan.changes) { change in
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Text(change.difference.rawValue)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(change.alternate == nil ? look.ink : look.accent)
+            .frame(width: 92, alignment: .leading)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: change.path)
+            if let alternate = change.alternate {
+              Label(alternate, systemImage: "arrow.turn.down.right").font(.callout).foregroundStyle(.secondary)
+            }
+          }.textSelection(.enabled)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        Divider()
+      }
+    }
+  }
+
+  private func compare(_ here: URL, _ other: URL) {
+    guard !busy, canSwitch, session.save() else { problem = session.error ?? StorageIssue.busy.localizedDescription; return }
+    problem = ""; busy = true; combining = true
+    operation = Task {
+      defer { busy = false; combining = false }
+      let task = Task.detached(priority: .userInitiated) { try NotebookComparison(here, with: other) }
+      do {
+        let plan = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        try Task.checkCancellation()
+        comparison = plan
+      } catch is CancellationError { }
+      catch { problem = error.localizedDescription }
+    }
+  }
+
+  private func saveCombined(_ plan: NotebookComparison) {
+    guard !busy, canSwitch, session.vault == plan.here.source, session.save() else {
+      problem = session.error ?? StorageIssue.busy.localizedDescription
+      return
+    }
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.canCreateDirectories = true
+    panel.allowsMultipleSelection = false
+    panel.prompt = "Save combined copy"
+    panel.message = "Choose a location outside both notebooks. A new folder will be created."
+    guard panel.runModal() == .OK, let folder = panel.url else { return }
+    problem = ""; busy = true
+    let locations = roots
+    operation = Task {
+      defer { busy = false }
+      let task = Task.detached(priority: .userInitiated) {
+        let destination = try NotebookTransfer.checkFolder(folder, locations: locations, destination: true)
+        return try plan.combine(in: destination)
+      }
+      do {
+        let url = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        justCopied = url
+        previousPath = nil
+        try remember(url)
+      } catch is CancellationError { }
+      catch { problem = error.localizedDescription }
+    }
   }
 
   private func choose(_ root: StorageProvider.Location?) {

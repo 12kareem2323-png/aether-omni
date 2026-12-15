@@ -33,6 +33,10 @@ struct PageSnapshot {
     line.unicodeScalars.contains(where: { !CharacterSet.whitespaces.contains($0) }) ? 1 : 0
   }
 
+  func row(at offset: Int) -> MarkdownBlock? {
+    index(at: offset).map { rows[$0] }
+  }
+
   private func index(at offset: Int) -> Int? {
     var lower = 0, upper = rows.count
     while lower < upper {

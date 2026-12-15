@@ -32,11 +32,15 @@ struct AetherNotesApp: App {
         Button("New Note", systemImage: "square.and.pencil") { session.newNote() }
           .keyboardShortcut("n")
           .disabled(session.vault == nil)
+        Button("Quick Add…", systemImage: "square.and.pencil") { session.showingQuickAdd = true }
+          .keyboardShortcut("a", modifiers: [.command, .option])
+          .disabled(session.catalog.notes.isEmpty)
         Button("Quick Class", systemImage: "graduationcap") { session.quickClass() }
           .keyboardShortcut("n", modifiers: [.command, .shift])
           .disabled(session.vault == nil)
       }
       CommandMenu("Vault Tools") {
+        Button("Obsidian plugin directory…", systemImage: "puzzlepiece.extension") { session.showingDirectory = true }
         Button("Linked Folders…", systemImage: "externaldrive.badge.icloud") { session.showingStorage = true }
         Divider()
         ForEach(VaultTool.allCases) { tool in
@@ -63,6 +67,11 @@ struct AetherNotesApp: App {
           .keyboardShortcut("k")
           .disabled(session.vault == nil)
       }
+      CommandGroup(after: .textEditing) {
+        Button("Find in This Note…", systemImage: "magnifyingglass") { session.pageCommands.send(.findHere) }
+          .keyboardShortcut("f")
+          .disabled(session.note == nil || session.isEditing)
+      }
       CommandGroup(after: .saveItem) {
         Button("Recently Deleted…", systemImage: "trash") { session.showingBin = true }
           .disabled(session.vault == nil)
@@ -83,6 +92,16 @@ struct AetherNotesApp: App {
         .disabled(session.note == nil)
       }
       CommandGroup(after: .toolbar) {
+        Button("Previous Note Tab") { session.cycleTab(-1) }
+          .keyboardShortcut(.tab, modifiers: [.control, .shift])
+          .disabled(session.note == nil || session.openPages.count < 2)
+        Button("Next Note Tab") { session.cycleTab(1) }
+          .keyboardShortcut(.tab, modifiers: .control)
+          .disabled(session.note == nil || session.openPages.count < 2)
+        Button("Reopen Closed Note") { session.reopenTab() }
+          .keyboardShortcut("t", modifiers: [.shift, .command])
+          .disabled(session.closedPages.isEmpty)
+        Divider()
         Button("Go Back") { session.travel(-1) }.keyboardShortcut("[")
           .disabled(session.historyDestination(-1) == nil)
         Button("Go Forward") { session.travel(1) }.keyboardShortcut("]")
@@ -164,7 +183,7 @@ private struct NotesWorkspace: View {
       if session.note == nil {
         LibraryBrowser(session: session)
           .modifier(PageArrival(folder: true)).id(session.folder ?? session.vault)
-          .searchable(text: $session.search, placement: .toolbar, prompt: "Find a note or ask a question")
+          .searchable(text: $session.search, placement: .toolbar, prompt: "Find a note or ask")
           .onSubmit(of: .search) {
             let query = session.search.trimmingCharacters(in: .whitespacesAndNewlines)
             if !query.isEmpty { session.showVaultSearch(query, ask: query.hasSuffix("?")) }
@@ -222,13 +241,18 @@ private struct NotesWorkspace: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { session.reviewExternalChanges() }
     }
+    .sheet(item: $session.coverTarget) { target in
+      CoverChooser(session: session, target: target).environment(\.noteTheme, session.vaultStyle.theme)
+    }
     .sheet(item: $session.emblemTarget) { target in
       EmblemPicker(session: session, target: target).environment(\.noteTheme, session.vaultStyle.theme)
     }
     .sheet(isPresented: $session.showingChatStudy) {
       ChatGPTStudySheet(session: session).environment(\.noteTheme, session.vaultStyle.theme)
     }
+    .sheet(isPresented: $session.showingDirectory) { PluginDirectory(note: session.note) }
     .sheet(isPresented: $session.showingStorage) { StorageShelf(session: session) }
+    .sheet(isPresented: $session.showingQuickAdd) { QuickAddSheet(session: session, history: documentUndo) }
     .sheet(isPresented: $session.showingTasks) { VaultTasks(session: session) }
     .sheet(isPresented: $session.showingBin) { RecentlyDeletedView(session: session) }
     .sheet(item: $session.tutorRequest) { request in
@@ -314,6 +338,7 @@ private struct NotesWorkspace: View {
             }.help("Insert, Format, Style and Info (⌥⌘I)")
           }
           Menu("Page actions", systemImage: "ellipsis.circle") {
+            SetHomeButton(session: session, page: note)
             ChangeEmblemButton(session: session, url: note)
             Button("Ask ChatGPT…", systemImage: WorkspaceCommand.chatStudy.symbol) { session.showingChatStudy = true }
             Button("Export Web Page…", systemImage: "square.and.arrow.up") { session.previewWebPage() }
@@ -393,6 +418,9 @@ private struct NotesWorkspace: View {
 
   private func perform(_ command: WorkspaceCommand) {
     switch command {
+    case .findHere: session.pageCommands.send(.findHere)
+    case .cover:
+      if let note = session.note { session.coverTarget = EmblemTarget(id: note, folder: false) }
     case .emblem:
       if let note = session.note { session.emblemTarget = EmblemTarget(id: note, folder: false) }
     case .chatStudy: session.showingChatStudy = true
@@ -412,6 +440,9 @@ private struct NotesWorkspace: View {
       style.choose(preset)
       session.setVaultStyle(style)
     case .newNote: session.newNote()
+    case .quickAdd: session.showingQuickAdd = true
+    case .goHome: if let home = session.homeNote { session.openLinkedPage(home) }
+    case .makeHome: if let page = session.note { session.setHome(page == session.homeNote ? nil : page) }
     case .quickClass: session.quickClass()
     case .recording: session.showingLecture = true
     case .exportPage: session.previewWebPage()
@@ -454,6 +485,13 @@ private struct NotesWorkspace: View {
             ToolLabel("Linked folders", systemImage: session.isLinked ? "checkmark.icloud.fill" : "icloud", tone: .teal)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Choose a Google Drive, OneDrive, iCloud Drive or Dropbox folder")
+          if let home = session.homeNote, let item = session.indexedNote(home) {
+            Button { session.openLinkedPage(home) } label: {
+              ToolLabel("\(item.title)", systemImage: "house.fill", tone: .theme)
+                .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Home note · " + session.relativePath(item))
+              .contextMenu { SetHomeButton(session: session, page: home) }
+          }
           if let vault = session.vault {
             ToolLabel("All Notes", systemImage: look.icon("books.vertical"), tone: .theme).tag(vault)
           }
@@ -506,7 +544,7 @@ private struct NotesWorkspace: View {
                 }
                   .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
               }.buttonStyle(.plain).help(session.relativePath(page))
-                .contextMenu { ChangeEmblemButton(session: session, url: page.url) }
+                .contextMenu { RecentNoteMenu(session: session, page: page) }
             }
           } header: { sidebarTitle("Recent Notes", look: look) }
         }

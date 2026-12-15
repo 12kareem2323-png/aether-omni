@@ -6,6 +6,14 @@ Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Cl
 
 | What you want to do | Where to go |
 |---|---|
+| Draw and carry on writing | Type `/whiteboard` on a blank line. Pick a pen or open the template gallery. Click below the canvas to continue. The drawing stays linked to the note. |
+| Capture something quickly | **⌥⌘A** opens Quick Add. Choose Log, Idea, Task or Question, check the destination path and press Return. **⌘Z** undoes the insertion. |
+| Link words in a sentence | Select a phrase, press **⌘L** and choose another page. The Markdown link preserves the selected words as its label. |
+| Find a phrase | **⌘F** searches within a note. **⌘G** and **⇧⌘G** move between matches. Use **⌘Return** to edit at a result. |
+| Work across tabs | **Control-Tab** and **Control-Shift-Tab** cycle through notes. **⇧⌘T** reopens the last closed tab. Aether restores your writing position when the paragraph is unchanged. |
+| Open a page at startup | On the page, press **⌘K** and select **Make Home Note**. Each notebook can have its own home page on this Mac. |
+| Change the look | Open **Style** or press **⌘K** and find Cover. Choose from eight illustrations. A folder can supply the default cover for its notes. Use **Format** to customise the text selection toolbar. |
+| Find a familiar tool | Choose **Vault Tools → Obsidian plugin directory**. The In Aether list explains which parts of 32 popular workflows you can use. **All 200** includes planned entries. [Scope and tests](../../../compatibility/obsidian/README.md) |
 | See the whole notebook | Choose **Vault Map → Brain** or **Network**. Use **Layers** to compare saved links and topic matches. Drag a dot in a small map. Select **1 hop** or **2 hops** to study one area. |
 | Link a storage provider | Open **Linked folders** and choose a folder that your provider keeps downloaded. **Copy this notebook** creates a separate copy. [Folder and account setup](../../../docs/Connections.md) |
 | Ask ChatGPT online | Open **Ask ChatGPT**, choose up to five notes, review the exact text and connect your own account. Save a reply in a separate draft. No account is required for local study. |

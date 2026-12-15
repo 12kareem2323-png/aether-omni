@@ -99,8 +99,22 @@ struct EmblemTarget: Identifiable, Equatable {
   let folder: Bool
 }
 
-struct EmblemLibrary: Sendable {
-  private(set) var entries: [String: PageEmblem] = [:]
+protocol LocalDecoration: Sendable, Codable, Equatable {
+  static var storageKey: String { get }
+  var isValid: Bool { get }
+}
+
+extension PageEmblem: LocalDecoration {
+  static let storageKey = "icons"
+  var isValid: Bool { emoji ? Self.validEmoji(value) : Self.symbols.contains { $0.icon.value == value } }
+}
+
+typealias EmblemLibrary = DecorationLibrary<PageEmblem>
+
+/// Key by the local vault and relative path. This remains usable in read-only
+/// notebooks and keeps both the notebook and provider folder free of UI files.
+struct DecorationLibrary<Value: LocalDecoration>: Sendable {
+  private(set) var entries: [String: Value] = [:]
   private let root: String
   private let key: String
   init(vault: URL? = nil, defaults: UserDefaults = .standard) {
@@ -109,11 +123,10 @@ struct EmblemLibrary: Sendable {
     // path exists, so its key would change during a move.
     root = (vault?.standardized.path ?? "") + "/"
     let digest = SHA256.hash(data: Data(root.utf8)).map { String(format: "%02x", $0) }.joined()
-    key = "AetherNotes.icons.v1." + digest
+    key = "AetherNotes." + Value.storageKey + ".v1." + digest
     if vault != nil, let raw = defaults.data(forKey: key),
-       let decoded = try? JSONDecoder().decode([String: PageEmblem].self, from: raw) {
-      let symbols = Set(PageEmblem.symbols.map(\.icon.value))
-      entries = decoded.filter { _, icon in icon.emoji ? PageEmblem.validEmoji(icon.value) : symbols.contains(icon.value) }
+       let decoded = try? JSONDecoder().decode([String: Value].self, from: raw) {
+      entries = decoded.filter { $0.value.isValid }
     }
   }
   private func relative(_ url: URL) -> String? {
@@ -122,12 +135,9 @@ struct EmblemLibrary: Sendable {
     guard path.hasPrefix(root), path.count > root.count else { return nil }
     return String(path.dropFirst(root.count))
   }
-  subscript(url: URL) -> PageEmblem? { relative(url).flatMap { entries[$0] } }
-  mutating func set(_ icon: PageEmblem?, for url: URL, defaults: UserDefaults = .standard) {
-    guard let path = relative(url), entries[path] != icon else { return }
-    if let icon {
-      guard icon.emoji ? PageEmblem.validEmoji(icon.value) : PageEmblem.symbols.contains(where: { $0.icon.value == icon.value }) else { return }
-    }
+  subscript(url: URL) -> Value? { relative(url).flatMap { entries[$0] } }
+  mutating func set(_ icon: Value?, for url: URL, defaults: UserDefaults = .standard) {
+    guard let path = relative(url), entries[path] != icon, icon?.isValid != false else { return }
     entries[path] = icon
     persist(defaults)
   }
@@ -168,6 +178,9 @@ struct ChangeEmblemButton: View {
   var body: some View {
     Button(folder ? "Change folder icon…" : "Change note icon…", systemImage: "face.smiling") {
       session.emblemTarget = EmblemTarget(id: url, folder: folder)
+    }
+    Button(folder ? "Folder cover…" : "Page cover…", systemImage: "photo.on.rectangle") {
+      session.coverTarget = EmblemTarget(id: url, folder: folder)
     }
   }
 }

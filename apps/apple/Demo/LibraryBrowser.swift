@@ -17,6 +17,21 @@ struct LibraryFolderBranch: Identifiable {
   }
 }
 
+/// Quantise resize events so the whole collection is not redrawn for
+/// every pixel during live resize. The number of cards still follows
+/// the available width through the standard adaptive SwiftUI layout.
+struct LibrarySize: Equatable {
+  let compact: Bool
+  let narrow: Bool
+  let folderColumns: Int
+  init(width: CGFloat = 900, height: CGFloat = 740) {
+    narrow = width < 494
+    compact = height < 600 || width < 690
+    let content = min(1170, width) - (compact ? 32 : 56)
+    folderColumns = max(1, Int((content + 11) / (compact ? 166 : 196)))
+  }
+}
+
 struct LibraryBrowser: View {
   enum Order: String, CaseIterable {
     case updated = "Last edited", title = "Title", links = "Most links", tasks = "Open tasks"
@@ -39,9 +54,12 @@ struct LibraryBrowser: View {
   @AppStorage("AetherNotes.showExcerpts") private var showExcerpts = true
   @AppStorage("AetherNotes.libraryCards") private var useCards = true
   @AppStorage("AetherNotes.libraryOrder") private var order = Order.updated
+  @AppStorage("AetherNotes.folderArtwork") private var showArtwork = true
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
   @State private var filter = Filter.all
-  @State private var foldersVisible = true
+  @State private var size = LibrarySize()
+  @State private var allFolders = false
+  @AppStorage("AetherNotes.libraryFoldersOpen") private var foldersVisible = true
   private var look: StudioLook { session.vaultStyle.look }
   private var tint: Color { session.vaultStyle.effectiveAccent }
 
@@ -80,7 +98,7 @@ struct LibraryBrowser: View {
     let notes = ordered(session.libraryNotes)
     let folders = session.libraryFolders
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 22) {
+      LazyVStack(alignment: .leading, spacing: size.compact ? 13 : 22) {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 14) { title; Spacer(); newNote }.fixedSize(horizontal: false, vertical: true)
           HStack(spacing: 10) { title; Spacer(minLength: 0); compactActions }
@@ -93,34 +111,27 @@ struct LibraryBrowser: View {
           }
           .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -5)))
         }
-        if widgets && session.search.isEmpty && filter == .all {
-          HomeShelf(session: session)
+        if widgets && session.search.isEmpty {
+          HomeShelf(session: session, layout: size)
         }
-        if session.search.isEmpty && !folders.isEmpty && filter == .all {
-          DisclosureGroup(isExpanded: $foldersVisible) {
-            if folders.count <= 3 {
-              ViewThatFits(in: .horizontal) {
-                HStack(spacing: 11) {
-                  ForEach(folders) { folder in folderButton(folder).frame(minWidth: 160) }
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], spacing: 9) {
-                  ForEach(folders) { folder in folderButton(folder) }
-                }
-              }.padding(.top, 8)
-            } else {
-              LazyVGrid(columns: [GridItem(.adaptive(minimum: 174), spacing: 12)], spacing: 10) {
-                ForEach(folders) { folder in folderButton(folder) }
-              }.padding(.top, 8)
-            }
-          } label: {
-            Text(session.folder == nil ? "Folders" : "Subfolders").font(.headline)
-              .accessibilityAddTraits(.isHeader)
-          }
+        if session.search.isEmpty && !folders.isEmpty {
+          folderGallery(folders)
         }
         VStack(alignment: .leading, spacing: 14) {
           ViewThatFits(in: .horizontal) {
-            HStack { heading(notes.count); Spacer(); layoutControls }
-            VStack(alignment: .leading, spacing: 12) { heading(notes.count); layoutControls }
+            HStack {
+              heading(notes.count)
+              Spacer(minLength: 14)
+              StudioTabs(items: Filter.allCases, selected: $filter, title: { $0.rawValue })
+                .frame(width: 374).accessibilityElement(children: .contain).accessibilityLabel("Filter notes")
+              Spacer(minLength: 14)
+              layoutControls
+            }
+            HStack { heading(notes.count); Spacer(); filterMenu; layoutControls }
+            VStack(alignment: .leading, spacing: 12) {
+              heading(notes.count)
+              HStack { filterMenu; Spacer(minLength: 6); layoutControls }
+            }
           }
           if notes.isEmpty {
             if session.isIndexing {
@@ -149,9 +160,43 @@ struct LibraryBrowser: View {
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.21), value: useCards)
       .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: showExcerpts)
       .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: widgets)
-      .padding(.horizontal, 28).padding(.vertical, 22).frame(maxWidth: 1170, alignment: .leading).frame(maxWidth: .infinity)
+      .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: showArtwork)
+      .padding(.horizontal, size.compact ? 16 : 28).padding(.vertical, size.compact ? 12 : 22).frame(maxWidth: 1170, alignment: .leading).frame(maxWidth: .infinity)
     }
+    .onGeometryChange(for: LibrarySize.self) { LibrarySize(width: $0.size.width, height: $0.size.height) } action: { size = $0 }
     .background { WorkspaceBackdrop().ignoresSafeArea() }
+  }
+
+  private func folderGallery(_ folders: [NoteFolder]) -> some View {
+    let limit = size.folderColumns
+    let visible = allFolders ? folders[...] : folders.prefix(limit)
+    return VStack(alignment: .leading, spacing: 9) {
+      HStack(spacing: 8) {
+        Button { foldersVisible.toggle() } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "chevron.right")
+              .font(.caption.bold()).rotationEffect(.degrees(foldersVisible ? 90 : 0))
+            Text(session.folder == nil ? "Folders" : "Subfolders").font(.headline)
+            Text(String(folders.count)).foregroundStyle(.secondary).font(.caption.monospacedDigit())
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+          .accessibilityValue(foldersVisible ? "Expanded" : "Collapsed")
+        Spacer()
+        if foldersVisible && folders.count > limit {
+          Button(allFolders ? "Show fewer" : "See all \(folders.count)") { allFolders.toggle() }
+            .buttonStyle(.plain).font(.callout.weight(.medium)).foregroundStyle(tint)
+            .help("Choose how many folders appear above your notes")
+        }
+      }
+      if foldersVisible {
+        LazyVGrid(columns: Array(repeating: .init(.flexible(), spacing: 11), count: min(limit, folders.count)), spacing: 10) {
+          ForEach(visible) { folder in folderButton(folder) }
+        }
+        .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
+      }
+    }
+    .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: foldersVisible)
+    .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: allFolders)
   }
 
   private var title: some View {
@@ -164,11 +209,12 @@ struct LibraryBrowser: View {
         } else if let emblem = session.vaultStyle.theme?.emblem { Text(emblem) }
         else { Image(systemName: session.folder == nil ? "books.vertical.fill" : "folder.fill").symbolRenderingMode(.hierarchical) }
       }
-      .font(.title).foregroundStyle(tint).frame(width: 50, height: 50)
+      .font(size.compact ? .title2 : .title).foregroundStyle(tint)
+      .frame(width: size.compact ? 40 : 50, height: size.compact ? 40 : 50)
       .background(tint.opacity(0.12).gradient, in: look.tile(15))
       VStack(alignment: .leading, spacing: 2) {
         Text(session.folder?.lastPathComponent ?? "All Notes")
-          .font(.system(size: 29, weight: .bold, design: session.vaultStyle.theme?.typeface.design ?? .default))
+          .font(.system(size: size.compact ? 23 : 29, weight: .bold, design: session.vaultStyle.theme?.typeface.design ?? .default))
           .accessibilityAddTraits(.isHeader).lineLimit(2)
         HStack(spacing: 6) {
           if session.isIndexing { ProgressView().controlSize(.mini) }
@@ -210,20 +256,24 @@ struct LibraryBrowser: View {
     }.fixedSize()
   }
 
-  private var layoutControls: some View {
-    HStack(spacing: 9) {
+  private var filterMenu: some View {
       Menu {
         Picker("Show", selection: $filter) {
           ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.inline)
       } label: { Label(filter.rawValue, systemImage: filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
         .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Filter notes")
+  }
+
+  private var layoutControls: some View {
+    HStack(spacing: 10) {
       Menu {
         Picker("Sort notes by", selection: $order) {
           ForEach(Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.inline)
         Divider()
         Toggle("Show previews", isOn: $showExcerpts)
+        Toggle("Folder artwork", isOn: $showArtwork)
         Toggle("Show widgets", isOn: $widgets)
       } label: {
         Label("Sort by \(order.rawValue)", systemImage: "arrow.up.arrow.down").labelStyle(.iconOnly)
@@ -237,22 +287,32 @@ struct LibraryBrowser: View {
   private func folderButton(_ folder: NoteFolder) -> some View {
     let count = session.folderCounts[folder.url.path, default: 0]
     let tint = FolderAccent.color(for: folder, in: session.catalog.folders)
+    let chosen = session.covers[folder.url]
+    let picture = chosen ?? PageCover.folderThumbnail(folder.title, theme: session.vaultStyle.theme)
+    let draw = showArtwork && picture != .plain
     return Button {
       session.showFolder(folder.url)
     } label: {
-      HStack(alignment: .center, spacing: 10) {
-        EmblemMark(icon: session.emblems[folder.url], fallback: look.icon("folder.fill"), look: look)
-          .foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
-          .symbolRenderingMode(.hierarchical)
-          .frame(width: 33, height: 33)
-          .background(tint.opacity(0.14), in: look.tile(10))
-        Text(folder.title).font(.subheadline.weight(.semibold))
-          .lineLimit(1).minimumScaleFactor(0.88).truncationMode(.middle)
-        Spacer(minLength: 0)
-        Text(String(count)).font(.caption.monospacedDigit())
-          .foregroundStyle(.secondary).accessibilityLabel(count == 1 ? "1 note" : "\(count) notes")
+      VStack(spacing: 0) {
+        if draw {
+          CoverBand(picture: picture)
+            .frame(height: size.compact ? 32 : 54)
+        }
+        HStack(spacing: 9) {
+          EmblemMark(icon: session.emblems[folder.url], fallback: look.icon("folder.fill"), look: look)
+            .foregroundStyle(session.vaultStyle.theme == nil ? tint : look.accent)
+            .symbolRenderingMode(.hierarchical)
+            .frame(width: draw ? 26 : 33, height: draw ? 26 : 33)
+            .background(tint.opacity(0.14), in: look.tile(10))
+          Text(folder.title).font(.system(size: 13, weight: .semibold, design: look.design))
+            .lineLimit(1).minimumScaleFactor(0.88).truncationMode(.middle)
+          Spacer(minLength: 0)
+          Text(String(count)).font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary).accessibilityLabel(count == 1 ? "1 note" : "\(count) notes")
+        }
+        .padding(.horizontal, 11).padding(.vertical, size.compact ? 5 : draw ? 8 : 11)
       }
-      .padding(11)
+      .clipShape(look.tile(look.radius - 3))
       .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
     }
     .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09))).help(folder.title)
@@ -260,25 +320,29 @@ struct LibraryBrowser: View {
   }
 
   private func noteButton(_ note: NoteFile) -> some View {
-    Button {
+    let cover = session.covers.art(for: note.url)
+    let starred = session.pins.contains(note.url.path)
+    let excerpt = NoteCardExcerpt(note: note, preferTask: filter == .remaining || order == .tasks)
+    let illustrated = useCards && cover != nil
+    return Button {
       session.openNote(note.url)
     } label: {
       if useCards {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
+          if let cover {
+            CoverBand(picture: cover).frame(height: showExcerpts && !size.compact ? 58 : 44)
+          }
+          VStack(alignment: .leading, spacing: 9) {
           HStack(spacing: 6) {
             EmblemMark(icon: session.emblems[note.url], fallback: look.icon("doc.text"), look: look)
               .font(.system(size: session.emblems[note.url] == nil ? 13 : 16, weight: .medium))
               .frame(width: 25, height: 25).background(tint.opacity(0.10), in: look.tile(9))
             Text(note.url.deletingLastPathComponent().lastPathComponent).lineLimit(1).truncationMode(.middle)
-            if session.pins.contains(note.url.path) {
-              Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel("Starred")
-            }
-          }.font(.caption.weight(.medium)).foregroundStyle(tint).padding(.trailing, 23)
+          }.font(.caption.weight(.medium)).foregroundStyle(tint).padding(.trailing, illustrated ? 0 : 57)
           Text(note.title).font(.system(size: 17, weight: .semibold, design: look.design)).foregroundStyle(look.ink)
             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-          if showExcerpts && !note.summary.isEmpty {
-            Text(note.summary).font(.system(size: 13, design: look.design)).foregroundStyle(look.ink.opacity(0.74)).lineSpacing(2)
-              .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+          if showExcerpts {
+            excerpt.view(look: look, lines: illustrated ? (size.compact ? 1 : 2) : (size.compact ? 2 : 3))
           }
           Spacer(minLength: 0)
           HStack {
@@ -293,41 +357,39 @@ struct LibraryBrowser: View {
                 .accessibilityLabel(note.wikiLinks.count == 1 ? "1 link" : "\(note.wikiLinks.count) links")
             }
           }.font(.caption).foregroundStyle(look.ink.opacity(0.66))
+          }
+          .padding(.horizontal, 15).padding(.vertical, illustrated ? 9 : 14)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(17)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: showExcerpts ? 212 : 144, alignment: .topLeading)
+        .frame(height: showExcerpts ? (size.compact ? 194 : 226) : 172, alignment: .topLeading)
+        .clipShape(look.tile(look.radius - 3))
         .multilineTextAlignment(.leading)
       } else {
         HStack {
-          EmblemMark(icon: session.emblems[note.url], fallback: session.pins.contains(note.url.path) ? "star.fill" : look.icon("doc.text"), look: look)
+          EmblemMark(icon: session.emblems[note.url], fallback: look.icon("doc.text"), look: look)
             .foregroundStyle(session.vaultStyle.effectiveAccent)
           VStack(alignment: .leading, spacing: 2) {
             Text(note.title).font(.subheadline.weight(.medium)).lineLimit(1)
-            if showExcerpts && !note.summary.isEmpty {
-              Text(note.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
+            if showExcerpts { excerpt.view(look: look, lines: 1, compact: true) }
           }
           Spacer()
           NoteProgress(progress: note.tasks, tint: tint)
-          Text(note.modified.formatted(date: .abbreviated, time: .omitted))
-            .font(.caption).foregroundStyle(.secondary)
+          ViewThatFits(in: .horizontal) {
+            Text(note.modified.formatted(date: .abbreviated, time: .omitted)).fixedSize()
+            Text(note.modified, format: .dateTime.day().month()).fixedSize()
+          }.font(.caption).foregroundStyle(.secondary)
         }
-        .padding(10).padding(.trailing, 34)
+        .padding(10).padding(.trailing, 64)
       }
     }
     .buttonStyle(LibraryCardStyle(tint: tint))
     .overlay(alignment: useCards ? .topTrailing : .trailing) {
-      Button { session.previewNote = note } label: {
-        Image(systemName: "eye").font(.system(size: 12, weight: .medium))
-          .foregroundStyle(.primary).frame(width: 27, height: 27)
-          .background(.regularMaterial, in: Circle())
-          .overlay { Circle().strokeBorder(.separator.opacity(0.55)) }
-      }.buttonStyle(.plain).padding(useCards ? 8 : 5)
-        .accessibilityLabel("Preview \(note.title)").help("Preview \(note.title)")
+      LibraryNoteActions(cards: useCards, starred: starred, title: note.title,
+                         preview: { session.previewNote = note }, star: { session.togglePin(note.url) })
     }
     .contextMenu {
       Button("Preview note", systemImage: "eye") { session.previewNote = note }
+      SetHomeButton(session: session, page: note.url)
       ChangeEmblemButton(session: session, url: note.url)
       Button(
         session.pins.contains(note.url.path) ? "Unstar Document" : "Star Document",
@@ -339,6 +401,84 @@ struct LibraryBrowser: View {
       TrashNoteButton(session: session, url: note.url)
     }
     .transition(reduceMotion ? .identity : .scale(scale: 0.88).combined(with: .opacity))
+  }
+}
+
+struct NoteCardExcerpt {
+  let text: String
+  let symbol: String?
+  let quiet: Bool
+
+  init(note: NoteFile, preferTask: Bool = false) {
+    let summary = note.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+    let taskFirst = summary.firstMatch(of: /^[-+*]\s+\[[xX ]\]\s+/) != nil
+    if let task = note.tasks.nextTask, preferTask || taskFirst || summary.isEmpty {
+      text = task
+      symbol = "circle"
+      quiet = false
+    } else if taskFirst && note.tasks.done == note.tasks.total && note.tasks.total > 0 {
+      text = "All tasks complete"
+      symbol = "checkmark.circle.fill"
+      quiet = false
+    } else if !summary.isEmpty {
+      text = String(summary.prefix(260))
+      symbol = nil
+      quiet = false
+    } else if !note.classPassages.isEmpty {
+      text = "Class notes available"
+      symbol = "waveform"
+      quiet = false
+    } else {
+      text = note.tasks.total == 0 ? "Open to write" : "Checklist"
+      symbol = note.tasks.total == 0 ? "pencil.line" : "checklist"
+      quiet = true
+    }
+  }
+
+  func view(look: StudioLook, lines: Int, compact: Bool = false) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      if let symbol {
+        Image(systemName: symbol)
+          .font(.caption)
+          .foregroundStyle(quiet ? look.ink.opacity(0.6) : look.accent).accessibilityHidden(true)
+      }
+      Text(verbatim: text)
+        .font(.system(size: compact ? 11 : 13, design: look.design))
+        .foregroundStyle(look.ink.opacity(quiet ? 0.60 : 0.76)).lineSpacing(2)
+        .lineLimit(lines).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
+/// Keep the card itself a single open target. The two buttons are siblings,
+/// so opening a preview or starring a note never also opens its editor.
+private struct LibraryNoteActions: View {
+  let cards: Bool
+  let starred: Bool
+  let title: String
+  let preview: () -> Void
+  let star: () -> Void
+  @Environment(\.notebookReduceMotion) private var reduced
+
+  var body: some View {
+    HStack(spacing: 4) {
+      tool(starred ? "star.fill" : "star", name: starred ? "Unstar" : "Star", action: star)
+        .foregroundStyle(starred ? .orange : Color.primary)
+        .accessibilityAddTraits(starred ? .isSelected : [])
+      tool("eye", name: "Preview", action: preview)
+    }
+    .padding(cards ? 9 : 5)
+    .animation(reduced ? nil : .spring(duration: 0.22, bounce: 0.24), value: starred)
+  }
+
+  private func tool(_ symbol: String, name: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+        .frame(width: 27, height: 27)
+        .background(.regularMaterial, in: Circle())
+        .overlay { Circle().strokeBorder(.separator.opacity(0.55)) }
+        .contentShape(Circle())
+    }.buttonStyle(.plain).accessibilityLabel("\(name) \(title)").help("\(name) \(title)")
   }
 }
 

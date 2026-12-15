@@ -40,8 +40,11 @@ struct NotePreview: View {
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 12) {
+            if let picture = session.covers.art(for: current.url) {
+              CoverBand(picture: picture).frame(height: 100).clipShape(session.vaultStyle.look.tile(15))
+            }
             Text(session.relativePath(current)).font(.caption).foregroundStyle(.secondary)
-            Text(current.title).font(.system(.largeTitle, design: theme?.typeface.design ?? .default, weight: .bold))
+            Text(current.title).font(.system(.largeTitle, design: session.vaultStyle.readingFace.design, weight: .bold))
               .accessibilityAddTraits(.isHeader)
             if let page, page.note.id == current.id {
               LazyVStack(alignment: .leading, spacing: session.vaultStyle.spacing.points + 3) {
@@ -51,7 +54,7 @@ struct NotePreview: View {
                 }
                 if page.shortened { Text("Open the note to read the rest.").font(.caption).foregroundStyle(.secondary) }
               }
-              .font(.system(.body, design: theme?.typeface.design ?? .default)).textSelection(.enabled)
+              .font(.system(.body, design: session.vaultStyle.readingFace.design)).textSelection(.enabled)
               Divider().padding(.vertical, 4)
               Label("Related notes", systemImage: "point.3.connected.trianglepath.dotted").font(.headline)
               if page.related.isEmpty {

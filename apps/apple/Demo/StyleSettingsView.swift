@@ -49,7 +49,7 @@ struct StyleSettingsView: View {
         Button("Done") { dismiss() }.buttonStyle(StudioActionStyle(prominent: true))
           .keyboardShortcut(.cancelAction)
       }
-      ThemeStrip(look: look)
+      ThemeStrip(look: look, customStyle: session.vaultStyle)
         .id(look.name).transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.985)))
       HStack(spacing: 11) {
         HStack(spacing: 6) {
@@ -95,6 +95,12 @@ struct StyleSettingsView: View {
         VStack(spacing: 8) {
           Picker("Accent", selection: setting(\.accent)) {
             ForEach(VaultStyle.Accent.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+          }.pickerStyle(.segmented)
+          Picker("Note font", selection: setting(\.face)) {
+            Text("Theme").tag(PageTypeface?.none)
+            ForEach(PageTypeface.allCases.filter { $0 != .vault }, id: \.self) { face in
+              Text(face.rawValue).tag(Optional(face))
+            }
           }.pickerStyle(.segmented)
           Picker("Reading width", selection: setting(\.measure)) {
             ForEach(VaultStyle.Measure.allCases, id: \.self) { Text($0.rawValue).tag($0) }

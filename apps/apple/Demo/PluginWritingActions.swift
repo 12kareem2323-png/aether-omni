@@ -4,12 +4,24 @@ enum PluginWritingAction: String, CaseIterable, Sendable {
   case emoji = "Expand emoji shortcodes"
   case typography = "Smart punctuation"
   case headings = "Number headings"
+  case spacing = "Tidy extra spaces"
+
+  func transform(note: String, emoji: [String: String] = [:]) -> String {
+    let body = NoteFiles.body(note)
+    if body.utf8.count == note.utf8.count,
+       note.prefix(while: { !$0.isNewline }).trimmingCharacters(in: .whitespaces.union(.init(charactersIn: "\u{feff}"))) == "---" {
+      // An unclosed YAML block is ambiguous. Let the user finish it first.
+      return note
+    }
+    return String(decoding: note.utf8.dropLast(body.utf8.count), as: UTF8.self) + transform(body: body, emoji: emoji)
+  }
 
   // Changed lines alone are rewritten. Keep blank separators, line endings and indentation verbatim.
   func transform(body: String, emoji: [String: String] = [:]) -> String {
     var counts: [Int] = []
     var fence: (Character, Int)?
     var inComment = false
+    var inEquation = false
     var output = ""
     var start = body.startIndex
     while start < body.endIndex {
@@ -17,7 +29,12 @@ enum PluginWritingAction: String, CaseIterable, Sendable {
       let line = String(body[start..<end])
       let trimmed = line.trimmingCharacters(in: .whitespaces)
       var preserve = fence != nil || inComment || line.hasPrefix("    ") || line.hasPrefix("\t")
-      if let c = trimmed.first, c == "`" || c == "~" {
+      if fence == nil && !inComment && trimmed.hasPrefix("$$") {
+        if trimmed == "$$" || !trimmed.hasSuffix("$$") { inEquation.toggle() }
+        preserve = true
+      }
+      if inEquation { preserve = true }
+      if !inEquation, let c = trimmed.first, c == "`" || c == "~" {
         let length = trimmed.prefix(while: { $0 == c }).count
         if length >= 3 {
           preserve = true
@@ -26,7 +43,7 @@ enum PluginWritingAction: String, CaseIterable, Sendable {
           } else if !inComment { fence = (c, length) }
         }
       }
-      if fence == nil, line.contains("<!--") || inComment {
+      if !inEquation, fence == nil, line.contains("<!--") || inComment {
         preserve = true
         var remainder = line[...]
         while let next = remainder.range(of: inComment ? "-->" : "<!--") {
@@ -54,6 +71,12 @@ enum PluginWritingAction: String, CaseIterable, Sendable {
             }
             return emoji[String(match.output.1)] ?? String(match.output.0)
           }
+        case .spacing:
+          // Only spaces between words. Leave indentation, list marker widths,
+          // hard line breaks, inline code and block structure as typed.
+          if trimmed.first?.isLetter == true || trimmed.first?.isNumber == true {
+            output += line.replacing(/(\S) {2,}(?=\S)/) { String($0.output.1) + " " }
+          } else { output += line }
         case .typography:
           let punctuation = line.replacingOccurrences(of: "...", with: "…")
             .replacingOccurrences(of: "---", with: "—")

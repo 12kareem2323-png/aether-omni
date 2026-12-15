@@ -24,6 +24,7 @@ def validated_records():
     bundled = ROOT / 'apps/apple/Demo/Resources/Obsidian/top-200.json'
     for a,b in zip(directory, json.loads(bundled.read_text()),strict=True):
         assert all(a[key] == value for key, value in b.items())
+        assert bool(b.get('action')) == (a['port_state'] == 'native-subset')
     with (SUBPROJECT/'top-200.csv').open(newline='') as stream:
         rows = list(csv.DictReader(stream))
     for native, exported in zip(directory, rows, strict=True):
@@ -60,6 +61,18 @@ def main():
             'table-editor-obsidian': 'AdvancedTablesCheck', 'calendar': 'DailyNotesCalendarCheck',
             'tasknotes': 'TaskNotesCheck', 'realclaudian': 'ClaudianCheck',
             'obsidian-style-settings': 'StyleSettingsCheck', 'obsidian-kanban': 'KanbanCheck',
+            'remotely-save': 'NotebookComparisonCheck',
+            'quickadd': 'HomeActionsCheck',
+            'obsidian-icon-folder': 'EmblemCheck',
+            'editing-toolbar': 'OutlineAndToolbarCheck',
+            'omnisearch': 'ImportedSearchCheck',
+            'obsidian-importer': 'ImportedSearchCheck',
+            'obsidian-minimal-settings': 'OutlineAndToolbarCheck',
+            'obsidian-outliner': 'OutlineAndToolbarCheck',
+            'homepage': 'HomeActionsCheck',
+            'obsidian-linter': 'OutlineAndToolbarCheck',
+            'smart-connections': 'StudyConnectionsCheck',
+            'recent-files-obsidian': 'HomeActionsCheck',
         }
         selected = {features.get(name, 'NativePortChecks') for name in implemented}
         basic = sorted(set(implemented) - features.keys())

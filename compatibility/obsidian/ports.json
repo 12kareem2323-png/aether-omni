@@ -57,7 +57,8 @@
       "reuse_route": "Independent native importer of the public Excalidraw scene format. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/7d33c2fe6b6c7009f33d2fd9a177af937dd80488/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-excalidraw-plugin",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "In Insert, choose Link board and pick an .excalidraw drawing."
     },
     {
       "rank": 2,
@@ -97,7 +98,8 @@
       "reuse_route": "Review reciprocal obligations for the pinned grant before integration, or implement independently.",
       "dependency_evidence": "https://github.com/silentvoid13/Templater/blob/006dc61f64902dc9c72cad15c26b988576339719/package.json",
       "official_listing": "https://obsidian.md/plugins?id=templater-obsidian",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "In the Info tab, choose Insert vault template."
     },
     {
       "rank": 3,
@@ -141,7 +143,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/blacksmithgu/obsidian-dataview/blob/5ad0994ff384cbb797de382e7edff2388141b73a/package.json",
       "official_listing": "https://obsidian.md/plugins?id=dataview",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "In the Info tab, choose Insert live query."
     },
     {
       "rank": 4,
@@ -184,7 +187,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/obsidian-tasks-group/obsidian-tasks/blob/d4c5a397a57c89128a326ae2f13d491f06355825/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-tasks-plugin",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Tasks in the sidebar."
     },
     {
       "rank": 5,
@@ -262,7 +266,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/logancyang/obsidian-copilot/blob/091bd7725a70b8e18f31afc691cab76e67412184/package.json",
       "official_listing": "https://obsidian.md/plugins?id=copilot",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Go to Vault Tools → Ask Vault Copilot."
     },
     {
       "rank": 6,
@@ -312,7 +317,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/vinzent03/obsidian-git/blob/92242ca7a64634d69d884bcaadc403feb397158b/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-git",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Go to Vault Tools → Git History."
     },
     {
       "rank": 7,
@@ -346,7 +352,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/tgrosinger/advanced-tables-obsidian/blob/1a222399690f1d014d4bc95bf9ccf162ee5d7c75/package.json",
       "official_listing": "https://obsidian.md/plugins?id=table-editor-obsidian",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Open a note with a table and choose Vault Tools → Edit Markdown Tables."
     },
     {
       "rank": 8,
@@ -384,7 +391,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/liamcain/obsidian-calendar-plugin/blob/ef3f2696da11aa1d11a272179caea062d6144640/package.json",
       "official_listing": "https://obsidian.md/plugins?id=calendar",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Calendar in the sidebar."
     },
     {
       "rank": 9,
@@ -440,7 +448,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/callumalpass/tasknotes/blob/3c9cb6d87a964d01a347a5c9ac9f1636f34030f3/package.json",
       "official_listing": "https://obsidian.md/plugins?id=tasknotes",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Go to Vault Tools → TaskNotes."
     },
     {
       "rank": 10,
@@ -483,7 +492,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/yishentu/claudian/blob/c4ecefee5c6263ff45adef5a0da524135f632b00/package.json",
       "official_listing": "https://obsidian.md/plugins?id=realclaudian",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Open a note, then go to Vault Tools → Claudian."
     },
     {
       "rank": 11,
@@ -524,7 +534,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/obsidian-community/obsidian-style-settings/blob/8ecefa956cf663ed11cb015769b3959df6419c40/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-style-settings",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Go to Vault Tools → Style Settings."
     },
     {
       "rank": 12,
@@ -589,7 +600,8 @@
       "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/obsidian-community/obsidian-kanban/blob/5134c05ad9a7861f551cd15d57cf50db8394901a/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-kanban",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Go to Vault Tools → Kanban Board."
     },
     {
       "rank": 13,
@@ -659,15 +671,16 @@
       "obsidian_sdk": "^1.5.7",
       "min_app_version": "0.13.21",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Compares two downloaded folders. Saves matching notes once and keeps both versions of each conflict in a new folder. Scheduled sync, credentials and attachments remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Edit a fixture on each of two test replicas before syncing",
       "expected": "Both edits survive or an explicit conflict preserves both originals.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py remotely-save",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/remotely-save/remotely-save/blob/34db181af002f8d71ea0a87e7965abc57b294914/package.json",
       "official_listing": "https://obsidian.md/plugins?id=remotely-save",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Open Linked folders, review another folder and choose Compare notes."
     },
     {
       "rank": 14,
@@ -696,15 +709,16 @@
       "obsidian_sdk": "1.14.4",
       "min_app_version": "1.13.0",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Appends a timestamped log, task, idea or question to the selected note with undo. Macros and scripted choices remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Trigger a capture template twice",
       "expected": "Two correctly placed entries appear in the selected note.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py quickadd",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/chhoumann/quickadd/blob/165b9f2bde4ca6b28f9cd59b773637821632b17c/package.json",
       "official_listing": "https://obsidian.md/plugins?id=quickadd",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Press ⌥⌘A, choose a template and search for a destination."
     },
     {
       "rank": 15,
@@ -730,15 +744,16 @@
       "obsidian_sdk": "^1.11.4",
       "min_app_version": "0.9.12",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Remembers emoji and tinted icons for each folder and note on this Mac. Third-party icon packs and automatic rules remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Assign an icon to a folder and reopen it",
       "expected": "The same icon remains linked to the correct folder.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py obsidian-icon-folder",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/florianwoelki/obsidian-iconize/blob/09fb17720b7ad9eac64869617191be449b42d0d3/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-icon-folder",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Right-click a folder in the sidebar to change its icon."
     },
     {
       "rank": 16,
@@ -765,15 +780,16 @@
       "obsidian_sdk": "^0.15.9",
       "min_app_version": "1.4.5",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Customises selection controls and applies bold, italic, strikethrough or code with undo. Custom plugin commands remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Format a selection using a customizable editor toolbar",
       "expected": "The command applies once and can be undone.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py editing-toolbar",
-      "reuse_route": "Review reciprocal obligations for the pinned grant before integration, or implement independently.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/pkm-er/obsidian-editing-toolbar/blob/707055ba27755afa838a484e469d904a16d118c3/package.json",
       "official_listing": "https://obsidian.md/plugins?id=editing-toolbar",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Select some words. Open Format and use the sliders next to Text."
     },
     {
       "rank": 17,
@@ -805,15 +821,16 @@
       "obsidian_sdk": "1.12.3",
       "min_app_version": "1.13.3",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Searches across Markdown and the text of imported PDFs and recognised images with highlighted excerpts. Raw unimported files and OCR of scanned PDF pages remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Search a term in a note, an OCR image and a PDF",
       "expected": "Results identify the right sources and matching text.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py omnisearch",
-      "reuse_route": "Review reciprocal obligations for the pinned grant before integration, or implement independently.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/scambier/obsidian-omnisearch/blob/e4a51ab52a2cd3924367ea9cf0bb439f83e62318/package.json",
       "official_listing": "https://obsidian.md/plugins?id=omnisearch",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Import a PDF or image, then press ⇧⌘F to search."
     },
     {
       "rank": 18,
@@ -850,15 +867,16 @@
       "obsidian_sdk": "latest",
       "min_app_version": "1.13.0",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Imports a Craft TextBundle with its relative images for offline reading. Lossless conversion of every vendor format remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Import a small exported notebook containing a relative image",
       "expected": "The resulting note resolves its attachment offline.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py obsidian-importer",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/obsidianmd/obsidian-importer/blob/fa9444a188459f227b07ec121ad03d26bd6b301a/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-importer",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Import in the sidebar and select a .textbundle."
     },
     {
       "rank": 19,
@@ -882,15 +900,16 @@
       "obsidian_sdk": "^1.13.1",
       "min_app_version": "1.13.0",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Stores the reading typeface and accent independently in this vault. Minimal theme CSS and plugin presets remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Set preview typography and accent independently for a theme",
       "expected": "The new preferences survive a restart.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py obsidian-minimal-settings",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/kepano/obsidian-minimal-settings/blob/d87e1e668df289d2df839b1202ba4673e495aa20/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-minimal-settings",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Vault Tools → Style Settings to adjust the typeface and accent."
     },
     {
       "rank": 20,
@@ -914,15 +933,16 @@
       "obsidian_sdk": "^1.14.4",
       "min_app_version": "1.15.0",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Indents or outdents a list item together with its children. Structural folding and multi-item commands remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Indent and outdent a nested item with children",
       "expected": "The subtree moves together and unrelated items keep their depth.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py obsidian-outliner",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/vslinko/obsidian-outliner/blob/102f3bc55f9e50dc09ffba1d77bc35a827a3e56b/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-outliner",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Click a list item, then use the indent controls in Format."
     },
     {
       "rank": 21,
@@ -950,15 +970,16 @@
       "obsidian_sdk": "^1.14.4",
       "min_app_version": "1.13.0",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Opens a chosen home note when the vault loads. Per-device daily rules and multi-pane workspaces remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Select a home note and relaunch",
       "expected": "The requested page opens.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py homepage",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/mirnovov/obsidian-homepage/blob/07d0c6faaa2c41a7fcf701b017a1631fa4837fb8/package.json",
       "official_listing": "https://obsidian.md/plugins?id=homepage",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "In a note, press ⌘K and choose Make Home Note."
     },
     {
       "rank": 22,
@@ -1004,15 +1025,16 @@
       "obsidian_sdk": "^1.14.4",
       "min_app_version": "1.14.4",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Previews and removes repeated spaces in plain prose without changing YAML comments or code. Full rule profiles and automatic lint on save remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Format a note with duplicate spaces and YAML comments",
       "expected": "Applying the same rule twice is idempotent and preserves comments.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py obsidian-linter",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/platers/obsidian-linter/blob/0981e2ef46c481b89111705353d117731c20d794/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-linter",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Info → Writing actions → Tidy extra spaces."
     },
     {
       "rank": 23,
@@ -1055,15 +1077,16 @@
       "obsidian_sdk": "latest",
       "min_app_version": "1.8.7",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Suggests local passages by meaning, with supporting text and links to the source page. Remote providers and a hosted embedding service remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Request related passages for a fixture with two related notes",
       "expected": "Results link to the related notes and show their supporting excerpts.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py smart-connections",
-      "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/brianpetro/obsidian-smart-connections/blob/ff6989f6cff90ee562b275886f42e8dd80ca965c/package.json",
       "official_listing": "https://obsidian.md/plugins?id=smart-connections",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "In Info, open Connections and turn on local topic suggestions. You can also explore Vault Map."
     },
     {
       "rank": 24,
@@ -1087,15 +1110,16 @@
       "obsidian_sdk": "https://github.com/obsidianmd/obsidian-api/archive/23947b58d372ea02225324308e31d36b4aa95869.tar.gz",
       "min_app_version": "0.16.3",
       "desktop_only": false,
-      "status": "Port pending. The original plugin uses the Obsidian host.",
-      "port_state": "pending",
+      "status": "Native subset: Lists recently opened files in order, distinguishes duplicate page names and removes entries without deleting notes. Shared history and cross-device preferences remain outside this feature.",
+      "port_state": "native-subset",
       "contract": "Open A, B and A in order",
       "expected": "The recent list begins with A then B using unique page identities.",
       "acceptance_command": "python3 compatibility/obsidian/verify.py recent-files-obsidian",
-      "reuse_route": "Review reciprocal obligations for the pinned grant before integration, or implement independently.",
+      "reuse_route": "Independent Swift implementation of the user-facing workflow. No upstream plugin code was copied.",
       "dependency_evidence": "https://github.com/tgrosinger/recent-files-obsidian/blob/c45fede1b4bf2f9d36d6695331a56ef7e4d9b391/package.json",
       "official_listing": "https://obsidian.md/plugins?id=recent-files-obsidian",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Open a few notes. Right-click a note under Recent Notes to preview or forget it."
     },
     {
       "rank": 25,
@@ -1415,7 +1439,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/lynchjames/obsidian-mind-map/blob/48c73460c82d3ca58131bedf26fcfea74c007487/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-mind-map",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "With a note open, choose Mind Map in the Info tab."
     },
     {
       "rank": 33,
@@ -1877,7 +1902,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/st3v3nmw/obsidian-spaced-repetition/blob/298c19f699db4f66eb38c1775bfc7752d7c5963e/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-spaced-repetition",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Write Question::Answer on its own line. Under Info, choose Review flashcards."
     },
     {
       "rank": 45,
@@ -4131,7 +4157,8 @@
       "reuse_route": "Independent native design; review terms before reusing upstream expression.",
       "dependency_evidence": "https://github.com/hipstersmoothie/obsidian-plugin-toc/blob/7882dccd350bb7fedc91603f4ec21fee3608ae2d/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-plugin-toc",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Under Info, open Page headings and choose Copy table of contents."
     },
     {
       "rank": 103,
@@ -4529,7 +4556,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/ganesshkumar/obsidian-excel-to-markdown-table/blob/f4e1494d6219a6726f5a8cc053e6cc7451da931a/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-excel-to-markdown-table",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Copy spreadsheet cells, then open Info → Convert copied spreadsheet."
     },
     {
       "rank": 113,
@@ -5230,7 +5258,8 @@
       "reuse_route": "Review reciprocal obligations for the pinned grant before integration, or implement independently.",
       "dependency_evidence": "https://github.com/mgmeyers/obsidian-smart-typography/blob/111cd855d4036d79c6bbba5e8a57b3d0fe69e9ea/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-smart-typography",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Info → Writing actions → Smart punctuation."
     },
     {
       "rank": 131,
@@ -6053,7 +6082,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/phibr0/obsidian-emoji-shortcodes/blob/619240c9a00b59f855ac1fcea36a8fbd9f80914e/package.json",
       "official_listing": "https://obsidian.md/plugins?id=emoji-shortcodes",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Info → Writing actions → Expand emoji shortcodes."
     },
     {
       "rank": 154,
@@ -6698,7 +6728,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/avr/obsidian-reading-time/blob/d56739f0f2a60c13432b2b219f33d19d91b60f2e/package.json",
       "official_listing": "https://obsidian.md/plugins?id=obsidian-reading-time",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Open the Info tab and scroll down to Study tools."
     },
     {
       "rank": 172,
@@ -7306,7 +7337,8 @@
       "reuse_route": "Review the pinned implementation and its transitive licenses; preserve applicable notices on adaptation.",
       "dependency_evidence": "https://github.com/onlyafly/number-headings-obsidian/blob/4cd3fac7a2394648e8f8ef7193622ecb3d6eb02f/package.json",
       "official_listing": "https://obsidian.md/plugins?id=number-headings-obsidian",
-      "source_scope": "Pinned source file located in repository tree."
+      "source_scope": "Pinned source file located in repository tree.",
+      "action": "Choose Info → Writing actions → Number headings."
     },
     {
       "rank": 190,

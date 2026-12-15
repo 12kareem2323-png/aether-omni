@@ -272,7 +272,8 @@ struct WikiCompletion {
     return Self(query: String(query), range: opening.lowerBound..<end)
   }
 
-  static func link(to page: NoteFile, from source: URL, in index: WikiLinkIndex) -> String {
+  static func link(to page: NoteFile, from source: URL, in index: WikiLinkIndex, label selected: String? = nil) -> String {
+    let title = selected ?? page.title
     let stem = page.url.deletingPathExtension().lastPathComponent
     let path = page.url.pathComponents.dropFirst(index.vault.pathComponents.count).joined(
       separator: "/")
@@ -288,15 +289,15 @@ struct WikiCompletion {
       let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
       let href = components.map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0 }
         .joined(separator: "/")
-      let label = page.title.reduce(into: "") { value, ch in
+      let label = title.reduce(into: "") { value, ch in
         if "\\[]".contains(ch) { value.append("\\") }
         value.append(ch)
       }
       return "[\(label)](<./\(href)>)"
     }
     let alias =
-      page.title == reference || page.title.contains(where: { "|[]".contains($0) || $0.isNewline })
-      ? "" : "|" + page.title
+      title.utf8.elementsEqual(reference.utf8) || title.contains(where: { "|[]".contains($0) || $0.isNewline })
+      ? "" : "|" + title
     return "[[\(reference)\(alias)]]"
   }
 }

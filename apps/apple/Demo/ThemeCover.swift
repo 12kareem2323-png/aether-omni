@@ -68,6 +68,7 @@ struct ThemeButton: View {
 
 struct ThemeStrip: View {
   let look: StudioLook
+  var customStyle: VaultStyle? = nil
   @Environment(\.notebookReduceMotion) private var reduced
   @State private var up = false
   var body: some View {
@@ -77,13 +78,15 @@ struct ThemeStrip: View {
         .background(look.accent.opacity(0.12), in: look.tile(19))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 5) {
-        Text(look.name).font(.system(size: 24, weight: .semibold, design: look.design)).lineLimit(1)
+        Text(look.name).font(.system(size: 24, weight: .semibold, design: customStyle?.readingFace.design ?? look.design)).lineLimit(1)
         HStack(spacing: 7) {
-          if let style = look.preset?.design {
+          if let customStyle {
+            Text("\(customStyle.readingFace.rawValue)  ·  \(look.preset?.design.ruling.rawValue ?? "Plain")  ·  \(customStyle.spacing.rawValue)")
+          } else if let style = look.preset?.design {
             Text("\(style.face.rawValue)  ·  \(style.ruling.rawValue)  ·  \(style.spacing.rawValue)")
           } else { Text("System  ·  Plain  ·  Standard") }
           ForEach(0..<3, id: \.self) { i in
-            Circle().fill([look.accent, look.contrasting, look.ink][i]).frame(width: 10, height: 10)
+            Circle().fill([customStyle?.effectiveAccent ?? look.accent, look.contrasting, look.ink][i]).frame(width: 10, height: 10)
               .accessibilityHidden(true)
           }
         }.font(.callout).lineLimit(1)

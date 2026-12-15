@@ -2,7 +2,7 @@
 
 The project tracks 200 individual ports. Each row in [the editable CSV](top-200.csv) gives one plugin's scope, proposed acceptance action, expected outcome, licensing evidence and current status. [The machine-readable records](ports.json) also record declared direct dependencies, peer dependencies, Obsidian SDK ranges and minimum host versions where available.
 
-Twenty plugins have tested native features in the note inspector, workspace or **Vault Tools** menu. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
+Aether includes a tested part of 32 plugin workflows. Choose **Vault Tools → Obsidian plugin directory** to see which actions are available and where to find each one. The other 168 entries show the upstream features for reference. The directory opens on demand and supports offline search by name or description. A link to an upstream listing opens the official site. The optional **Open this note in Obsidian** button asks Obsidian to open an already registered vault using a local file path. [Obsidian URI documentation](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)
 
 | Rank | Native capability | Remaining upstream features |
 |---|---|---|
@@ -18,6 +18,18 @@ Twenty plugins have tested native features in the note inspector, workspace or *
 | 10 · Claudian | Read-only questions and summaries for the open note or a selected heading, using the bundled offline model and current draft | Claude Code, external agents and vault-wide edits |
 | 11 · Style Settings | Sets vault accent, reading width and paragraph spacing. Preferences survive reopening on the same Mac | Custom CSS declarations and imported Obsidian theme definitions |
 | 12 · Kanban | Creates boards, adds cards and moves or reorders them by drag or menu. Moves preserve checked state and directly indented descriptions | Archive management, column configuration and advanced card fields |
+| 13 · Remotely Save | Compares two downloaded folders. Saves matching notes once and keeps both versions of each conflict in a new folder | Scheduled sync, credentials and attachments |
+| 14 · QuickAdd | Appends a timestamped log, task, idea or question to the selected note with undo | Macros and scripted choices |
+| 15 · Iconize | Remembers emoji and tinted icons for each folder and note on this Mac | Third-party icon packs and automatic rules |
+| 16 · Editing Toolbar | Customises selection controls and applies bold, italic, strikethrough or code with undo | Custom plugin commands |
+| 17 · Omnisearch | Searches across Markdown and the text of imported PDFs and recognised images with highlighted excerpts | Raw unimported files and OCR of scanned PDF pages |
+| 18 · Importer | Imports a Craft TextBundle with its relative images for offline reading | Lossless conversion of every vendor format |
+| 19 · Minimal Theme Settings | Stores the reading typeface and accent independently in this vault | Minimal theme CSS and plugin presets |
+| 20 · Outliner | Indents or outdents a list item together with its children | Structural folding and multi-item commands |
+| 21 · Homepage | Opens a chosen home note when the vault loads | Per-device daily rules and multi-pane workspaces |
+| 22 · Linter | Previews and removes repeated spaces in plain prose without changing YAML comments or code | Full rule profiles and automatic lint on save |
+| 23 · Smart Connections | Suggests local passages by meaning, with supporting text and links to the source page | Remote providers and a hosted embedding service |
+| 24 · Recent Files | Lists recently opened files in order, distinguishes duplicate page names and removes entries without deleting notes | Shared history and cross-device preferences |
 | 32 · Mind Map | Displays nested Markdown headings as a scrollable tree with collapsible branches inside Info → Connections → Mind map → This note | List and paragraph nodes, pinned previews and SVG export |
 | 44 · Spaced Repetition | Reveals one answer at a time for basic and reversed inline cards, ignores fenced examples and strips review comments | Scheduling, decks, cloze and multiline cards |
 | 102 · Table of Contents | Copies a nested Markdown contents list from headings | Other upstream rendering and configuration options |

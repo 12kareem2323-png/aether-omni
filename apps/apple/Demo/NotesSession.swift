@@ -42,6 +42,22 @@ final class NotesSession: ObservableObject {
   private var folderURLs: Set<URL> = []
   @Published private(set) var navigation = WorkspaceNavigation()
   @Published private var recentPaths: [String] = []
+  @Published private(set) var homeNote: URL?
+  @Published var showingQuickAdd = false
+
+  func setHome(_ url: URL?) {
+    guard let vault else { return }
+    do {
+      try HomeNote.save(url, in: vault)
+      homeNote = url
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func forgetRecent(_ url: URL) {
+    guard let vault, let recentsKey else { return }
+    recentPaths.removeAll { vault.appendingPathComponent($0) == url }
+    UserDefaults.standard.set(recentPaths, forKey: recentsKey)
+  }
   private var recentsKey: String? { vault.map { "AetherNotes.recents." + $0.path } }
   var recentNotes: [NoteFile] {
     guard let vault else { return [] }
@@ -83,11 +99,12 @@ final class NotesSession: ObservableObject {
   private(set) var taskCounts = ChecklistProgress()
   private(set) var folderCounts: [String: Int] = [:]
   private(set) var catalogRevision: UInt64 = 0
-  enum Picker { case switcher, link }
+  enum Picker { case switcher, link, phrase }
   let insertDrag = InsertDrag()
   let pageCommands = PassthroughSubject<StudioCommand, Never>()
-  var editingLineOffset: Int?
+  @Published var editingLineOffset: Int?
   @Published var hasActiveParagraph = false
+  @Published var activeEmphasis: Set<InlineStyle> = []
   @Published var inspectorOpen = UserDefaults.standard.bool(forKey: "AetherNotes.showInspector") {
     didSet { UserDefaults.standard.set(inspectorOpen, forKey: "AetherNotes.showInspector") }
   }
@@ -96,8 +113,11 @@ final class NotesSession: ObservableObject {
   @Published var showingBin = false
   var storageCandidate: URL?
   @Published var showingStorage = false
+  @Published var showingDirectory = false
   @Published var showingChatStudy = false
   @Published var emblems = EmblemLibrary()
+  @Published var covers = PageCovers()
+  @Published var coverTarget: EmblemTarget?
   @Published var emblemTarget: EmblemTarget?
   @Published var linkedFolderPaths = Set(LinkedNotebook.all().map(\.path))
   private var linkRefresh: Task<Void, Never>?
@@ -112,6 +132,10 @@ final class NotesSession: ObservableObject {
   @Published var showingTasks = false
   @Published var undoDeletion: VaultBin.Receipt?
   @Published private(set) var openPages: [URL] = []
+  @Published private(set) var closedPages: [URL] = []
+  weak var activeViewport: NoteViewport?
+  var tabStops: [URL: NoteTabStop] = [:]
+  var resumeTab: URL?
   let pickPage = PassthroughSubject<Picker, Never>()
   @Published var showingSwitcher = false
   @Published var showingVaultSearch = false
@@ -770,8 +794,13 @@ final class NotesSession: ObservableObject {
     recentPaths = recentsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? []
     emblemTarget = nil
     emblems = EmblemLibrary(vault: root)
+    coverTarget = nil
+    covers = PageCovers(vault: root)
     vaultStyle = VaultStyle.load(for: root)
     openPages = []
+    closedPages = []
+    tabStops.removeAll()
+    resumeTab = nil
     pins = Set(UserDefaults.standard.stringArray(forKey: Self.pinKey(root)) ?? [])
     folder = nil
     anchor = nil
@@ -779,7 +808,9 @@ final class NotesSession: ObservableObject {
     catalog = VaultCatalog()
     topicIndex = WritingTopicIndex()
     clearSelection()
-    reload(selecting: preferWelcome ? root.appendingPathComponent("Start here.md") : nil, refreshSearch: false)
+    homeNote = HomeNote.load(in: root)
+    let fallback = preferWelcome ? root.appendingPathComponent("Start here.md") : nil
+    reload(selecting: homeNote ?? fallback, refreshSearch: false)
   }
 
   func reload(selecting url: URL? = nil, edit: Bool = false, refreshSearch: Bool = true) {
@@ -892,6 +923,7 @@ final class NotesSession: ObservableObject {
     }
     do {
       let (source, bytes) = try NoteFiles.read(url, in: vault)
+      captureTabIfNeeded()
       forgetArrangementUndo()
       linkStatus = ""
       externalRevision = nil
@@ -899,6 +931,10 @@ final class NotesSession: ObservableObject {
       savedText = source
       base = bytes
       hasActiveParagraph = false
+      activeEmphasis = []
+      editingLineOffset = nil
+      resumeTab = nil
+      closedPages.removeAll { $0 == url }
       note = url
       searchReveal = nil
       if !openPages.contains(url) { openPages.append(url) }
@@ -914,6 +950,12 @@ final class NotesSession: ObservableObject {
     }
   }
 
+  private func rememberClosed(_ page: URL) {
+    closedPages.removeAll { $0 == page }
+    closedPages.append(page)
+    if closedPages.count > 16 { tabStops.removeValue(forKey: closedPages.removeFirst()) }
+  }
+
   func closePage(_ url: URL) {
     guard let index = openPages.firstIndex(of: url) else { return }
     if note == url {
@@ -921,15 +963,46 @@ final class NotesSession: ObservableObject {
       let others = openPages.filter { $0 != url }
       if others.isEmpty { showFolder(folder) }
       else {
-        openLinkedPage(others[min(index, others.count - 1)])
-        guard note != url else { return }
+        let neighbour = others[min(index, others.count - 1)]
+        switchTab(to: neighbour)
+        guard note == neighbour else { return }
       }
     }
     openPages.remove(at: index)
+    rememberClosed(url)
+  }
+
+  func closeOtherTabs() {
+    guard let note else { return }
+    for page in openPages.reversed() where page != note { rememberClosed(page) }
+    openPages = [note]
+  }
+
+  func reopenTab() {
+    while let page = closedPages.last {
+      if !FileManager.default.fileExists(atPath: page.path) {
+        closedPages.removeLast()
+        tabStops.removeValue(forKey: page)
+        continue
+      }
+      openLinkedPage(page)
+      if note == page { resumeTab = page }
+      return
+    }
+  }
+
+  private func captureTabIfNeeded() {
+    guard let note, openPages.contains(note) else { return }
+    tabStops[note] = isEditing ? nil : activeViewport?.stop(for: note, in: pageSnapshot)
+    activeViewport = nil
   }
 
   private func clearSelection() {
+    captureTabIfNeeded()
     hasActiveParagraph = false
+    editingLineOffset = nil
+    activeEmphasis = []
+    resumeTab = nil
     forgetArrangementUndo()
     writingFocus = false
     note = nil
@@ -1080,17 +1153,21 @@ final class NotesSession: ObservableObject {
       }
       let receipt = try VaultBin.store(page, in: vault, expected: expected, starred: pins.contains(url.path))
       emblems.move(url, to: VaultBin.file(receipt, in: vault))
+      covers.move(url, to: VaultBin.file(receipt, in: vault))
       pendingLinks.remove(url)
       waitingForLinks[url] = nil
       linkJobs.removeValue(forKey: url)?.cancel()
       linkRevisions.removeValue(forKey: url)
       if receipt.starred { togglePin(url) }
+      if homeNote == url { setHome(nil) }
       if previewNote?.url == url { previewNote = nil }
       if note == url {
         clearSelection()
         navigation.visit(.library(folder: folder))
       }
       openPages.removeAll { $0 == url }
+      closedPages.removeAll { $0 == url }
+      tabStops.removeValue(forKey: url)
       recentPaths.removeAll { $0 == receipt.originalPath }
       if let recentsKey { UserDefaults.standard.set(recentPaths, forKey: recentsKey) }
       topicIndex.remove(url)
@@ -1107,6 +1184,7 @@ final class NotesSession: ObservableObject {
     if open && !save() { return }
     let url = try VaultBin.restore(receipt, in: vault)
     emblems.move(VaultBin.file(receipt, in: vault), to: url)
+    covers.move(VaultBin.file(receipt, in: vault), to: url)
     indexNewPage(url)
     if receipt.starred && !pins.contains(url.path) { togglePin(url) }
     if undoDeletion?.id == receipt.id { undoDeletion = nil }

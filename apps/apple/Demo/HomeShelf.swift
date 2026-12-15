@@ -41,13 +41,21 @@ struct QuickClassPage {
 struct ChecklistProgress: Sendable {
   var done = 0
   var total = 0
+  /// A bounded excerpt for checklist-only cards. Never hold a Substring
+  /// into the original file or open the file on a scrolling frame.
+  var nextTask: String?
   var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
 
   init(in blocks: [MarkdownBlock] = []) {
     for row in blocks where !row.isCode && row.source.contains("[") {
       if let task = row.source.firstMatch(of: /^\s*[-+*]\s+\[([xX ])\]\s+(.+)$/) {
         total += 1
-        if task.output.1 != " " { done += 1 }
+        if task.output.1 != " " {
+          done += 1
+        } else if nextTask == nil {
+          let text = String(task.output.2.prefix(140)).trimmingCharacters(in: .whitespaces)
+          if !text.isEmpty { nextTask = text }
+        }
       }
     }
   }
@@ -89,6 +97,7 @@ struct ClassOrbit: View {
 
 struct HomeShelf: View {
   @ObservedObject var session: NotesSession
+  var layout = LibrarySize()
   @Environment(\.notebookReduceMotion) private var reduced
   @State private var subject = ""
   @State private var pulse = 0
@@ -99,29 +108,29 @@ struct HomeShelf: View {
 
   var body: some View {
     let progress = session.taskCounts
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 14) {
-        entry.frame(minWidth: 405)
-        review(progress).frame(minWidth: 184, maxWidth: 214)
-      }
-      VStack(spacing: 10) {
-        entry
-        review(progress, compact: true)
-      }
+    HStack(spacing: layout.compact ? 9 : 14) {
+      entry
+      review(progress).frame(width: layout.narrow ? 59 : layout.compact ? 122 : 204)
     }
     .onChange(of: typing) { _, focused in if focused { pulse &+= 1 } }
     .onAppear { pulse &+= 1 }
   }
 
   private var entry: some View {
-    VStack(alignment: .leading, spacing: 13) {
-      HStack(spacing: 9) {
-        Image(systemName: "graduationcap.fill").font(.system(size: 18)).foregroundStyle(accent)
-        Text("Quick Class").font(.system(size: 20, weight: .semibold, design: look.design))
-        ClassOrbit(trigger: pulse)
+    VStack(alignment: .leading, spacing: layout.compact ? 6 : 13) {
+      if !layout.compact {
+        HStack(spacing: 9) {
+          Image(systemName: "graduationcap.fill").font(.system(size: 18)).foregroundStyle(accent)
+          Text("Quick Class").font(.system(size: 20, weight: .semibold, design: look.design))
+          ClassOrbit(trigger: pulse)
+        }
       }
       HStack(spacing: 8) {
-        TextField("Class or topic", text: $subject)
+        if layout.compact {
+          Image(systemName: "graduationcap.fill").font(.system(size: 16)).foregroundStyle(accent)
+            .accessibilityHidden(true)
+        }
+        TextField(layout.compact ? "Quick Class" : "Class or topic", text: $subject)
           .textFieldStyle(.plain).focused($typing)
           .font(.system(size: 14)).accessibilityLabel("Class or topic").onSubmit(start)
           .padding(.vertical, 9).padding(.horizontal, 13)
@@ -129,17 +138,17 @@ struct HomeShelf: View {
           .overlay { Capsule().strokeBorder(typing ? accent : look.ink.opacity(0.12)) }
         Button(action: start) {
           Image(systemName: "arrow.right").font(.headline)
-        }.buttonStyle(StudioActionStyle(prominent: true))
+        }.buttonStyle(StudioActionStyle(prominent: true, small: layout.compact))
           .accessibilityLabel("Start note")
           .help("Start with key ideas, questions and next actions. Recording stays off. ⇧⌘N")
-      }.frame(minWidth: 190, maxWidth: 310)
-    }.padding(.horizontal, 19).padding(.vertical, 17)
-      .frame(maxWidth: .infinity, minHeight: 123, alignment: .leading)
+      }.frame(minWidth: layout.compact ? 146 : 190, maxWidth: 310)
+    }.padding(.horizontal, layout.compact ? 12 : 19).padding(.vertical, layout.compact ? 9 : 17)
+      .frame(maxWidth: .infinity, minHeight: layout.compact ? 57 : 123, alignment: .leading)
       .background(alignment: .trailing) {
         GeometryReader { size in
           ThemeIllustration(look: look, tilt: !reduced && (hovered || typing) ? 1 : 0)
-            .frame(width: min(228, size.size.width * 0.44))
-            .opacity(size.size.width > 402 ? 1 : 0.36)
+            .frame(width: min(layout.compact ? 125 : 228, size.size.width * 0.44))
+            .opacity(size.size.width > 425 ? 1 : layout.compact ? 0.12 : 0.36)
             .frame(maxWidth: .infinity, alignment: .trailing).id(look.name)
         }
       }
@@ -152,9 +161,9 @@ struct HomeShelf: View {
 
   private func start() { session.quickClass(subject) }
 
-  private func review(_ count: ChecklistProgress, compact: Bool = false) -> some View {
+  private func review(_ count: ChecklistProgress) -> some View {
     Button { session.showingTasks = true } label: {
-      HStack(spacing: 11) {
+      HStack(spacing: layout.compact ? 8 : 11) {
         ZStack {
           Circle().stroke(accent.opacity(0.16), lineWidth: 4)
           Circle().trim(from: 0, to: count.fraction)
@@ -162,20 +171,23 @@ struct HomeShelf: View {
             .rotationEffect(.degrees(-90))
             .animation(reduced ? nil : .spring(duration: 0.36, bounce: 0.15), value: count.fraction)
           Image(systemName: count.total == count.done && count.total > 0 ? "checkmark" : "checklist")
-            .font(.title3.weight(.semibold)).foregroundStyle(accent)
-        }.frame(width: 43, height: 43)
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Tasks").font(.system(size: 16, weight: .semibold, design: look.design))
-          Text(count.total == 0 ? "Open checklist" : "\(count.done) of \(count.total) done")
-            .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-            .contentTransition(reduced ? .identity : .numericText())
+            .font((layout.compact ? Font.callout : .title3).weight(.semibold)).foregroundStyle(accent)
+        }.frame(width: layout.compact ? 32 : 43, height: layout.compact ? 32 : 43)
+        if !layout.narrow {
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Tasks").font(.system(size: layout.compact ? 13 : 16, weight: .semibold, design: look.design))
+            Text(layout.compact ? "\(count.done)/\(count.total)" : count.total == 0 ? "Open checklist" : "\(count.done) of \(count.total) done")
+              .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+              .contentTransition(reduced ? .identity : .numericText())
+          }
+          Spacer(minLength: 0)
+          if !layout.compact { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
         }
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-      }.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: compact ? 72 : 123)
+      }.padding(.horizontal, layout.compact ? 10 : 16).frame(maxWidth: .infinity, minHeight: layout.compact ? 57 : 123)
         .contentShape(RoundedRectangle(cornerRadius: 18))
     }.buttonStyle(.plain)
       .modifier(StudioSurface(radius: look.radius, tint: look.contrasting))
+      .accessibilityLabel("Tasks, \(count.done) of \(count.total) done")
       .help("Open tasks across this vault")
   }
 }

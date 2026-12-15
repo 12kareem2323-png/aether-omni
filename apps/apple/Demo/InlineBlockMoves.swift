@@ -91,6 +91,7 @@ struct InlineBlockMoves: ViewModifier {
   @ObservedObject var session: NotesSession
   let note: URL
   @Binding var appearance: BlockDragAppearance
+  let viewport: NoteViewport
   let drop: (BlockKind, Int) -> Void
   @Environment(\.undoManager) private var undo
   @State private var map: BlockMap?
@@ -118,6 +119,10 @@ struct InlineBlockMoves: ViewModifier {
               let rect = geometry[anchor]
               return rect.width > 0 ? rect : nil
             }
+            Color.clear.allowsHitTesting(false)
+              .onChange(of: NoteViewport.range(frames, height: geometry.size.height), initial: true) { _, range in
+                viewport.visible = range
+              }
             if map.rows.count > 1 {
               PageMoveGutter(
                 map: map, frames: frames, size: geometry.size, appearance: $appearance, scroll: scroll,

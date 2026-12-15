@@ -131,7 +131,7 @@ enum StorageIssue: LocalizedError {
 }
 
 struct NotebookTransfer: Sendable {
-  struct Entry: Sendable {
+  struct Entry: Sendable, Equatable {
     let path: String
     let stamp: CatalogFileStamp
     let asset: Bool
@@ -229,55 +229,81 @@ struct NotebookTransfer: Sendable {
     return Self(source: source, notes: notes, files: files.sorted { $0.path < $1.path })
   }
 
-  /// Stage a fresh sibling and publish it without replacing an existing folder.
-  /// Staging is private to this operation. The original is never moved or edited.
-  func copy(to parent: URL) throws -> URL {
-    guard notes > 0 else { throw StorageIssue.empty }
+  /// Stream through a checked file descriptor. A review is invalid if Finder
+  /// replaces the file, a symlink appears or the bytes change during a read.
+  func stream(_ entry: Entry, consume: (Data) throws -> Void) throws {
+    let src = source.appendingPathComponent(entry.path)
+    try Task.checkCancellation()
+    guard NoteFiles.canonical(src).path == src.path, CatalogFileStamp(src) == entry.stamp
+      else { throw StorageIssue.changed(entry.path) }
+    try Self.requireLocal(src)
+    let fd = open(src.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    guard fd >= 0 else { throw StorageIssue.changed(entry.path) }
+    let input = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? input.close() }
+    var stat = stat()
+    guard fstat(fd, &stat) == 0, (stat.st_mode & S_IFMT) == S_IFREG,
+          stat.st_dev == entry.stamp.device && stat.st_ino == entry.stamp.inode else {
+      throw StorageIssue.changed(entry.path)
+    }
+    var length: Int64 = 0
+    while let chunk = try input.read(upToCount: 256 * 1024), !chunk.isEmpty {
+      try Task.checkCancellation()
+      length += Int64(chunk.count)
+      guard length <= entry.stamp.size else { throw StorageIssue.changed(entry.path) }
+      try consume(chunk)
+    }
+    guard length == entry.stamp.size, CatalogFileStamp(src) == entry.stamp else {
+      throw StorageIssue.changed(entry.path)
+    }
+  }
+
+  func write(_ entry: Entry, as path: String, in stage: URL) throws {
+    let dst = stage.appendingPathComponent(path)
+    guard dst.standardized.path.hasPrefix(stage.path + "/") else { throw StorageIssue.blocked }
+    try FileManager.default.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard NoteFiles.canonical(dst.deletingLastPathComponent()).path == dst.deletingLastPathComponent().path
+      else { throw StorageIssue.blocked }
+    let out = open(dst.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    guard out >= 0 else { throw StorageIssue.unfinished }
+    let output = FileHandle(fileDescriptor: out, closeOnDealloc: true)
+    defer { try? output.close() }
+    try stream(entry) { try output.write(contentsOf: $0) }
+    try output.synchronize()
+    try output.close()
+  }
+
+  /// Both single copies and combined copies publish a fresh folder. Never
+  /// replace an existing path, even if it appears after the review.
+  static func publish(in parent: URL, stem: String, excluding sources: [URL],
+                      populate: (URL) throws -> Void) throws -> URL {
     let root = NoteFiles.canonical(parent)
-    guard source.path != root.path, !root.path.hasPrefix(source.path + "/") else { throw StorageIssue.nested }
+    guard !sources.contains(where: { root.path == $0.path || root.path.hasPrefix($0.path + "/") })
+      else { throw StorageIssue.nested }
     let fm = FileManager.default
     let stage = root.appendingPathComponent(".aether-transfer-" + UUID().uuidString, isDirectory: true)
     try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
     defer { try? fm.removeItem(at: stage) }
-    for entry in files {
-      try Task.checkCancellation()
-      let src = source.appendingPathComponent(entry.path)
-      let dst = stage.appendingPathComponent(entry.path)
-      guard NoteFiles.canonical(src).path == src.path, CatalogFileStamp(src) == entry.stamp,
-            dst.standardized.path.hasPrefix(stage.path + "/") else { throw StorageIssue.changed(entry.path) }
-      try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let fd = open(src.path, O_RDONLY | O_NOFOLLOW)
-      guard fd >= 0 else { throw StorageIssue.changed(entry.path) }
-      let input = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-      defer { try? input.close() }
-      var stat = stat()
-      guard fstat(fd, &stat) == 0, (stat.st_mode & S_IFMT) == S_IFREG,
-            stat.st_dev == entry.stamp.device && stat.st_ino == entry.stamp.inode else { throw StorageIssue.changed(entry.path) }
-      let out = open(dst.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-      guard out >= 0 else { throw StorageIssue.unfinished }
-      let output = FileHandle(fileDescriptor: out, closeOnDealloc: true)
-      defer { try? output.close() }
-      var length: Int64 = 0
-      while let chunk = try input.read(upToCount: 256 * 1024), !chunk.isEmpty {
-        try Task.checkCancellation()
-        length += Int64(chunk.count)
-        guard length <= entry.stamp.size else { throw StorageIssue.changed(entry.path) }
-        try output.write(contentsOf: chunk)
-      }
-      try output.synchronize()
-      try output.close()
-      guard length == entry.stamp.size, CatalogFileStamp(src) == entry.stamp else { throw StorageIssue.changed(entry.path) }
-    }
-    for entry in files {
-      try Task.checkCancellation()
-      guard CatalogFileStamp(source.appendingPathComponent(entry.path)) == entry.stamp else { throw StorageIssue.changed(entry.path) }
-    }
-    let stem = String(source.lastPathComponent.prefix(70)) + " – Aether"
+    try populate(stage)
+    try Task.checkCancellation()
     for suffix in 1...1000 {
       let url = root.appendingPathComponent(stem + (suffix == 1 ? "" : " \(suffix)"), isDirectory: true)
       if renamex_np(stage.path, url.path, UInt32(RENAME_EXCL)) == 0 { return url }
       if errno != EEXIST { throw StorageIssue.unfinished }
     }
     throw StorageIssue.unfinished
+  }
+
+  func copy(to parent: URL) throws -> URL {
+    guard notes > 0 else { throw StorageIssue.empty }
+    let stem = String(source.lastPathComponent.prefix(70)) + " – Aether"
+    return try Self.publish(in: parent, stem: stem, excluding: [source]) { stage in
+      for entry in files { try write(entry, as: entry.path, in: stage) }
+      for entry in files {
+        try Task.checkCancellation()
+        guard CatalogFileStamp(source.appendingPathComponent(entry.path)) == entry.stamp
+          else { throw StorageIssue.changed(entry.path) }
+      }
+    }
   }
 }

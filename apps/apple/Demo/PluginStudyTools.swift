@@ -126,11 +126,9 @@ struct PluginStudyTools: View {
       }
       aliases = decoded
     }
-    let body = NoteFiles.body(markdown)
-    let changed = action.transform(body: body, emoji: aliases)
-    guard !changed.utf8.elementsEqual(body.utf8) else { conversionError = "No matching text on this page."; return }
-    let header = markdown.utf8.dropLast(body.utf8.count)
-    rewrite = Rewrite(action: action, original: markdown, updated: String(decoding: header, as: UTF8.self) + changed)
+    let updated = action.transform(note: markdown, emoji: aliases)
+    guard !updated.utf8.elementsEqual(markdown.utf8) else { conversionError = "No matching text on this page."; return }
+    rewrite = Rewrite(action: action, original: markdown, updated: updated)
     conversionError = nil
   }
 
@@ -186,20 +184,31 @@ private struct PluginEntry: Decodable, Identifiable {
   let repo: String
   let license_label: String
   let status: String
+  let action: String?
+  var available: Bool { action != nil }
 }
 
-private struct PluginDirectory: View {
+struct PluginDirectory: View {
   let note: URL?
   @Environment(\.dismiss) private var dismiss
   @State private var entries: [PluginEntry] = []
   @State private var selected: PluginEntry.ID?
   @State private var query = ""
   @State private var error: String?
+  @State private var availableOnly = true
+  @FocusState private var searching: Bool
   private var matches: [PluginEntry] {
-    guard !query.isEmpty else { return entries }
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
     return entries.filter {
-      $0.name.localizedCaseInsensitiveContains(query) || $0.description.localizedCaseInsensitiveContains(query)
+      (!availableOnly || $0.available) && (term.isEmpty || $0.name.localizedCaseInsensitiveContains(term)
+        || $0.description.localizedCaseInsensitiveContains(term)
+        || $0.action?.localizedCaseInsensitiveContains(term) == true
+        || String($0.rank) == term || $0.id.localizedCaseInsensitiveContains(term))
     }
+  }
+
+  private func selectFirstMatch() {
+    if !matches.contains(where: { $0.id == selected }) { selected = matches.first?.id }
   }
 
   var body: some View {
@@ -210,19 +219,44 @@ private struct PluginDirectory: View {
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }
       Text("Top 200 by cumulative downloads · 7 December 2026").font(.caption).foregroundStyle(.secondary)
-      TextField("Search plugins", text: $query)
+      HStack(spacing: 12) {
+        TextField("Find a workflow or plugin", text: $query).focused($searching)
+          .textFieldStyle(.roundedBorder)
+        Picker("Show", selection: $availableOnly) {
+          Text("In Aether (\(entries.filter(\.available).count))").tag(true)
+          Text("All \(entries.count)").tag(false)
+        }.labelsHidden().pickerStyle(.segmented).fixedSize()
+      }
       HSplitView {
         List(matches, selection: $selected) { item in
-          HStack { Text("\(item.rank)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+          HStack {
+            Text("\(item.rank)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 25)
             Text(item.name).lineLimit(1)
+            Spacer()
+            if item.available {
+              Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
+                .accessibilityLabel("Has a native feature")
+            }
           }.tag(item.id)
-        }.frame(minWidth: 170)
+        }.frame(minWidth: 218, idealWidth: 232)
+        ScrollView {
         VStack(alignment: .leading, spacing: 11) {
           if let plugin = matches.first(where: { $0.id == selected }) {
-            Text(plugin.name).font(.headline)
+            Text(plugin.name).font(.title2.bold())
+            if let action = plugin.action {
+              VStack(alignment: .leading, spacing: 7) {
+                Label("Try it in Aether", systemImage: "cursorarrow.click.2").fontWeight(.semibold)
+                Text(verbatim: action).fixedSize(horizontal: false, vertical: true)
+              }
+              .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+              .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+            } else {
+              Label("Directory entry only", systemImage: "info.circle")
+                .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+            }
             Text(verbatim: plugin.description)
             Text("\(plugin.downloads.formatted()) downloads · \(plugin.license_label)").foregroundStyle(.secondary)
-            Text(verbatim: plugin.status).font(.callout)
+            Text(verbatim: plugin.status.replacingOccurrences(of: "Native subset: ", with: "")).font(.callout)
             if let source = URL(string: "https://github.com/" + plugin.repo) { Link("Source repository", destination: source) }
             if let listing = URL(string: "https://obsidian.md/plugins?id=" + plugin.id) { Link("Official Obsidian listing", destination: listing) }
             if let note, NSWorkspace.shared.urlForApplication(withBundleIdentifier: "md.obsidian") != nil {
@@ -236,20 +270,23 @@ private struct PluginDirectory: View {
             }
           } else { Text(error ?? (matches.isEmpty ? "No matching plugins" : "Select a plugin")).foregroundStyle(.secondary) }
           Spacer()
-        }.padding(10).frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
+        }.padding(12).frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
+        }
       }
+      Label("Native tools cover selected features. The directory never runs plugin code.", systemImage: "checkmark.shield")
+        .font(.callout).foregroundStyle(.secondary)
     }
-    .padding(18).frame(minWidth: 590, idealWidth: 700, minHeight: 425)
+    .padding(18).frame(minWidth: 575, idealWidth: 690, minHeight: 380, idealHeight: 455)
     .task {
       do {
         guard let url = Bundle.main.url(forResource: "top-200", withExtension: "json", subdirectory: "Obsidian")
         else { throw CocoaError(.fileNoSuchFile) }
         entries = try JSONDecoder().decode([PluginEntry].self, from: Data(contentsOf: url))
-        selected = entries.first?.id
+        selectFirstMatch()
+        searching = true
       } catch { self.error = "The bundled plugin directory could not be loaded." }
     }
-    .onChange(of: query) { _, _ in
-      if !matches.contains(where: { $0.id == selected }) { selected = matches.first?.id }
-    }
+    .onChange(of: query) { selectFirstMatch() }
+    .onChange(of: availableOnly) { selectFirstMatch() }
   }
 }

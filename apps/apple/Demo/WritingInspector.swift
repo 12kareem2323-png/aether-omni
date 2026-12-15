@@ -3,7 +3,7 @@ import SwiftUI
 
 enum StudioTab: String, CaseIterable { case insert = "Insert", format = "Format", style = "Style", info = "Info" }
 enum StudioCommand {
-  case insert(BlockKind), format(ParagraphStyle), inline(InlineStyle), attach, linkBoard, markup(String)
+  case nesting(Bool), findHere, insert(BlockKind), format(ParagraphStyle), inline(InlineStyle), attach, linkBoard, markup(String)
 }
 enum ParagraphStyle: String, CaseIterable {
   case title = "Title", subtitle = "Subtitle", heading = "Heading", body = "Body", quote = "Quote"
@@ -14,10 +14,6 @@ enum ParagraphStyle: String, CaseIterable {
     case .quote: "> "; case .bullet: "- "; case .task: "- [ ] "; case .numbered: "1. "
     }
   }
-  func applying(to text: String) -> String {
-    let marker = text.firstMatch(of: /^(?:#{1,6}\s+|[-*+]\s+\[[xX ]\]\s+|[-*+]\s+|\d+[.)]\s+|>\s?)/)
-    return prefix + (marker.map { String(text[$0.range.upperBound...]) } ?? text)
-  }
 }
 enum InlineStyle: String, CaseIterable {
   case bold = "Bold", italic = "Italic", strike = "Strikethrough", code = "Inline code"
@@ -25,9 +21,11 @@ enum InlineStyle: String, CaseIterable {
   var symbol: String { switch self { case .bold: "bold"; case .italic: "italic"; case .strike: "strikethrough"; case .code: "chevron.left.forwardslash.chevron.right" } }
 }
 
-enum PageTypeface: String, CaseIterable {
+enum PageTypeface: String, CaseIterable, Codable, Sendable {
   case vault = "Vault", system = "System", serif = "Serif", mono = "Mono", round = "Round"
-  func resolved(in theme: NoteTheme?) -> Self { self == .vault ? theme?.typeface ?? .system : self }
+  func resolved(in style: VaultStyle) -> Self {
+    self == .vault ? style.readingFace : self
+  }
   var design: Font.Design {
     switch self { case .vault, .system: .default; case .serif: .serif; case .mono: .monospaced; case .round: .rounded }
   }
@@ -58,7 +56,7 @@ struct WritingInspector: View {
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.undoManager) private var undo
-  @State private var tab = StudioTab.insert
+  @SceneStorage("AetherNotes.selectedInspector") private var tab = StudioTab.insert
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -97,24 +95,73 @@ struct WritingInspector: View {
   }
 
   private var formatTools: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    let look = session.vaultStyle.look
+    let block = session.editingLineOffset.flatMap { session.pageSnapshot.row(at: $0) }
+    let active = session.hasActiveParagraph ? block : nil
+    let style = active.flatMap { ParagraphStyle(marker: WritingLine($0.source).marker) }
+    let code = active?.isCode == true
+    return VStack(alignment: .leading, spacing: 13) {
       label("Paragraph")
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 85))], spacing: 7) {
-        ForEach(ParagraphStyle.allCases, id: \.self) { style in
-          Button(style.rawValue) { session.pageCommands.send(.format(style)) }
-            .frame(maxWidth: .infinity, minHeight: 30).buttonStyle(.bordered).lineLimit(1)
+      LazyVGrid(columns: [.init(.flexible(), spacing: 8), .init(.flexible())], spacing: 8) {
+        ForEach(ParagraphStyle.allCases, id: \.self) { item in
+          let chosen = item == style && !code
+          Button {
+            session.pageCommands.send(.format(item))
+          } label: {
+            HStack(spacing: 5) {
+              Group {
+                switch item {
+                case .title: Text("H1")
+                case .subtitle: Text("H2")
+                case .heading: Text("H3")
+                default: Image(systemName: item.symbol)
+                }
+              }
+              .frame(width: 23).foregroundStyle(look.accent)
+              .font(.system(size: 12, weight: .semibold, design: .rounded))
+              Text(item.rawValue).lineLimit(1).minimumScaleFactor(0.86)
+                .font(.system(size: 12, weight: chosen ? .semibold : .medium, design: look.controlDesign))
+              Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 32)
+            .background(look.accent.opacity(chosen ? 0.18 : 0), in: look.tile(12))
+            .overlay { look.tile(12).strokeBorder(chosen ? look.accent.opacity(0.68) : .clear) }
+          }.buttonStyle(InsertTileStyle())
+            .accessibilityLabel(item.rawValue).accessibilityAddTraits(chosen ? .isSelected : [])
+            .help(active == nil ? "Insert a new paragraph" : "Apply \(item.rawValue) to this paragraph")
         }
+      }.disabled(code).opacity(code ? 0.5 : 1)
+      if let active, !code && WritingLine(active.source).isListItem {
+        HStack {
+          Button("Outdent", systemImage: "decrease.indent") { session.pageCommands.send(.nesting(false)) }
+            .disabled(active.source.first?.isWhitespace != true)
+          Button("Indent", systemImage: "increase.indent") { session.pageCommands.send(.nesting(true)) }
+        }
+        .buttonStyle(StudioActionStyle(small: true))
+        .help("Move the list item and its children together")
       }
-      label("Text")
       HStack {
-        ForEach(InlineStyle.allCases, id: \.self) { style in
-          Button(style.rawValue, systemImage: style.symbol) { session.pageCommands.send(.inline(style)) }
-            .labelStyle(.iconOnly).help(style.rawValue)
-        }
+        label("Text")
+        Spacer()
+        ToolbarChoices()
       }
-      .disabled(!session.hasActiveParagraph)
-      if !session.hasActiveParagraph { Text("Choose a style to start a paragraph.").font(.callout).foregroundStyle(.secondary) }
+      FormatActions(compact: false, active: active == nil || code ? [] : session.activeEmphasis) { session.pageCommands.send(.inline($0)) }
+        .disabled(active == nil || code)
+      if code {
+        Text("Code stays as typed. Click a paragraph outside the code block to style it.")
+          .font(.callout).foregroundStyle(.secondary)
+      } else if active == nil {
+        Text("Choose a style for a new paragraph, or click a line to change it.")
+          .font(.callout).foregroundStyle(.secondary)
+      } else {
+        Text("Select a word or format the whole line. Click the same button again to remove the style.")
+          .font(.callout).foregroundStyle(.secondary)
+      }
+      Divider()
+      label("Reading width")
+      Toggle("Wide page", isOn: $wide).toggleStyle(.switch).controlSize(.small)
     }
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: style)
   }
 
   private func stepTheme(_ step: Int) {
@@ -138,7 +185,7 @@ struct WritingInspector: View {
             Text("Change icon").font(.caption.weight(.medium)).opacity(0.8)
           }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("Change note icon")
-        Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle.theme).design, weight: .semibold))
+        Text(session.title).font(.system(.title3, design: typeface.resolved(in: session.vaultStyle).design, weight: .semibold))
           .lineLimit(2).padding(.trailing, 50)
       }
       .padding(15).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
@@ -150,6 +197,17 @@ struct WritingInspector: View {
       .background(colors.paper).clipShape(look.tile(18))
       .overlay { look.tile(18).strokeBorder(look.accent.opacity(0.25)) }
       .id(look.name).transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+      HStack {
+        EditCoverButton(session: session, note: note)
+          .buttonStyle(StudioActionStyle(small: true)).fixedSize()
+        Spacer(minLength: 4)
+        if let art = session.covers.art(for: note) {
+          CoverBand(picture: art).frame(width: 68, height: 31).clipShape(look.tile(9))
+            .allowsHitTesting(false)
+        }
+      }
+      Divider()
+      label("Notebook theme")
       HStack {
         Button("Previous theme", systemImage: "chevron.left") { stepTheme(-1) }
           .labelStyle(.iconOnly).help("Previous theme")
@@ -169,7 +227,7 @@ struct WritingInspector: View {
       label("Typeface")
       Picker("Typeface", selection: $typeface) {
         ForEach(PageTypeface.allCases, id: \.self) { face in
-          Text(face.rawValue).font(.system(.body, design: face.resolved(in: session.vaultStyle.theme).design)).tag(face)
+          Text(face.rawValue).font(.system(.body, design: face.resolved(in: session.vaultStyle).design)).tag(face)
         }
       }.pickerStyle(.menu).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
       Toggle("Wide page", isOn: $wide)
@@ -208,6 +266,73 @@ struct WritingInspector: View {
     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
   }
 
+}
+
+/// Shared by the inspector and the compact selection controls. Use buttons
+/// so that applying a style does not transfer keyboard focus to a popover.
+enum ToolbarPreference {
+  static let key = "AetherNotes.hiddenFormatActions"
+  static func items(_ hidden: String) -> [InlineStyle] {
+    let keys = Set(hidden.split(separator: "|").map(String.init))
+    let visible = InlineStyle.allCases.filter { !keys.contains($0.rawValue) }
+    return visible.isEmpty ? InlineStyle.allCases : visible
+  }
+
+  static func changing(_ hidden: String, action: InlineStyle, show: Bool) -> String {
+    var actions = Set(items(hidden))
+    if show { actions.insert(action) }
+    else if actions.count > 1 { actions.remove(action) }
+    return InlineStyle.allCases.filter { !actions.contains($0) }.map(\.rawValue).joined(separator: "|")
+  }
+}
+
+private struct ToolbarChoices: View {
+  @AppStorage(ToolbarPreference.key) private var hidden = ""
+  var body: some View {
+    Menu {
+      Section("When text is selected") {
+        ForEach(InlineStyle.allCases, id: \.self) { style in
+          Toggle(style.rawValue, isOn: Binding(get: {
+            ToolbarPreference.items(hidden).contains(style)
+          }, set: { visible in
+            hidden = ToolbarPreference.changing(hidden, action: style, show: visible)
+          }))
+          .disabled(ToolbarPreference.items(hidden) == [style])
+        }
+      }
+      Button("Show all tools") { hidden = "" }
+    } label: { Label("Customise selection toolbar", systemImage: "slider.horizontal.3").labelStyle(.iconOnly) }
+      .help("Choose the formatting buttons shown over the page")
+      .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+  }
+}
+
+struct FormatActions: View {
+  @AppStorage(ToolbarPreference.key) private var hidden = ""
+  var compact: Bool
+  var active: Set<InlineStyle> = []
+  let apply: (InlineStyle) -> Void
+  @Environment(\.noteTheme) private var theme
+
+  var body: some View {
+    let look = StudioLook(preset: theme)
+    HStack(spacing: compact ? 3 : 7) {
+      ForEach(compact ? ToolbarPreference.items(hidden) : InlineStyle.allCases, id: \.self) { style in
+        Button { apply(style) } label: {
+          let chosen = active.contains(style)
+          Image(systemName: style.symbol)
+            .font(.system(size: compact ? 12 : 14, weight: .medium))
+            .frame(minWidth: 24, maxWidth: compact ? 26 : .infinity, minHeight: compact ? 19 : 26)
+            .foregroundStyle(chosen ? look.accent : look.ink).contentShape(Rectangle())
+            .background(look.accent.opacity(chosen ? 0.20 : 0), in: look.tile(10))
+        }
+        .buttonStyle(InsertTileStyle()).accessibilityLabel(style.rawValue)
+        .accessibilityIdentifier((compact ? "selection." : "inspector.") + style.symbol)
+        .accessibilityAddTraits(active.contains(style) ? .isSelected : [])
+        .help(style == .bold ? "Bold (⌘B)" : style == .italic ? "Italic (⌘I)" : style.rawValue)
+      }
+    }
+  }
 }
 
 struct InsertTileStyle: ButtonStyle {

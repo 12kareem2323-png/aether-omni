@@ -4,15 +4,19 @@ enum FinderTab: String, CaseIterable { case pages = "Notes", commands = "Command
 
 enum WorkspaceCommand: Hashable {
   case web(ResearchEngine, String)
-  case emblem, storage, chatStudy, exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
+  case findHere, cover, emblem, storage, chatStudy, exportPage, recap, quickClass, recording, search, recentlyDeleted, mindMap
   case tutor(String), find(String), connect, tasks, themed, applyTheme(NoteTheme)
+  case goHome, makeHome, quickAdd
   case newNote, allNotes, star, focus, source, pageTools, settings, tool(VaultTool)
 
   @MainActor static func available(in session: NotesSession) -> [Self] {
     var items: [Self] = [.tutor(""), .newNote, .quickClass, .search, .web(.google, ""), .tasks, .themed]
+    if session.homeNote != nil { items.append(.goHome) }
+    if !session.catalog.notes.isEmpty { items.append(.quickAdd) }
     if session.note != nil {
-      items += [.recording, .mindMap, .connect, .star, .focus, .source, .emblem, .exportPage]
-      if !session.isEditing { items.append(.recap) }
+      items.append(.makeHome)
+      items += [.recording, .mindMap, .connect, .star, .focus, .source, .emblem, .cover, .exportPage]
+      if !session.isEditing { items += [.findHere, .recap] }
       if !session.isEditing && !session.writingFocus { items.append(.pageTools) }
     }
     items += [.allNotes, .chatStudy, .storage, .recentlyDeleted]
@@ -24,6 +28,8 @@ enum WorkspaceCommand: Hashable {
 
   @MainActor func label(in session: NotesSession) -> String {
     switch self {
+    case .findHere: "Find in This Note"
+    case .cover: "Change Page Cover"
     case .emblem: "Change Note Icon"
     case .chatStudy: "Ask ChatGPT"
     case .storage: "Linked Folders"
@@ -35,6 +41,9 @@ enum WorkspaceCommand: Hashable {
     case .tasks: "Show Tasks"
     case .themed: "Change Theme"
     case .applyTheme(let theme): "Apply " + theme.rawValue
+    case .goHome: "Open Home Note"
+    case .makeHome: session.homeNote == session.note ? "Start in All Notes" : "Make Home Note"
+    case .quickAdd: "Quick Add to Note"
     case .quickClass: "Quick Class"
     case .recording: "Class Session"
     case .exportPage: "Export Web Page…"
@@ -54,6 +63,8 @@ enum WorkspaceCommand: Hashable {
 
   var symbol: String {
     switch self {
+    case .findHere: "magnifyingglass"
+    case .cover: "photo.on.rectangle"
     case .emblem: "face.smiling"
     case .chatStudy: "bubble.left.and.text.bubble.right.fill"
     case .storage: "externaldrive.badge.icloud"
@@ -65,6 +76,8 @@ enum WorkspaceCommand: Hashable {
     case .tasks: "checklist"
     case .themed: "paintpalette"
     case .applyTheme(let theme): StudioLook(preset: theme).badge
+    case .goHome, .makeHome: "house"
+    case .quickAdd: "text.badge.plus"
     case .quickClass: "graduationcap"
     case .recording: "waveform"
     case .exportPage: "square.and.arrow.up"
@@ -86,8 +99,10 @@ enum WorkspaceCommand: Hashable {
     switch self {
     case .web: "⌥⌘B"
     case .tutor: "⇧⌘J"
+    case .findHere: "⌘F"
     case .search, .find: "⇧⌘F"
     case .mindMap: "⌥⌘M"
+    case .quickAdd: "⌥⌘A"
     case .quickClass: "⇧⌘N"
     case .newNote: "⌘N"
     case .recording: "⇧⌘L"
@@ -144,6 +159,8 @@ enum WorkspaceCommand: Hashable {
 
   var searchTerms: String {
     switch self {
+    case .findHere: "find this page match words next previous search paragraph"
+    case .cover: "add cover landscape illustration banner artwork page picture"
     case .emblem: "emoji custom icons symbol page badge emblem personalise"
     case .chatStudy: "chat gpt codex openai connect account study guide quiz compare selected notes online"
     case .storage: "google drive onedrive one drive icloud dropbox cloud storage sync open copy vault"
@@ -155,6 +172,9 @@ enum WorkspaceCommand: Hashable {
     case .tasks: "checklist to do items unfinished"
     case .themed: "themes appearance glass styles colour dark light typeface"
     case .applyTheme(let theme): theme.rawValue
+    case .quickAdd: "quickadd capture template task append log"
+    case .goHome: "homepage start page"
+    case .makeHome: "homepage startup choose first launch page"
     case .quickClass: "create lecture study template"
     case .recording: "microphone audio record transcript class import brief"
     case .exportPage: "save html publish share blog web preview webpage handout"

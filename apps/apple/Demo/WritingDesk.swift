@@ -10,7 +10,6 @@ struct WritingDesk: View {
   @AppStorage("AetherNotes.paperRuling") private var showRuling = true
   @Environment(\.undoManager) private var history
   @State private var compactTools = false
-  @Namespace private var selectionMotion
   @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var scheme
 
@@ -84,39 +83,9 @@ struct WritingDesk: View {
     let colors = paper.appearance(dark: scheme == .dark, theme: session.vaultStyle.theme)
     return VStack(spacing: 0) {
       if showTabs && session.openPages.count > 1 && !session.writingFocus {
-        ScrollViewReader { proxy in
-          ScrollView(.horizontal) {
-            HStack(spacing: 5) {
-              ForEach(session.openPages, id: \.self) { page in
-                let title = session.indexedNote(page)?.title
-                  ?? page.deletingPathExtension().lastPathComponent
-                HStack(spacing: 5) {
-                  Button { session.openLinkedPage(page) } label: {
-                    Label { Text(title) } icon: {
-                      EmblemMark(icon: session.emblems[page], fallback: session.vaultStyle.look.icon("doc.text"), look: session.vaultStyle.look)
-                    }.lineLimit(1).frame(maxWidth: 170)
-                  }.buttonStyle(.plain).help(page.path)
-                  Button("Close \(title)", systemImage: "xmark") { session.closePage(page) }
-                    .labelStyle(.iconOnly).font(.caption2).buttonStyle(.plain)
-                }
-                .padding(.horizontal, 9).padding(.vertical, 6)
-                .background {
-                  if page == note {
-                    session.vaultStyle.look.tile(12).fill(session.vaultStyle.effectiveAccent.opacity(0.2))
-                      .matchedGeometryEffect(id: "selectedPage", in: selectionMotion)
-                  }
-                }
-                .contextMenu { ChangeEmblemButton(session: session, url: page) }
-                .id(page)
-              }
-            }.animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.15), value: note)
-              .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: session.openPages)
-              .padding(.horizontal, 10).padding(.vertical, 4)
-          }.scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(note) }
-        }.padding(.top, 4).background(session.vaultStyle.look.paper)
+        NoteTabStrip(session: session, selected: note)
       }
-      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle.theme), wide: wide, ink: colors.ink)
+      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle), wide: wide, ink: colors.ink)
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)

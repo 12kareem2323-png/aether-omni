@@ -10,6 +10,30 @@ enum LinkedBoardCheck {
         precondition(board.background == .dark)
         board.elements = [DrawingElement(kind: .line, points: [InkPoint(x: 35, y: 18), InkPoint(x: 131, y: 48)])]
         let session = DrawingSession(board: board, storesPreferences: false)
+        precondition(session.lineWidth == 4 && session.brushSettings.minWidth == 4)
+        // Test sRGB contrast for the actual board palette at full opacity.
+        func relativeLight(_ c: NSColor) -> Double {
+            let rgb = c.usingColorSpace(.sRGB)!
+            func linear(_ x: CGFloat) -> Double {
+                x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
+                + 0.0722 * linear(rgb.blueComponent)
+        }
+        for (style, paper) in [(BackgroundKind.dark, InkColor(r: 0.1, g: 0.12, b: 0.15)),
+                               (.blueprint, InkColor(r: 0.075, g: 0.20, b: 0.36))] {
+            var sheet = board
+            sheet.background = style
+            for swatch in InkColor.palette {
+                let visible = BoardRenderer.visibleColor(swatch, board: sheet)
+                precondition((relativeLight(visible) + 0.05) / (relativeLight(paper.ns) + 0.05) >= 5)
+            }
+            let custom = InkColor(r: 0.64, g: 0.29, b: 0.18, a: 0.76)
+            precondition(BoardRenderer.visibleColor(custom, board: sheet) == custom.ns)
+            sheet.background = .plain
+            for swatch in InkColor.palette { precondition(BoardRenderer.visibleColor(swatch, board: sheet) == swatch.ns) }
+        }
+        precondition(BoardStencil.allCases.count == 8)
         let viewport = CGSize(width: 640, height: 292)
         let paper = CGRect(x: 0, y: 0, width: board.width, height: board.height)
         precondition(LinkedViewport.fitting(paper, in: .zero) == nil)
@@ -63,7 +87,7 @@ enum LinkedBoardCheck {
             preview.elements = BoardStencil.axes.components(at: .init(x: 600, y: 315), scale: 1.35)
             try BoardSnapshot.png(preview).write(to: URL(fileURLWithPath: path))
         }
-        print("Velin viewport, paper, four editable diagrams, undo/redo, out-of-sheet ink and PNG round trips passed.")
+        print("Velin viewport, paper, eight editable diagrams, dark paper contrast, undo/redo, out-of-sheet ink and PNG round trips passed.")
     }
 
     @MainActor static func main() throws {
