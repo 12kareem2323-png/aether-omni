@@ -60,7 +60,11 @@ def exercise(browser, base, width):
     else:
         page.locator(".film-play").press("Enter")
     page.wait_for_function("() => {const v=document.querySelector('video#mac-film'); return v.readyState>=2 && !v.paused && v.currentTime>0}")
-    assert player.evaluate("v=>v.controls && Math.abs(v.duration-60)<.06 && v.videoWidth>=1280")
+    assert player.evaluate("v=>v.controls && Math.abs(v.duration-60)<.06")
+    dimensions = player.evaluate("v=>[v.videoWidth, v.videoHeight]")
+    assert dimensions == ([864, 1080] if width < 500 else [1600, 900]), dimensions
+    films = {urlsplit(url).path.split("/")[-1] for url in requests if urlsplit(url).path.endswith(".mp4")}
+    assert films == ({"aether-on-phone.mp4"} if width < 500 else {"aether-in-60-seconds.mp4"}), films
     if width < 500:
         page.wait_for_function("document.getElementById('mac-film').currentTime >= 47.45")
         expect(controls.last).to_have_attribute("aria-current","step")
@@ -78,6 +82,12 @@ def exercise(browser, base, width):
         }""", arg=seconds)
         expect(btn).to_have_attribute("aria-current", "step")
         assert page.locator('.film-chapters [aria-current="step"]').count()==1
+    if width < 500:
+        # Rotation must not reload the media or lose the current chapter.
+        page.set_viewport_size({"width": 844, "height": 390})
+        expect(controls.nth(5)).to_have_attribute("aria-current", "step")
+        assert player.evaluate("v=>v.videoWidth===864 && v.currentTime>=40 && !v.paused")
+        page.set_viewport_size({"width": width, "height": 812})
     player.evaluate("v=>v.currentTime=59.4")
     page.wait_for_function("document.getElementById('mac-film').ended")
     expect(page.locator('.film-chapters [aria-current]')).to_have_count(0)
@@ -102,6 +112,59 @@ def exercise(browser, base, width):
     page.close()
 
 
+def check_share(browser, base):
+    p = browser.new_page(viewport={"width":390, "height":844}, reduced_motion="reduce")
+    p.set_default_timeout(20000)
+    # Intercept copy inside this page to avoid touching the system clipboard.
+    p.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async text => { window.copied = text }}
+    })""")
+    requests = []
+    p.on("request", lambda r: requests.append(r.url))
+    p.goto(base + "?step=whiteboard&campaign=test#tutorial")
+    player = p.locator("#mac-film")
+    chapter = p.locator('[data-step="whiteboard"]')
+    expect(chapter).to_have_attribute("aria-current", "step")
+    expect(p.locator(".film-play")).to_contain_text("Play from 0:17")
+    p.set_viewport_size({"width": 1280, "height": 800})
+    expect(player).to_have_attribute("poster","assets/tutorial-poster.webp")
+    p.set_viewport_size({"width": 390, "height": 844})
+    expect(player).to_have_attribute("poster","assets/tutorial-phone.webp")
+    assert not any(urlsplit(url).path.endswith(".mp4") for url in requests)
+    p.locator(".film-share").click()
+    expect(p.locator(".film-share-status")).to_have_text("Chapter link copied.")
+    assert p.evaluate("window.copied") == base + "?step=whiteboard#tutorial"
+    player.evaluate("v=>v.muted=true")
+    p.locator(".film-play").click()
+    p.wait_for_function("""() => {
+      const v = document.querySelector('#mac-film')
+      return !v.paused && !v.seeking && v.readyState >= 2 && v.currentTime >= 17.45 && v.currentTime < 20.5
+    }""")
+    expect(chapter).to_have_attribute("aria-current", "step")
+    p.locator('[data-step="vault-map"]').click()
+    expect(p.locator('[data-step="vault-map"]')).to_have_attribute("aria-current", "step")
+    player.evaluate("v=>v.pause()")
+    p.evaluate("() => { navigator.clipboard.writeText = async () => { throw Error('Unavailable') } }")
+    p.locator(".film-share").click()
+    expect(p.locator(".film-url")).to_have_value(base + "?step=vault-map#tutorial")
+    expect(p.locator(".film-url")).to_be_focused()
+    p.goto(base + "?step=invalid#tutorial")
+    expect(p.locator(".film-play")).to_contain_text("Play tutorial")
+    p.locator(".film-share").click()
+    expect(p.locator(".film-share-status")).to_have_text("Tutorial link copied.")
+    assert p.evaluate("window.copied") == base + "#tutorial"
+    p.close()
+    bare = browser.new_page(java_script_enabled=False, viewport={"width":390,"height":844})
+    bare.goto(base + "#tutorial")
+    expect(bare.locator(".film-share")).to_be_hidden()
+    expect(bare.locator(".film-play")).to_be_hidden()
+    assert bare.locator("#mac-film").get_attribute("controls") is not None
+    bare.locator(".film-transcript summary").click()
+    expect(bare.locator(".film-transcript li").first).to_be_visible()
+    bare.close()
+    print("Direct chapter links, viewport changes, manual copy and script-free playback controls passed")
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2] / "docs"
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(MediaHandler, directory=root)) as http, sync_playwright() as pw:
@@ -111,6 +174,7 @@ if __name__ == "__main__":
             url = os.environ.get("TEST_SITE", f"http://127.0.0.1:{http.server_port}/")
             for size in (1360, 390):
                 exercise(browser, url, size)
+            check_share(browser, url)
         finally:
             browser.close()
             http.shutdown()

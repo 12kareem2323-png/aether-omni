@@ -12,6 +12,8 @@ Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](ap
 2. Open **Balanced forces** to see the finished sketch. Click **Why?** beside **Newton’s first law** to compare both passages.
 3. For a fresh page, start **Quick Class**, type a sentence under **Key ideas**, then enter `/whiteboard` on its own line. Press Return and click the grid in the board toolbar to insert a diagram. Click below it to keep writing.
 
+Jump to [the whiteboard](https://12kareem2323-png.github.io/aether-omni/?step=whiteboard#tutorial), [the link between two notes](https://12kareem2323-png.github.io/aether-omni/?step=auto-link#tutorial) or [the vault map](https://12kareem2323-png.github.io/aether-omni/?step=vault-map#tutorial). The website shows a closer view on phones. Use **Copy link** during playback to share the current step.
+
 [Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4) · [English captions](docs/assets/aether-in-60-seconds.vtt)
 
 ## Mac preview

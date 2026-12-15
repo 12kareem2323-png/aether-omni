@@ -22,7 +22,7 @@
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="aurora.css?v=11">
+  <link rel="stylesheet" href="aurora.css?v=12">
   <link rel="stylesheet" href="vault-map.css?v=11">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=11" defer></script>
@@ -39,7 +39,7 @@
   <script src="site.js?v=11" defer></script>
   <script src="scroll-motion.js?v=11" defer></script>
   <script src="ink.js?v=11" defer></script>
-  <script src="tutorial.js?v=11" defer></script>
+  <script src="tutorial.js?v=12" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -266,6 +266,7 @@ Total time (min): 10 plus 5</textarea>
       <div class="film-grid">
         <div class="film-screen">
           <video id="mac-film" width="1920" height="1080" preload="none" controls playsinline
+              data-phone-poster="assets/tutorial-phone.webp" data-phone-film="assets/aether-on-phone.mp4"
               poster="assets/tutorial-poster.webp" aria-label="Aether Omni for Mac in 60 seconds" aria-describedby="film-help">
             <source src="assets/aether-in-60-seconds.mp4" type="video/mp4">
             <track kind="captions" srclang="en" label="English" src="assets/aether-in-60-seconds.vtt">
@@ -276,20 +277,25 @@ Total time (min): 10 plus 5</textarea>
           </button>
         </div>
         <nav aria-label="Video chapters" class="film-chapters" hidden>
-          <button type="button" data-at="2.5" aria-controls="mac-film"><span aria-hidden="true">0:02</span>Start a class note</button>
-          <button type="button" data-at="10" aria-controls="mac-film"><span aria-hidden="true">0:10</span>Capture the idea</button>
-          <button type="button" data-at="17.5" aria-controls="mac-film"><span aria-hidden="true">0:17</span>Add a whiteboard</button>
-          <button type="button" data-at="25" aria-controls="mac-film"><span aria-hidden="true">0:25</span>Mark the forces</button>
-          <button type="button" data-at="32.5" aria-controls="mac-film"><span aria-hidden="true">0:32</span>Write below the sketch</button>
-          <button type="button" data-at="40" aria-controls="mac-film"><span aria-hidden="true">0:40</span>Check a link</button>
-          <button type="button" data-at="47.5" aria-controls="mac-film"><span aria-hidden="true">0:47</span>Explore the map</button>
+          <button type="button" data-at="2.5" data-step="quick-class" aria-controls="mac-film"><span aria-hidden="true">0:02</span>Start a class note</button>
+          <button type="button" data-at="10" data-step="key-ideas" aria-controls="mac-film"><span aria-hidden="true">0:10</span>Capture the idea</button>
+          <button type="button" data-at="17.5" data-step="whiteboard" aria-controls="mac-film"><span aria-hidden="true">0:17</span>Add a whiteboard</button>
+          <button type="button" data-at="25" data-step="forces" aria-controls="mac-film"><span aria-hidden="true">0:25</span>Mark the forces</button>
+          <button type="button" data-at="32.5" data-step="writing" aria-controls="mac-film"><span aria-hidden="true">0:32</span>Write below the sketch</button>
+          <button type="button" data-at="40" data-step="auto-link" aria-controls="mac-film"><span aria-hidden="true">0:40</span>Check a link</button>
+          <button type="button" data-at="47.5" data-step="vault-map" aria-controls="mac-film"><span aria-hidden="true">0:47</span>Explore the map</button>
         </nav>
       </div>
       <p class="film-status" role="status" hidden></p>
       <div class="film-footer">
         <p id="film-help">Recorded in Aether Omni 0.11.0 with sample notes. All steps appear on screen.</p>
-        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-save">Download MP4 · 34 MB <span aria-hidden="true">↓</span></a>
+        <div class="film-actions">
+          <button type="button" class="film-share" hidden>Copy tutorial link</button>
+          <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-save">Download MP4 · 34 MB <span aria-hidden="true">↓</span></a>
+        </div>
       </div>
+      <p class="film-share-status" role="status"></p>
+      <input class="film-url" aria-label="Copy this video link" readonly hidden>
       <div class="film-example">
         <div><h3>Open the physics notebook</h3>
           <p>Unzip the sample and select <strong>Physics Studio</strong> with Open Vault on your Mac. The folder contains 16 Markdown notes and the drawing from the video.</p></div>

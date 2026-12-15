@@ -12,23 +12,71 @@
   const times = buttons.map(button => Number(button.dataset.at))
   let pendingTime = null
   let lastStep = -1
+  const frame = player.closest(".film-screen")
+  const share = section.querySelector(".film-share")
+  const shareMessage = section.querySelector(".film-share-status")
+  const linkBox = section.querySelector(".film-url")
+  const linked = new URLSearchParams(location.search).get("step")
+  const entry = location.hash === "#tutorial" ? buttons.findIndex(b => b.dataset.step === linked) : -1
+  const compact = matchMedia("(max-width: 655px) and (orientation: portrait)")
+  const widePoster = player.getAttribute("poster")
+  const wideFilm = player.querySelector("source").getAttribute("src")
+  let started = false
+  let dismissNotice
 
-  function markChapter() {
-    if (player.ended) {
-      buttons.forEach(button => button.removeAttribute("aria-current"))
-      lastStep = -1
-      return
-    }
-    let step = -1
-    for (let i = 0; i < times.length; i++) {
-      if (times[i] <= player.currentTime + 0.02) step = i
-    }
+  // The two edits have identical chapters, audio and caption times. Keep the
+  // chosen edit through rotation, pausing, seeking and replaying.
+  function fitPlayer() {
+    if (started) return
+    if (frame.classList.contains("is-tall") === compact.matches) return
+    frame.classList.toggle("is-tall", compact.matches)
+    player.poster = compact.matches ? player.dataset.phonePoster : widePoster
+    player.src = compact.matches ? player.dataset.phoneFilm : wideFilm
+  }
+  fitPlayer()
+  compact.addEventListener("change", fitPlayer)
+
+  function showStep(step) {
     if (lastStep === step) return
     lastStep = step
     buttons.forEach((button, i) => {
       if (step === i) button.setAttribute("aria-current", "step")
       else button.removeAttribute("aria-current")
     })
+    share.textContent = step === -1 ? "Copy tutorial link" : "Copy link to " + buttons[step].querySelector("span").textContent
+  }
+
+  // Construct a clean URL. Tracking parameters and a visitor's other query
+  // values have no place in a link they give to a classmate.
+  share.addEventListener("click", async () => {
+    clearTimeout(dismissNotice)
+    linkBox.hidden = true
+    const target = new URL(location.href)
+    target.search = ""
+    target.hash = "tutorial"
+    const step = lastStep
+    if (step !== -1) target.searchParams.set("step", buttons[step].dataset.step)
+    try {
+      await navigator.clipboard.writeText(target.href)
+      shareMessage.textContent = step === -1 ? "Tutorial link copied." : "Chapter link copied."
+      dismissNotice = setTimeout(() => { shareMessage.textContent = "" }, 2500)
+    } catch {
+      shareMessage.textContent = "Select and copy this link."
+      linkBox.value = target.href
+      linkBox.hidden = false
+      linkBox.focus({preventScroll: true})
+      linkBox.select()
+    }
+  })
+
+  function markChapter() {
+    if (!started) return
+    if (player.ended) return showStep(-1)
+    let step = -1
+    for (let i = 0; i < times.length; i++) {
+      if (times[i] <= player.currentTime + 0.02) step = i
+    }
+    showStep(step)
   }
 
   function applySeek() {
@@ -44,6 +92,7 @@
   }
 
   function start(seconds) {
+    started = true
     play.hidden = true
     player.controls = true
     pendingTime = seconds
@@ -68,6 +117,7 @@
   player.addEventListener("loadedmetadata", applySeek)
   player.addEventListener("playing", () => notice(""))
   player.addEventListener("play", () => {
+    started = true
     play.hidden = true
     player.controls = true
   })
@@ -76,7 +126,14 @@
   })
   for (const event of ["timeupdate", "seeked", "ended"]) player.addEventListener(event, markChapter)
   buttons.forEach((button, i) => button.addEventListener("click", () => start(times[i])))
-  play.addEventListener("click", () => start(0))
+  if (entry !== -1) {
+    showStep(entry)
+    const clock = buttons[entry].querySelector("span").textContent
+    play.querySelector("span").textContent = "Play from " + clock
+    play.setAttribute("aria-label", "Play from " + clock + " · " + buttons[entry].lastChild.textContent)
+  }
+  play.addEventListener("click", () => start(entry === -1 ? 0 : times[entry]))
+  share.hidden = false
   play.hidden = false
   chapters.hidden = false
   player.controls = false
