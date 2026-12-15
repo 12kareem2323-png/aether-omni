@@ -211,7 +211,7 @@
       timer = setTimeout(search, 130);
     }
   }
-  for (const event of ["input", "pagechange"]) notebook.addEventListener(event, e => {
+  for (const event of ["input", "pagechange", "librarychange"]) notebook.addEventListener(event, e => {
     if (e.target !== find) refreshResults();
   });
 })();

@@ -388,7 +388,7 @@ notebook.addEventListener("click", event => {
     renderHint();
     persistCurrentNote();
   }
-  if (button.dataset.page && button.dataset.page !== currentPage) {
+  if (button.dataset.page && !button.disabled && button.dataset.page !== currentPage) {
     switchPage(button.dataset.page);
   }
   if (button.dataset.theme) {
@@ -410,7 +410,7 @@ rail.addEventListener("keydown", event => {
   const steps = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1};
   if (!Object.hasOwn(steps, event.key)) return;
   event.preventDefault();
-  const rows = [...rail.querySelectorAll("[data-page]:not([hidden])")];
+  const rows = [...rail.querySelectorAll("[data-page]:not([hidden]):enabled")];
   const next = rows[(rows.indexOf(button) + steps[event.key] + rows.length) % rows.length];
   switchPage(next.dataset.page);
   next.focus({preventScroll: true});
@@ -531,25 +531,37 @@ titleInput.addEventListener("keydown", event => {
 deleteNote.addEventListener("click", async () => {
   const key = currentPage, page = pages[key];
   if (!page.personal || !window.confirm('Delete “' + displayTitle(page) + '” from this browser?')) return;
-  // Switch first. Further typing can only target the next note.
-  const row = personalList.querySelector('[data-page="' + key + '"]');
-  const next = row.nextElementSibling ?? row.previousElementSibling;
+  // Keep a disabled row until IndexedDB commits. A reload as soon as the
+  // row vanishes must never bring back a partially deleted note.
+  const rows = Array.from(personalList.querySelectorAll("[data-page]:enabled"));
+  const index = rows.findIndex(button => button.dataset.page === key);
+  if (index === -1) return;
+  const row = rows[index], next = rows[index + 1] ?? rows[index - 1];
   switchPage(next?.dataset.page ?? "lab");
-  row.remove();
-  notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
+  row.disabled = true;
+  row.setAttribute("aria-busy", "true");
+  row.lastElementChild.textContent = "Deleting…";
   delete pages[key];
-  notebook.dispatchEvent(new Event('librarychange'));
+  notebook.dispatchEvent(new Event("librarychange"));
   (next ?? newNote).focus({preventScroll: true});
-  if (library) {
-    try {
-      const preserved = await writePersonalNote(library, {id: key}, page.revision, true);
-      if (preserved) installRecord(preserved);
-    } catch {
-      pages[key] = page;
-      page.status = "Couldn’t delete this note from browser storage";
-      updateLibraryRow(key);
-    }
+  let preserved;
+  try {
+    if (library) preserved = await writePersonalNote(library, {id: key}, page.revision, true);
+  } catch {
+    // A failed transaction leaves the original intact. Restore its position
+    // without changing focus or disturbing text entered on the next page.
+    pages[key] = page;
+    page.status = "Couldn’t delete this note from browser storage";
+    row.disabled = false;
+    row.removeAttribute("aria-busy");
+    updateLibraryRow(key);
+    row.lastElementChild.textContent = "Couldn’t delete · Try again";
+    notebook.dispatchEvent(new Event("librarychange"));
+    return;
   }
+  row.remove();
+  if (preserved) installRecord(preserved);
+  notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
 });
 motionSetting.addEventListener("change", () => { if (motionSetting.matches) pageAnimation?.cancel(); });
 window.addEventListener("pagehide", () => { if (blocks.querySelector(".inking")) persistCurrentNote(); });

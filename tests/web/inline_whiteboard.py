@@ -246,6 +246,54 @@ def check_whiteboard_pens(browser, url, width=1200):
     page.close()
 
 
+def check_pending_delete(browser, url):
+    """Hold the browser write to prove that the note only vanishes after commit."""
+    page = browser.new_page(reduced_motion="reduce")
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.goto(url + "/#notebook")
+    saved = page.locator("#local-save-state")
+    for title in ("Keep", "Materials"):
+        page.locator("#new-note").click()
+        page.locator("#personal-title").fill(title)
+        page.locator("#demo-text").fill(title + " text")
+        expect(saved).to_have_text("Saved in this browser")
+    row = page.get_by_role("button", name="Materials", exact=True)
+    page.evaluate("""() => {
+      const write = window.writePersonalNote;
+      window.writePersonalNote = (db, note, base, remove) => {
+        if (!remove) return write(db, note, base);
+        return new Promise((resolve, reject) => {
+          window.finishDelete = () => resolve(write(db, note, base, true));
+          window.cancelDelete = () => reject(new Error("Storage unavailable"));
+        });
+      };
+    }""")
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.locator("#delete-note").click()
+    expect(row).to_be_disabled()
+    expect(row).to_have_attribute("aria-busy", "true")
+    expect(page.locator("#personal-title")).to_have_value("Keep")
+    page.locator("#demo-text").fill("Continue writing during a slow delete")
+    expect(saved).to_have_text("Saved in this browser")
+    page.evaluate("window.cancelDelete()")
+    expect(row).to_be_enabled()
+    expect(page.locator("#demo-text")).to_have_value("Continue writing during a slow delete")
+    row.click()
+    expect(page.locator("#demo-text")).to_have_value("Materials text")
+    expect(saved).to_contain_text("Couldn’t delete")
+    page.locator("#delete-note").click()
+    expect(row).to_be_disabled()
+    page.evaluate("window.finishDelete()")
+    expect(row).to_have_count(0)
+    page.reload()
+    expect(page.locator("#personal-title")).to_have_value("Keep")
+    expect(page.locator("#demo-text")).to_have_value("Continue writing during a slow delete")
+    expect(row).to_have_count(0)
+    assert not problems, problems
+    page.close()
+
+
 def check_concurrent_edits(browser, url):
     context = browser.new_context()
     one = context.new_page()
@@ -265,6 +313,18 @@ def check_concurrent_edits(browser, url):
     expect(two.locator("#demo-text")).to_have_value("First tab's revision")
     two.get_by_role("button", name="Shared draft", exact=True).click()
     expect(two.locator("#demo-text")).to_have_value("Second tab's revision")
+    # The first tab is stale. Removing its older draft must preserve the
+    # other tab's newer text in the same IndexedDB transaction.
+    one.once("dialog", lambda dialog: dialog.accept())
+    one.locator("#delete-note").click()
+    expect(one.get_by_role("button", name="Shared draft", exact=True)).to_have_count(0)
+    copy = one.get_by_role("button", name="Shared draft (another tab)", exact=True)
+    expect(copy).to_have_count(1)
+    copy.click()
+    expect(one.locator("#demo-text")).to_have_value("Second tab's revision")
+    one.reload()
+    expect(one.locator("#demo-text")).to_have_value("Second tab's revision")
+    expect(one.get_by_role("button", name="Shared draft", exact=True)).to_have_count(0)
     context.close()
 
 
@@ -276,12 +336,15 @@ if __name__ == "__main__":
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
                 url = f"http://127.0.0.1:{server.server_port}"
+                if os.getenv("TEST_SITE"):
+                    url = os.environ["TEST_SITE"].rstrip("/")
                 check_draft(browser, url)
                 check_workspace_capture(browser, url)
                 check_personal_notes(browser, url)
                 check_personal_notes(browser, url, narrow=True)
                 check_whiteboard_pens(browser, url)
                 check_whiteboard_pens(browser, url, width=320)
+                check_pending_delete(browser, url)
                 check_concurrent_edits(browser, url)
                 browser.close()
         finally:
