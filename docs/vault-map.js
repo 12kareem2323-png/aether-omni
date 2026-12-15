@@ -15,6 +15,7 @@
   const status = map.querySelector("#map-status");
   const open = map.querySelector("#map-open");
   const extras = [
+    ["inertia","Newton’s first law","Mechanics","When forces balance, acceleration is zero. A trolley at rest stays at rest. A moving trolley continues at constant velocity.", "force", "trolley"],
     ["trolley","Trolley test","Mechanics","A 6 N push on a 2 kg trolley produces an acceleration of 3 m/s². Keep the mass fixed for the next trial.","force","lab","friction"],
     ["friction","Rolling friction","Mechanics","The trolley slowed down once the pull stopped. A resisting force acts against the motion.","force","slope"],
     ["slope","Inclined plane","Mechanics","Measure the angle of the ramp. A steeper slope increases the component of weight acting down the ramp.","height","lab"],
@@ -34,7 +35,7 @@
     pages[key].text += "\n\n" + targets.map(other => "[[" + pages[other].title + "]]").join(" · ");
   }
   const anchors = {
-    torque:[24,14], lecture:[40,22], force:[30,41], trolley:[41,56], friction:[13,38],
+    inertia:[12,26], torque:[24,14], lecture:[40,22], force:[30,41], trolley:[41,56], friction:[13,38],
     slope:[12,61], height:[25,76], swing:[40,84], speed:[27,57],
     pendulum:[60,16], accuracy:[76,19], lab:[65,38], graph:[58,59], weather:[89,38],
     journal:[79,51], spectrum:[89,64], study:[71,70], pigment:[79,84], observations:[59,84],

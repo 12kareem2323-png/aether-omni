@@ -8,6 +8,8 @@ const accept = notebook.querySelector("#accept-hint");
 const hint = notebook.querySelector("#demo-hint");
 const reset = notebook.querySelector("#reset-page");
 const newNote = notebook.querySelector("#new-note");
+const practiceNote = document.querySelector("#practice-note");
+let practiceKey = "";
 const titleInput = notebook.querySelector("#personal-title");
 const deleteNote = notebook.querySelector("#delete-note");
 const notebookWindow = notebook.querySelector("#notebook-window");
@@ -101,6 +103,10 @@ function installRecord(record) {
         isSavedBoard(part))) return;
   const emoji = typeof record.emoji === "string" && record.emoji.length <= 16 && /\p{Extended_Pictographic}/u.test(record.emoji) ? record.emoji : "";
   pages[record.id] = {...record, emoji, personal: true, status: "Saved in this browser"};
+  if (record.practice === true && !practiceKey) {
+    practiceKey = record.id;
+    if (!newNote.disabled) refreshPractice();
+  }
   updateLibraryRow(record.id);
   notebook.dispatchEvent(new Event('librarychange'));
 }
@@ -127,7 +133,8 @@ function persistCurrentNote() {
   page.revision = revision;
   page.status = "Saving…";
   showSaveState();
-  const record = {id: key, title: page.title, emoji: page.emoji, cover: page.cover, created: page.created, revision, parts: page.parts};
+  const record = {id: key, title: page.title, emoji: page.emoji, cover: page.cover,
+    created: page.created, revision, practice: page.practice === true, parts: page.parts};
   writePersonalNote(library, record, previous).then(preserved => {
     if (preserved) installRecord(preserved);
     if (page.revision === revision) page.status = "Saved in this browser";
@@ -152,6 +159,8 @@ async function loadLibrary() {
     if (!navigationCount && !notebook.matches(":focus-within") && pages[last]?.personal) switchPage(last);
   } catch { /* When browser storage is unavailable, new notes can still be exported. */ }
   newNote.disabled = false;
+  refreshPractice();
+  practiceNote.closest(".film-practice").hidden = false;
 }
 
 function suggestion(text) {
@@ -311,6 +320,9 @@ function showPage(key) {
   blocks.replaceChildren(...content);
   notebook.dispatchEvent(new CustomEvent("pagechange", {detail: {key}}));
   if (page.personal) blocks.firstElementChild.placeholder = "Start writing, or type /whiteboard to draw…";
+  if (page.practice && blocks.childElementCount > 1) {
+    blocks.lastElementChild.placeholder = "What happens to the moving trolley?";
+  }
   const position = page.position;
   editor = blocks.children[position?.index ?? 0] ?? blocks.firstElementChild;
   if (!editor.matches("textarea")) editor = blocks.firstElementChild;
@@ -480,13 +492,40 @@ reset.addEventListener("click", () => {
   editor.focus({preventScroll: true});
 });
 
-newNote.addEventListener("click", () => {
+function createNote(title, parts, practice = false) {
   const key = "note-" + crypto.randomUUID();
-  pages[key] = {personal: true, created: Date.now(), title: "", parts: [""], status: ""};
+  pages[key] = {personal: true, practice, created: Date.now(), title, parts, status: ""};
   updateLibraryRow(key);
   switchPage(key);
   persistCurrentNote();
+  return key;
+}
+
+newNote.addEventListener("click", () => {
+  createNote("", [""]);
   titleInput.focus({preventScroll: true});
+});
+
+function refreshPractice() {
+  practiceNote.disabled = !!practiceKey && !pages[practiceKey];
+  practiceNote.textContent = practiceKey ? "Resume practice" : "Start practice";
+}
+
+// The tutorial creates a separate, editable notebook page only on request.
+// Its identity survives a rename. Replaying the lesson never resets a draft.
+practiceNote.addEventListener("click", () => {
+  document.querySelector("#mac-film")?.pause();
+  if (practiceKey) {
+    switchPage(practiceKey);
+  } else {
+    const diagram = {type: "whiteboard", diagram: "forces", pen: "blue", width: 3, strokes: []};
+    practiceKey = createNote("Balanced forces", ["When forces balance, acceleration is zero.", diagram, ""], true);
+    refreshPractice();
+  }
+  if (location.hash !== "#notebook") history.pushState(null, "", "#notebook");
+  const target = blocks.querySelector(".board-surface") ?? editor;
+  target.focus({preventScroll: true});
+  target.scrollIntoView({block:"center", behavior:motionSetting.matches ? "instant" : "smooth"});
 });
 
 function setExpandLabel(label) {
@@ -542,6 +581,7 @@ deleteNote.addEventListener("click", async () => {
   row.setAttribute("aria-busy", "true");
   row.lastElementChild.textContent = "Deleting…";
   delete pages[key];
+  if (key === practiceKey) refreshPractice();
   notebook.dispatchEvent(new Event("librarychange"));
   (next ?? newNote).focus({preventScroll: true});
   let preserved;
@@ -551,6 +591,7 @@ deleteNote.addEventListener("click", async () => {
     // A failed transaction leaves the original intact. Restore its position
     // without changing focus or disturbing text entered on the next page.
     pages[key] = page;
+    if (key === practiceKey) refreshPractice();
     page.status = "Couldn’t delete this note from browser storage";
     row.disabled = false;
     row.removeAttribute("aria-busy");
@@ -560,6 +601,10 @@ deleteNote.addEventListener("click", async () => {
     return;
   }
   row.remove();
+  if (key === practiceKey) {
+    practiceKey = "";
+    refreshPractice();
+  }
   if (preserved) installRecord(preserved);
   notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
 });

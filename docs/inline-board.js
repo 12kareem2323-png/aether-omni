@@ -10,9 +10,77 @@ function readStroke(line) {
   return {points: line.getAttribute("points"), pen: line.dataset.ink, width: Number(line.getAttribute("stroke-width"))};
 }
 
+// The diagram is an independent guide layer. Replacing it never rewrites the
+// student's strokes. Persist only a known key and recreate the shapes locally.
+const boardDiagrams = new Map([
+  ["forces", {
+    description: "A trolley with equal and opposite arrows for push and drag, and for support and weight.",
+    draw({path, label}) {
+      path("M232 99 H368 V181 H232 Z");
+      path("M300 96 V18 M290 34 L300 18 L310 34", "green");
+      path("M300 184 V262 M290 246 L300 262 L310 246", "coral");
+      path("M373 140 H543 M526 130 L543 140 L526 150", "blue");
+      path("M227 140 H57 M74 130 L57 140 L74 150");
+      label("Support", 326, 52, "start");
+      label("Weight", 326, 246, "start");
+      label("Drag", 143, 121);
+      label("Push", 457, 121);
+    }
+  }],
+  ["graph", {
+    description: "A blank grid with labelled horizontal x and vertical y axes.",
+    draw({path, label}) {
+      for (let x = 110; x < 551; x += 40) path("M" + x + " 30 v200", "paper", 1.5, .21);
+      for (let y = 30; y < 230; y += 40) path("M70 " + y + " h480", "paper", 1.5, .21);
+      path("M70 14 V230 H570 M60 30 L70 14 L80 30 M554 220 L570 230 L554 240", "blue");
+      label("x", 567, 266);
+      label("y", 40, 33);
+      label("0", 54, 256);
+    }
+  }],
+  ["beam", {
+    description: "A beam on a pin and roller support with a single downward load at the centre.",
+    draw({path, label}) {
+      path("M68 116 H532 V140 H68 Z");
+      path("M300 26 V106 M289 89 L300 106 L311 89", "coral");
+      path("M100 143 L72 188 H128 Z M64 194 H136", "blue");
+      path("M500 143 L472 188 H528 Z M464 210 H536", "blue");
+      for (const x of [483, 500, 517]) path("M" + x + " 192 a7 7 0 1 1 -.01 0", "blue", 2.5);
+      label("Load", 324, 56, "start");
+      label("Pin", 100, 239);
+      label("Roller", 500, 239);
+    }
+  }]
+]);
+
+function makeBoardGuide(board, key) {
+  const diagram = boardDiagrams.get(key);
+  if (!diagram) return null;
+  const surface = board.querySelector(".board-surface");
+  const group = document.createElementNS(surface.namespaceURI, "g");
+  group.setAttribute("pointer-events", "none");
+  const add = (tag, attributes) => {
+    const element = document.createElementNS(surface.namespaceURI, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    group.append(element);
+    return element;
+  };
+  function path(d, ink = "paper", size = 4, opacity = 1) {
+    add("path", {d, fill:"none", "data-ink":ink, "stroke-width":size,
+      "stroke-linecap":"round", "stroke-linejoin":"round", opacity});
+  }
+  function label(text, x, y, anchor = "middle") {
+    add("text", {x, y, "font-size":22, "font-family":"system-ui, sans-serif",
+      "font-weight":550, "text-anchor":anchor}).textContent = text;
+  }
+  diagram.draw({path, label});
+  return group;
+}
+
 function snapshotBoard(board) {
   return {type: "whiteboard", pen: board.querySelector(".board-nib").dataset.ink,
     width: Number(board.querySelector("[data-pen-width]").value),
+    diagram: board.querySelector("[data-diagram]").value,
     strokes: Array.from(board.querySelectorAll(".board-lines polyline"), readStroke)};
 }
 
@@ -21,6 +89,8 @@ function createInlineBoard(saved = [], redoStack = []) {
   const surface = board.querySelector(".board-surface");
   const lines = board.querySelector(".board-lines");
   const nib = board.querySelector(".board-nib");
+  const select = board.querySelector("[data-diagram]");
+  const summary = surface.getAttribute("aria-label");
   const undo = board.querySelector("[data-undo]");
   const remove = board.querySelector("[data-remove-board]");
   const help = board.querySelector(".board-help");
@@ -56,10 +126,27 @@ function createInlineBoard(saved = [], redoStack = []) {
     return line;
   }
 
+  function showGuide(key) {
+    select.value = boardDiagrams.has(key) ? key : "";
+    surface.querySelector(".board-guide")?.remove();
+    const guide = makeBoardGuide(board, select.value);
+    surface.setAttribute("aria-label", summary);
+    if (!guide) return;
+    guide.classList.add("board-guide");
+    lines.before(guide);
+    surface.setAttribute("aria-label", summary + ". " + boardDiagrams.get(key).description);
+  }
+  showGuide(saved.diagram);
+  select.addEventListener("change", () => {
+    showGuide(select.value);
+    syncHistory();
+    changed();
+  });
+
   function syncHistory() {
     undo.disabled = !lines.childElementCount;
     redo.disabled = !redoStack.length;
-    remove.hidden = !!lines.childElementCount;
+    remove.hidden = !!lines.childElementCount || !!select.value;
   }
 
   function changed() {
@@ -195,7 +282,7 @@ function createInlineBoard(saved = [], redoStack = []) {
   return board;
 }
 
-// Only ink goes in the attachment. Give it its own paper and pen colours
+// Include the diagram and ink, without the cursor or editing controls.
 // so the drawing stays legible in a light or dark Markdown viewer.
 function exportInlineBoard(board) {
   const surface = board.querySelector(".board-surface");
@@ -217,6 +304,22 @@ function exportInlineBoard(board) {
     copy.setAttribute("stroke", getComputedStyle(line).stroke);
     lines.append(copy);
   }
-  svg.append(background, lines);
+  svg.append(background);
+  const guide = surface.querySelector(".board-guide");
+  if (guide) {
+    const layer = document.createElementNS(svg.namespaceURI, "g");
+    const title = document.createElementNS(svg.namespaceURI, "title");
+    title.textContent = boardDiagrams.get(board.querySelector("[data-diagram]").value).description;
+    svg.prepend(title);
+    for (const source of guide.children) {
+      const copy = source.cloneNode(true);
+      const color = source.localName === "text" ? "fill" : "stroke";
+      copy.setAttribute(color, getComputedStyle(source)[color]);
+      copy.removeAttribute("data-ink");
+      layer.append(copy);
+    }
+    svg.append(layer);
+  }
+  svg.append(lines);
   return new XMLSerializer().serializeToString(svg);
 }

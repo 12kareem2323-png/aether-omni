@@ -17,22 +17,64 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg?v=11">
   <meta name="twitter:image:alt" content="The Aether Omni notebook in a dark blue workspace beneath the northern lights">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://12kareem2323-png.github.io/aether-omni/#app",
+        "name": "Aether Omni",
+        "description": "A Markdown notebook for Mac with inline whiteboards, linked notes and local study tools.",
+        "url": "https://12kareem2323-png.github.io/aether-omni/",
+        "image": "https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg",
+        "downloadUrl": "https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0",
+        "softwareVersion": "0.11.0",
+        "operatingSystem": "macOS 15 or later",
+        "applicationCategory": "EducationalApplication",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "GBP"
+        },
+        "video": {
+          "@id": "https://12kareem2323-png.github.io/aether-omni/#mac-film"
+        }
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://12kareem2323-png.github.io/aether-omni/#mac-film",
+        "url": "https://12kareem2323-png.github.io/aether-omni/#tutorial",
+        "name": "A class note in 60 seconds with Aether Omni for Mac",
+        "description": "Start a class note on balanced forces, draw a diagram inside it, write a conclusion, check a link to Newton’s first law and explore the notebook map.",
+        "thumbnailUrl": "https://12kareem2323-png.github.io/aether-omni/assets/tutorial-poster.webp",
+        "contentUrl": "https://12kareem2323-png.github.io/aether-omni/assets/aether-in-60-seconds.mp4",
+        "encodingFormat": "video/mp4",
+        "uploadDate": "2026-12-15T21:42:34Z",
+        "duration": "PT1M",
+        "inLanguage": "en",
+        "isAccessibleForFree": true
+      }
+    ]
+  }
+  </script>
   <link rel="canonical" href="https://12kareem2323-png.github.io/aether-omni/">
   <link rel="icon" href="assets/icon.png?v=11" type="image/png">
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
-  <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="aurora.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="aurora.css?v=13">
   <link rel="stylesheet" href="vault-map.css?v=11">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=11" defer></script>
   <script src="ink-pointer.js" defer></script>
-  <script src="inline-board.js?v=11" defer></script>
+  <script src="inline-board.js?v=13" defer></script>
   <script src="note-library.js" defer></script>
-  <script src="notebook.js?v=12" defer></script>
+  <script src="notebook.js?v=13" defer></script>
   <script src="page-icons.js?v=11" defer></script>
   <script src="page-covers.js?v=11" defer></script>
-  <script src="vault-map.js?v=11" defer></script>
+  <script src="vault-map.js?v=13" defer></script>
   <script src="study-desk.js?v=12" defer></script>
   <script src="themes.js?v=11" defer></script>
   <script src="field-lab.js?v=11" defer></script>
@@ -296,10 +338,18 @@ Total time (min): 10 plus 5</textarea>
       </div>
       <p class="film-share-status" role="status"></p>
       <input class="film-url" aria-label="Copy this video link" readonly hidden>
-      <div class="film-example">
-        <div><h3>Open the physics notebook</h3>
-          <p>Unzip the sample and select <strong>Physics Studio</strong> with Open Vault on your Mac. The folder contains 16 Markdown notes and the drawing from the video.</p></div>
-        <a href="assets/Aether-Physics-Studio.zip" download class="film-save">Get sample ZIP <span aria-hidden="true">↓</span></a>
+      <div id="practice">
+        <div class="film-practice" hidden>
+          <div><h3>Try the same diagram here</h3>
+            <p>Mark each pair of forces and write below the drawing. Your practice note stays in this browser.</p>
+          </div>
+          <button id="practice-note" type="button" disabled aria-controls="notebook">Start practice</button>
+        </div>
+        <div class="film-example">
+          <div><h3>Open the notebook on your Mac</h3>
+            <p>Unzip the sample and select <strong>Physics Studio</strong> with Open Vault on your Mac. The folder contains 16 Markdown notes and the drawing from the video.</p></div>
+          <a href="assets/Aether-Physics-Studio.zip" download class="film-save">Get sample ZIP <span aria-hidden="true">↓</span></a>
+        </div>
       </div>
       <details class="film-transcript">
         <summary>Read the walkthrough</summary>
@@ -593,6 +643,15 @@ Total time (min): 10 plus 5</textarea>
   <template id="inline-board-template">
     <figure class="inline-board" aria-label="Whiteboard in note">
       <figcaption><span class="board-name"><span aria-hidden="true">✎</span> Whiteboard</span>
+        <label class="board-diagram" title="Choose a guide behind the ink. Switch to Blank to remove it.">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="6" height="6" rx="1.3"/><rect x="12" y="2" width="6" height="6" rx="1.3"/><rect x="2" y="12" width="6" height="6" rx="1.3"/><rect x="12" y="12" width="6" height="6" rx="1.3"/></svg>
+          <select data-diagram aria-label="Whiteboard diagram">
+            <option value="">Blank</option>
+            <option value="forces">Forces</option>
+            <option value="graph">Graph</option>
+            <option value="beam">Beam</option>
+          </select>
+        </label>
         <div class="stroke-history" role="group" aria-label="Stroke history">
           <button type="button" data-undo aria-label="Undo stroke" title="Undo stroke (⌘Z or Ctrl+Z on the board)" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v2"/></svg></button>
           <button type="button" data-redo aria-label="Redo stroke" title="Redo stroke (⌘⇧Z or Ctrl+Shift+Z on the board)" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v2"/></svg></button>

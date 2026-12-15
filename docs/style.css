@@ -701,7 +701,27 @@ body:has(#notebook-window[open]) { overflow: hidden; }
 .inline-board [data-ink="blue"] { --ink-colour: var(--blue-ink); }
 .inline-board [data-ink="coral"] { --ink-colour: var(--coral-ink); }
 .inline-board [data-ink="green"] { --ink-colour: var(--green-ink); }
-.board-lines polyline, .board-nib { stroke: var(--ink-colour, var(--pen)); }
+.board-diagram { display:inline-flex; align-items:center; margin-left:auto; gap:3px; color:var(--mark); }
+.board-diagram > select {
+  min-height:36px; padding:0 2px; font:600 .78rem var(--sans); background:transparent;
+  border:0; border-radius:6px; color-scheme:light; color:var(--writing); cursor:pointer;
+}
+.notebook[data-paper="ink"] .board-diagram > select { color-scheme:dark; }
+.board-diagram > select:hover { background:var(--hint); }
+.board-diagram > select:focus-visible { outline:2px solid var(--mark); outline-offset:1px; }
+.inline-board { container-type:inline-size; }
+@container (max-width: 313px) {
+  .inline-board figcaption { padding-inline:6px; gap:3px; }
+  .board-name span, .board-diagram > svg { display:none; }
+  .board-name { font-size:.73rem; }
+}
+@container (max-width: 259px) {
+  .inline-board .board-name { display:none; }
+  .board-diagram { margin-left:0; }
+  .board-diagram > svg { display:block; }
+}
+.board-guide text { fill:var(--writing); }
+.board-guide path, .board-lines polyline, .board-nib { stroke: var(--ink-colour, var(--pen)); }
 .inking .board-nib { fill: var(--ink-colour); filter: none; }
 .stroke-history, .board-palette { display: inline-flex; align-items: center; gap: 2px; }
 .stroke-history button {

@@ -8,6 +8,10 @@ Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](ap
 
 ### Follow the physics lesson
 
+[Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces, type below the sketch and select **Save note + drawings** to keep the Markdown and SVG files. Use **Resume practice** to reopen it in the same browser.
+
+For the Mac app, follow these steps.
+
 1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
 2. Open **Balanced forces** to see the finished sketch. Click **Why?** beside **Newton’s first law** to compare both passages.
 3. For a fresh page, start **Quick Class**, type a sentence under **Key ideas**, then enter `/whiteboard` on its own line. Press Return and click the grid in the board toolbar to insert a diagram. Click below it to keep writing.

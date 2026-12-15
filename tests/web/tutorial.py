@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
@@ -112,6 +113,93 @@ def exercise(browser, base, width):
     page.close()
 
 
+def check_practice(browser, base, width):
+    page = browser.new_page(viewport={"width":width, "height":855}, reduced_motion="reduce")
+    problems, requests = [], []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("request", lambda r: requests.append(r.url))
+    page.set_default_timeout(16000)
+    page.goto(base + "#practice")
+    loc = page.locator
+    save = loc("#local-save-state")
+    loc("#new-note").click()
+    loc("#personal-title").fill("Balanced forces")
+    loc("#demo-text").fill("My own text")
+    expect(save).to_have_text("Saved in this browser")
+    original = loc("#notebook").get_attribute("data-note")
+    start = loc("#practice-note")
+    expect(start).to_have_text("Start practice")
+    start.click()
+    expect(page).to_have_url(base + "#notebook")
+    expect(start).to_have_text("Resume practice")
+    expect(loc("#personal-list button")).to_have_count(2)
+    lesson = loc("#notebook").get_attribute("data-note")
+    assert lesson != original
+    expect(loc("#demo-text")).to_have_value("When forces balance, acceleration is zero.")
+    diagram = loc("[data-diagram]")
+    expect(diagram).to_have_value("forces")
+    expect(loc(".board-guide text")).to_have_text(["Support", "Weight", "Drag", "Push"])
+    surface = loc(".board-surface")
+    expect(surface).to_be_focused()
+    for key in ("ArrowRight", "Space", "ArrowDown", "Space"):
+        surface.press(key)
+    stroke = loc(".board-lines polyline")
+    points = stroke.get_attribute("points")
+    for kind, count in (("graph", 3), ("beam", 3), ("", 0), ("forces", 4)):
+        diagram.select_option(kind)
+        expect(loc(".board-guide text")).to_have_count(count)
+        expect(stroke).to_have_attribute("points", points)
+    loc("[data-undo]").click()
+    expect(stroke).to_have_count(0)
+    expect(loc(".board-guide text")).to_have_count(4)
+    loc("[data-redo]").click()
+    loc("[data-write]").click()
+    answer = loc("#note-blocks textarea").last
+    expect(answer).to_be_focused()
+    answer.fill("Velocity stays constant.")
+    loc("#personal-title").fill("My lesson")
+    expect(save).to_have_text("Saved in this browser")
+    loc(f'[data-page="{original}"]').click()
+    expect(loc("#demo-text")).to_have_value("My own text")
+    page.reload()
+    expect(start).to_have_text("Resume practice")
+    start.click()
+    expect(loc("#personal-title")).to_have_value("My lesson")
+    expect(loc("#personal-list button")).to_have_count(2)
+    expect(answer).to_have_value("Velocity stays constant.")
+    expect(stroke).to_have_attribute("points", points)
+    expect(diagram).to_have_value("forces")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    with page.expect_download() as d:
+        loc("#export-page").click()
+    with ZipFile(d.value.path()) as archive:
+        text = archive.read("My lesson.md").decode()
+        assert text.index("acceleration") < text.index("whiteboard-1.svg") < text.index("Velocity")
+        graphic = ElementTree.fromstring(archive.read("drawings/whiteboard-1.svg"))
+        assert len(graphic.findall(".//{*}path")) == 5
+        assert len(graphic.findall(".//{*}text")) == 4
+        assert graphic.find(".//{*}polyline").get("points") == points
+        assert all(child.get("stroke","").startswith("rgb") for child in graphic.findall(".//{*}path"))
+    if width > 1100:
+        loc("[data-open-map]").click()
+        loc("#map-find").select_option("inertia")
+        expect(loc("#map-preview h3")).to_contain_text("Newton’s first law")
+        loc("#map-link").click()
+        expect(answer).to_have_value("Velocity stays constant.\n\n[[Newton’s first law]]")
+        expect(save).to_have_text("Saved in this browser")
+        start.click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    loc("#delete-note").click()
+    expect(start).to_have_text("Start practice")
+    expect(loc("#demo-text")).to_have_value("My own text")
+    expect(loc("#personal-list button")).to_have_count(1)
+    assert not any(urlsplit(url).path.endswith(".mp4") for url in requests)
+    assert not [url for url in requests if url.startswith("http") and urlsplit(url).netloc!=urlsplit(base).netloc]
+    assert not problems, problems
+    page.close()
+    print(width, "Practice, ink, diagrams, resume, save, export, original note and removal passed")
+
+
 def check_share(browser, base):
     p = browser.new_page(viewport={"width":390, "height":844}, reduced_motion="reduce")
     p.set_default_timeout(20000)
@@ -175,6 +263,8 @@ if __name__ == "__main__":
             for size in (1360, 390):
                 exercise(browser, url, size)
             check_share(browser, url)
+            for size in (1360, 390, 320):
+                check_practice(browser, url, size)
         finally:
             browser.close()
             http.shutdown()
