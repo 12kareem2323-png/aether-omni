@@ -1,6 +1,6 @@
 # Aether Omni for Mac • Notebook design
 
-14 December 2026 • Version 0.11.0
+16 December 2026 • Version 0.11.1
 
 ## What makes a notes app useful in class?
 
@@ -22,6 +22,16 @@ The sources below document real limitations and recovery workflows. They do not 
 | A student forgets to connect two differently worded explanations. | [Obsidian Backlinks](https://help.obsidian.md/plugins/backlinks) documents links and name-based unlinked mentions. | A local sentence model compares short passages. Strong matches can create Markdown links after saving or finishing class. The map displays the actual passages and highlights saved and suggested edges. |
 | A delete or a correction loses work. | [Obsidian File recovery](https://help.obsidian.md/plugins/file-recovery) explains why local recovery and separate backups serve different purposes. [Apple's undo guidance](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) recommends predictable, named undo actions. | Use ⌘Z in the page editor or restore a note from Recently Deleted. Aether leaves linked media in place. Keep independent backups of the entire vault. |
 | Busy motion distracts from writing. | [Apple's motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion) calls for purposeful, optional motion. | Curved glass frames the page. Short animations follow selection, navigation, checklist changes, block moves and map connections. The Quick Class illustration responds to the pointer. macOS Reduce Motion and Reduce Transparency have fallback styles. |
+
+## Taking a sketch from a phone to the Mac
+
+The [trolley exercise](https://12kareem2323-png.github.io/aether-omni/#practice) opens a new browser note the first time. Later visits reopen that note, even if the student renames it. A different note with the same title stays separate. The explanation appears after the student writes below the force diagram. It stays outside the exported note.
+
+**Save for Mac** takes a copy of the open page, with Markdown and editable Velin boards in one ZIP. **Share ZIP…** appears if the browser can pass that file to the system share sheet. Changing the note or switching pages clears the share button. Download a fresh copy to include later changes. If sharing is unavailable, the file in Downloads works on its own.
+
+On the Mac, **File → Import Notes and Files…** accepts that ZIP or its whole expanded folder. Importing twice creates two independent copies. If an import finishes while the student is typing elsewhere, Aether updates the notebook and keeps the current page open.
+
+For an offline example, choose **Help → Aether in 60 Seconds…** on the Mac. Each **Create practice note** action makes a fresh page and drawing, so repeating the lesson leaves a previous attempt intact.
 
 ## How local connections work
 

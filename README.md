@@ -2,30 +2,34 @@
 
 Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](apps/apple/Demo/README.md) to write, sketch with Velin, find a phrase in a recording or ask a question about a passage. Your pages remain editable with a text editor.
 
-[Try the notebook](https://12kareem2323-png.github.io/aether-omni/#notebook) · [Watch one minute](https://12kareem2323-png.github.io/aether-omni/#tutorial) · [Download for Mac](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0) · [Design decisions](docs/Notebook-design.md)
+[Try the notebook](https://12kareem2323-png.github.io/aether-omni/#notebook) · [Watch one minute](https://12kareem2323-png.github.io/aether-omni/#tutorial) · [Download for Mac](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.1) · [Design decisions](docs/Notebook-design.md)
 
 [![Watch a one-minute walkthrough of the Mac app, from a class note to a force diagram and a linked mind map.](docs/assets/tutorial-poster.webp)](https://12kareem2323-png.github.io/aether-omni/#tutorial)
 
 ### Follow the physics lesson
 
-[Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces, then type below the sketch. Click **Resume practice** to revisit the exercise in this browser.
+[Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces and write your prediction below the sketch. Open **Check your prediction** to compare it with the explanation. Only your own work goes into the download. Click **Resume practice** to revisit the exercise in this browser.
 
-- **Save for Mac** packages the open note and its editable Velin drawings. Drag the ZIP or the whole unzipped folder onto **All Notes** in Aether Omni 0.11.0 or later. You can move arrows, change labels and add strokes. The import is a separate local copy.
+- **Save for Mac** packages the open note and its editable Velin drawings. In Aether Omni 0.11.1, choose **File → Import Notes and Files…** (⇧⌘I) and select the ZIP or the entire expanded folder. You can also drag it onto **All Notes**. If your browser supports sharing ZIP files, **Share ZIP…** opens the system picker. You can move arrows, change labels and add strokes. The import is a separate local copy.
 - **Save note + drawings** keeps a Markdown page and SVG images for other apps. For a text-only note choose **Save .md**.
 
-For the Mac app, follow these steps.
+To practise offline, choose **Help → Aether in 60 Seconds…** on your Mac. Use Space to pause or continue. **Create practice note** gives you a fresh whiteboard.
 
-1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
+To explore the full notebook from the film, follow these steps.
+
+1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
 2. Open **Balanced forces** to see the finished sketch. Click **Why?** beside **Newton’s first law** to compare both passages.
 3. For a fresh page, start **Quick Class**, type a sentence under **Key ideas**, then enter `/whiteboard` on its own line. Press Return and click the grid in the board toolbar to insert a diagram. Click below it to keep writing.
 
 Jump to [the whiteboard](https://12kareem2323-png.github.io/aether-omni/?step=whiteboard#tutorial), [the link between two notes](https://12kareem2323-png.github.io/aether-omni/?step=auto-link#tutorial) or [the vault map](https://12kareem2323-png.github.io/aether-omni/?step=vault-map#tutorial). The website shows a closer view on phones. Use **Copy link** during playback to share the current step.
 
-[Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4) · [English captions](docs/assets/aether-in-60-seconds.vtt)
+[Save the portrait video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-60s-Feed.mp4) · [Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.mp4) · [English captions](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.srt)
+
+The film was recorded in Aether Omni 0.11.0 using sample notes.
 
 ## Mac preview
 
-Aether Omni 0.11.0 (build 34) is available for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
+Aether Omni 0.11.1 (build 35) is available for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
 
 - Choose **Linked folders** for a folder kept offline in Google Drive, OneDrive, iCloud Drive, Dropbox or another local sync service. Review a copy before transferring a notebook.
 - Pick **Vault Map** for a brain-shaped overview. Select a dot, drag it, zoom in or use **1 hop** to see its closest neighbours. **Network** spreads the same notes out by their links.

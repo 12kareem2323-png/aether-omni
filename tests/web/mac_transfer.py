@@ -1,4 +1,5 @@
 """Check the download people get from a class exercise or personal demo note."""
+import hashlib
 import json
 import os
 from functools import partial
@@ -11,6 +12,94 @@ from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 from study_desk import Handler
+
+
+def check_share(browser, base):
+    # Exercise the OS picker boundary without sending a student's files anywhere.
+    page = browser.new_page(viewport={"width": 375, "height": 812}, reduced_motion="reduce",
+                            accept_downloads=True, has_touch=True)
+    page.set_default_timeout(10000)
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.add_init_script("""
+        window.handoffs = [];
+        window.shareMode = "ready";
+        Object.defineProperty(navigator, "canShare", {value: ({files}) => {
+            if (shareMode === "unsupported") return false;
+            if (shareMode === "restricted") throw new DOMException("blocked", "NotAllowedError");
+            return files.length === 1 && files[0].type === "application/zip";
+        }});
+        Object.defineProperty(navigator, "share", {value: async data => {
+            const file = data.files[0];
+            if (shareMode === "cancel") throw new DOMException("user cancelled", "AbortError");
+            if (shareMode === "denied") throw new DOMException("no permission", "NotAllowedError");
+            if (shareMode === "pending") return new Promise((_, reject) => { window.rejectShare = reject; });
+            const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+            handoffs.push({name: file.name, keys: Object.keys(data),
+                hash: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("")});
+        }});
+    """)
+    page.goto(base + "#practice")
+    loc = page.locator
+    loc("#new-note").click()
+    loc("#personal-title").fill("Notebook on my phone")
+    loc("#demo-text").fill("Practise my sketch")
+    loc("#add-board").click()
+    loc("[data-diagram]").first.select_option("graph")
+    send = loc("#share-mac-zip")
+    panel = loc(".mac-transfer")
+
+    def prepare(mode):
+        page.evaluate("mode => window.shareMode = mode", mode)
+        with page.expect_download() as event:
+            loc("#save-for-mac").click()
+        expect(loc("#mac-result")).to_contain_text("All Notes")
+        assert event.value.failure() is None
+        return event.value
+
+    for mode in ("unsupported", "restricted"):
+        prepare(mode)
+        expect(send).to_be_hidden()
+    downloaded = prepare("ready")
+    expect(send).to_be_visible()
+    assert page.evaluate("handoffs.length") == 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    zip_hash = hashlib.sha256(downloaded.path().read_bytes()).hexdigest()
+    send.click()
+    page.wait_for_function("handoffs.length === 1")
+    assert page.evaluate("handoffs[0]") == {"name": downloaded.suggested_filename, "keys": ["files"],
+                                            "hash": zip_hash}
+    page.evaluate("shareMode = 'cancel'")
+    send.click()
+    expect(send).to_be_enabled()
+    expect(loc("#share-mac-status")).to_be_empty()
+    page.evaluate("shareMode = 'denied'")
+    send.click()
+    expect(loc("#share-mac-status")).to_contain_text("Downloads")
+    loc("#note-blocks textarea").last.fill("New revision")
+    expect(panel).to_be_hidden()
+    prepare("pending")
+    send.click()
+    expect(send).to_be_disabled()
+    loc("#new-note").click()
+    expect(panel).to_be_hidden()
+    prepare("ready")
+    page.evaluate("window.rejectShare(new Error('old picker'))")
+    expect(loc("#share-mac-status")).to_be_empty()
+    expect(send).to_be_enabled()
+    loc("#personal-title").fill("Fresh sheet")
+    expect(panel).to_be_hidden()
+    loc("#expand-notebook").click()
+    expect(loc("#notebook-window")).to_be_visible()
+    prepare("ready")
+    loc(".transfer-actions a").click()
+    expect(loc("#notebook-window")).to_be_hidden()
+    expect(loc("#download")).to_be_in_viewport(timeout=5000)
+    expect(loc("#download")).to_be_focused()
+    assert urlsplit(page.url).fragment == "download"
+    assert not problems, problems
+    page.close()
+    print("File share boundary passed. Matching ZIP, explicit action, fallback, cancellation and page changes.")
 
 
 def check(browser, base, width, output=None):
@@ -143,6 +232,7 @@ if __name__ == "__main__":
             base = os.getenv("TEST_SITE", f"http://127.0.0.1:{http.server_port}/")
             for width in (1360, 820, 390, 320):
                 check(browser, base, width, output)
+            check_share(browser, base)
         finally:
             browser.close()
             http.shutdown()

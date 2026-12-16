@@ -8,6 +8,15 @@
   const chapters = section.querySelector(".film-chapters")
   const feedback = section.querySelector(".film-status")
   const buttons = Array.from(chapters.querySelectorAll("[data-at]"))
+  const trolley = section.querySelector(".practice-sketch")
+  if (trolley && "IntersectionObserver" in window) {
+    const arrival = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      trolley.classList.add("is-visible")
+      arrival.disconnect()
+    }, {threshold: 0.5})
+    arrival.observe(trolley)
+  }
   if (!player.canPlayType("video/mp4")) return
   const times = buttons.map(button => Number(button.dataset.at))
   let pendingTime = null
@@ -126,6 +135,12 @@
   })
   for (const event of ["timeupdate", "seeked", "ended"]) player.addEventListener(event, markChapter)
   buttons.forEach((button, i) => button.addEventListener("click", () => start(times[i])))
+  const sketch = section.querySelector("#watch-sketch")
+  const sketchIndex = buttons.findIndex(button => button.dataset.step === "whiteboard")
+  if (sketch && sketchIndex >= 0) {
+    sketch.hidden = false
+    sketch.addEventListener("click", () => start(times[sketchIndex]))
+  }
   if (entry !== -1) {
     showStep(entry)
     const clock = buttons[entry].querySelector("span").textContent

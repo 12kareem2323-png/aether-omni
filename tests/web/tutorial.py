@@ -38,6 +38,26 @@ class MediaHandler(Handler):
         super().do_GET()
 
 
+def check_downloads(page):
+    """Every link advertised for this release must agree with its metadata."""
+    graph = json.loads(page.locator('script[type="application/ld+json"]').text_content())["@graph"]
+    app = next(record for record in graph if record["@type"] == "SoftwareApplication")
+    version = app["softwareVersion"]
+    prefix = "https://github.com/12kareem2323-png/aether-omni/releases/"
+    tag = prefix + "tag/v" + version
+    assert app["downloadUrl"] == tag
+    expect(page.locator("#download .text-link")).to_have_attribute("href", tag)
+    info = page.locator("#download p").filter(has_text="Mac preview").inner_text()
+    assert f"Mac preview {version} · Build " in info
+    build = info.split("Build ")[1].split()[0]
+    assert build.isdecimal()
+    origin = f"{prefix}download/v{version}/"
+    for kind, arch in (("primary", "arm64"), ("intel", "x86_64")):
+        asset = f"Aether-Omni-{version}-build-{build}-macOS-{arch}.zip"
+        expect(page.locator(f"#download a.{kind}")).to_have_attribute("href", origin + asset)
+    return origin
+
+
 def exercise(browser, base, width):
     page = browser.new_page(viewport={"width": width, "height": 812}, reduced_motion="reduce")
     page.set_default_timeout(20000)
@@ -46,6 +66,7 @@ def exercise(browser, base, width):
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
     page.on("request", lambda r: requests.append(r.url))
     page.goto(base)
+    origin = check_downloads(page)
     player = page.locator("#mac-film")
     controls = page.locator(".film-chapters button")
     page.locator(".film-link").click()
@@ -57,7 +78,7 @@ def exercise(browser, base, width):
                                     "Aether-Omni-in-60-seconds.srt")):
         asset = downloads.nth(idx)
         expect(asset).to_be_visible()
-        assert asset.get_attribute("href").endswith("/" + filename)
+        assert asset.get_attribute("href") == origin + filename
         assert asset.evaluate("a => a.getBoundingClientRect().height >= 44 && a.scrollWidth <= a.clientWidth+1")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     assert not any(urlsplit(url).path.endswith(".mp4") for url in requests), requests
@@ -115,6 +136,14 @@ def exercise(browser, base, width):
         board = note.split("[Whiteboard](<")[1].split(">)")[0]
         drawing = json.loads(example.read("Physics Studio/" + board))
         assert len(drawing["elements"]) == 15
+    page.locator("#watch-sketch").click()
+    page.wait_for_function("""() => {
+        const film = document.querySelector("#mac-film");
+        return !film.paused && film.currentTime >= 17.4 && film.currentTime < 24;
+    }""")
+    expect(player).to_be_in_viewport()
+    page.locator("#practice-note").click()
+    assert player.evaluate("v => v.paused")
     assert not errors, errors
     assert not [url for url in requests if url.startswith("http") and urlsplit(url).netloc!=urlsplit(base).netloc]
     print(f"{width}px. No autoplay or initial video fetch. Playback, 7 chapters, captions, end, transcript and sample passed")
@@ -137,6 +166,8 @@ def check_practice(browser, base, width):
     original = loc("#notebook").get_attribute("data-note")
     start = loc("#practice-note")
     expect(start).to_have_text("Start practice")
+    expect(loc(".practice-sketch")).to_be_visible()
+    assert loc(".track-marks").evaluate("element => element.getAnimations().length === 0")
     start.click()
     expect(page).to_have_url(base + "#notebook")
     expect(start).to_have_text("Resume practice")
@@ -164,11 +195,24 @@ def check_practice(browser, base, width):
     loc("[data-write]").click()
     answer = loc("#note-blocks textarea").last
     expect(answer).to_be_focused()
+    explanation = loc("#practice-check")
+    expect(explanation).to_be_hidden()
+    expect(answer).to_have_attribute("placeholder", "What happens to the moving trolley?")
     answer.fill("Velocity stays constant.")
+    explanation.locator("summary").click()
+    expect(explanation.locator("p")).to_be_visible()
+    expect(explanation.locator("p")).to_contain_text("acceleration is zero")
+    diagram.select_option("beam")
+    expect(explanation).to_be_hidden()
+    expect(answer).to_have_attribute("placeholder", "Continue writing…")
+    diagram.select_option("forces")
+    expect(explanation).to_be_visible()
+    expect(explanation.locator("p")).to_be_hidden()
     loc("#personal-title").fill("My lesson")
     expect(save).to_have_text("Saved in this browser")
     loc(f'[data-page="{original}"]').click()
     expect(loc("#demo-text")).to_have_value("My own text")
+    expect(explanation).to_be_hidden()
     page.reload()
     expect(start).to_have_text("Resume practice")
     start.click()
@@ -178,10 +222,12 @@ def check_practice(browser, base, width):
     expect(stroke).to_have_attribute("points", points)
     expect(diagram).to_have_value("forces")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    explanation.locator("summary").click()
     with page.expect_download() as d:
         loc("#export-page").click()
     with ZipFile(d.value.path()) as archive:
         text = archive.read("My lesson.md").decode()
+        assert "To slow the trolley" not in text
         assert text.index("acceleration") < text.index("whiteboard-1.svg") < text.index("Velocity")
         graphic = ElementTree.fromstring(archive.read("drawings/whiteboard-1.svg"))
         assert len(graphic.findall(".//{*}path")) == 5

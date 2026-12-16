@@ -31,8 +31,8 @@
         "description": "A Markdown notebook for Mac with inline whiteboards, linked notes and local study tools.",
         "url": "https://12kareem2323-png.github.io/aether-omni/",
         "image": "https://12kareem2323-png.github.io/aether-omni/assets/notebook-preview.jpg",
-        "downloadUrl": "https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0",
-        "softwareVersion": "0.11.0",
+        "downloadUrl": "https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.1",
+        "softwareVersion": "0.11.1",
         "operatingSystem": "macOS 15 or later",
         "applicationCategory": "EducationalApplication",
         "isAccessibleForFree": true,
@@ -66,15 +66,15 @@
   <link rel="icon" href="assets/icon.png?v=11" type="image/png">
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
-  <link rel="stylesheet" href="style.css?v=14">
-  <link rel="stylesheet" href="aurora.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="aurora.css?v=15">
   <link rel="stylesheet" href="vault-map.css?v=11">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=14" defer></script>
   <script src="ink-pointer.js" defer></script>
   <script src="inline-board.js?v=14" defer></script>
   <script src="note-library.js" defer></script>
-  <script src="notebook.js?v=14" defer></script>
+  <script src="notebook.js?v=15" defer></script>
   <script src="page-icons.js?v=11" defer></script>
   <script src="page-covers.js?v=11" defer></script>
   <script src="vault-map.js?v=13" defer></script>
@@ -84,7 +84,7 @@
   <script src="site.js?v=11" defer></script>
   <script src="scroll-motion.js?v=11" defer></script>
   <script src="ink.js?v=11" defer></script>
-  <script src="tutorial.js?v=12" defer></script>
+  <script src="tutorial.js?v=13" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -148,7 +148,7 @@
       <div class="frame hero-grid">
         <div class="hero-copy">
           <div class="release-bar">
-            <a class="edition" href="#roadmap"><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-stars"/></svg> What’s new in 0.11</a>
+            <a class="edition" href="#roadmap"><svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-stars"/></svg> New in 0.11.1</a>
             <a class="edition film-link" href="#tutorial" aria-label="Watch the 60-second Mac tutorial"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.2c0-1 1.1-1.6 1.9-1l9.3 5.7c.9.5.9 1.7 0 2.2l-9.3 5.7c-.8.6-1.9 0-1.9-1Z"/></svg> Watch 1 min</a>
           </div>
           <h1 id="hero-title">Notes that think <em>with you.</em></h1>
@@ -228,6 +228,10 @@ Total time (min): 10 plus 5</textarea>
                     <span class="suggestion-caption" aria-live="polite" id="demo-hint"></span>
                     <button class="accept-hint" id="accept-hint" type="button" disabled>Insert <kbd>Tab</kbd></button>
                   </div>
+                  <details id="practice-check" hidden>
+                    <summary>Check your prediction</summary>
+                    <p>The trolley keeps moving at the same speed in the same direction. Push and drag cancel, and the upward support balances the weight. The net force is zero, so <strong>acceleration is zero</strong>. To slow the trolley down, you’d need a net force against its motion.</p>
+                  </details>
                 </div>
                 <div class="page-foot" data-demo-control hidden>
                   <button type="button" id="add-board" title="Insert a whiteboard at the cursor">＋ Whiteboard</button>
@@ -238,9 +242,18 @@ Total time (min): 10 plus 5</textarea>
                   <button type="button" id="delete-note" hidden>Delete note</button>
                 </div>
                 <span id="mac-export-help" class="sr-only">Keep editing this page and its whiteboards in Aether Omni for Mac.</span>
-                <div class="mac-transfer" hidden>
-                  <p role="status" id="mac-result"></p>
-                  <button type="button" aria-label="Dismiss Mac export instructions">×</button>
+                <div class="mac-transfer" role="group" aria-label="Continue on Mac" hidden>
+                  <div class="transfer-body">
+                    <p role="status" id="mac-result"></p>
+                    <div class="transfer-actions" hidden>
+                      <button type="button" id="share-mac-zip" hidden>
+                        <svg class="symbol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-upload"/></svg>Share ZIP…
+                      </button>
+                      <a href="#download">Mac downloads <span aria-hidden="true">↓</span></a>
+                    </div>
+                    <p id="share-mac-status" role="status"></p>
+                  </div>
+                  <button type="button" class="dismiss-transfer" aria-label="Dismiss Mac export instructions">×</button>
                 </div>
                 <p id="local-save-state" role="status" hidden></p>
               </div>
@@ -321,7 +334,7 @@ Total time (min): 10 plus 5</textarea>
               poster="assets/tutorial-poster.webp" aria-label="Aether Omni for Mac in 60 seconds" aria-describedby="film-help">
             <source src="assets/aether-in-60-seconds.mp4" type="video/mp4">
             <track kind="captions" srclang="en" label="English" src="assets/aether-in-60-seconds.vtt">
-            <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4">Download the video</a>
+            <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.mp4">Download the video</a>
           </video>
           <button type="button" class="film-play" aria-label="Play the one-minute tutorial" aria-controls="mac-film" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4.8c0-1 1.1-1.5 1.9-1l10.7 7.1c.8.5.8 1.7 0 2.2L9.9 20.2c-.8.5-1.9 0-1.9-1Z" fill="currentColor"/></svg><span>Play tutorial</span>
@@ -345,29 +358,71 @@ Total time (min): 10 plus 5</textarea>
       <p class="film-share-status" role="status"></p>
       <input class="film-url" aria-label="Copy this video link" readonly hidden>
       <div class="film-files" id="video-files" role="group" aria-label="Download the one-minute tutorial">
-        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-60s-Feed.mp4" class="film-file" download>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-60s-Feed.mp4" class="film-file" download>
           <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="5" y="2.75" width="18" height="22.5" rx="3"/><path d="m12 10 6 4-6 4Z"/></svg>
           <span>Portrait video<small>1080 × 1350 · MP4 · 23 MB</small></span><span aria-hidden="true">↓</span>
         </a>
-        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.mp4" class="film-file" download>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.mp4" class="film-file" download>
           <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="7.25" width="24" height="13.5" rx="2.5"/><path d="m12 11 5 3-5 3Z"/></svg>
           <span>Widescreen video<small>1920 × 1080 · MP4 · 34 MB</small></span><span aria-hidden="true">↓</span>
         </a>
-        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-in-60-seconds.srt" class="film-file" download>
+        <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.srt" class="film-file" download>
           <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="5" width="24" height="18" rx="4"/><path d="M7 13h5m4 0h5M7 17h9m3 0h2"/></svg>
           <span>English captions<small>SRT · For both videos</small></span><span aria-hidden="true">↓</span>
         </a>
       </div>
       <div id="practice">
         <div class="film-practice" hidden>
-          <div><h3>Try the same diagram here</h3>
-            <p>Mark each pair of forces and write below the drawing. Keep the note here or choose <strong>Save for Mac</strong> to edit your pen strokes in Aether.</p>
+          <div class="practice-copy">
+            <span class="practice-label">Aether Omni · Physics notebook</span>
+            <h3>Will the trolley stop?</h3>
+            <p>It’s rolling to the right when the forces balance. Mark each equal pair on the whiteboard, then write what happens next. Check your prediction under the sketch.</p>
+            <div class="practice-actions">
+              <button id="practice-note" type="button" disabled aria-controls="notebook">Start practice</button>
+              <button id="watch-sketch" type="button" hidden aria-controls="mac-film">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.2c0-1 1.1-1.6 1.9-1l9.3 5.7c.9.5.9 1.7 0 2.2l-9.3 5.7c-.8.6-1.9 0-1.9-1Z"/></svg>Watch from 0:17
+              </button>
+            </div>
           </div>
-          <button id="practice-note" type="button" disabled aria-controls="notebook">Start practice</button>
+          <svg class="practice-sketch" viewBox="0 0 400 226" role="img" aria-label="A rolling trolley. The push to the right balances drag to the left. Upward support balances weight.">
+            <defs>
+              <pattern id="ruled-track" width="28" height="20" y="150" patternUnits="userSpaceOnUse">
+                <path d="M7 4v9" stroke="#7388b1" stroke-width="2" stroke-linecap="round"/>
+              </pattern>
+              <linearGradient id="cart-face" x2="0" y2="1">
+                <stop stop-color="#4b6089"/><stop offset="1" stop-color="#1d2e51"/>
+              </linearGradient>
+            </defs>
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 149H377" stroke="#7c8bb4" stroke-width="2"/>
+              <g class="track-marks"><path fill="url(#ruled-track)" d="M-8 150h480v15H-8z"/></g>
+              <g stroke="#c4d4ff" stroke-width="2.5">
+                <rect x="142" y="84" width="116" height="48" rx="10" fill="url(#cart-face)"/>
+                <path d="M149 92h102M149 122h102" stroke="#798cb5" stroke-width="1.5"/>
+                <path d="M137 131h126" stroke-width="5"/>
+                <g fill="#131c36">
+                  <circle cx="163" cy="138" r="10"/><circle cx="237" cy="138" r="10"/>
+                  <path stroke-width="5" d="M163 138h.01M237 138h.01"/>
+                </g>
+              </g>
+              <g stroke-width="4">
+                <path d="M128 108H34m12-11-12 11 12 11" stroke="#5fdfe1"/>
+                <path d="M272 108h94m-12-11 12 11-12 11" stroke="#98b7ff"/>
+                <path d="M200 102V28m-10 12 10-12 10 12" stroke="#7ee7b4"/>
+                <path d="M200 114v74m-10-12 10 12 10-12" stroke="#ff9b95"/>
+              </g>
+            </g>
+            <g font-size="17" font-weight="600" text-anchor="middle">
+              <text x="80" y="89" fill="#82f4f0">Drag</text>
+              <text x="320" y="89" fill="#c0d1ff">Push</text>
+              <text x="222" y="46" text-anchor="start" fill="#a0f0ca">Support</text>
+              <text x="222" y="191" text-anchor="start" fill="#ffc2ba">Weight</text>
+            </g>
+          </svg>
         </div>
         <div class="film-example">
           <div><h3>Open the notebook on your Mac</h3>
-            <p>Unzip the sample and select <strong>Physics Studio</strong> with Open Vault on your Mac. The folder contains 16 Markdown notes and the drawing from the video.</p></div>
+            <p>Unzip the sample, then choose <strong>Open Vault</strong> and select <strong>Physics Studio</strong>. You’ll get 16 linked Markdown notes and the editable drawing from the film.</p></div>
           <a href="assets/Aether-Physics-Studio.zip" download class="film-save">Get sample ZIP <span aria-hidden="true">↓</span></a>
         </div>
       </div>
@@ -574,24 +629,26 @@ Total time (min): 10 plus 5</textarea>
       <div class="build-steps">
         <details name="build-step" open><summary>Writing <span>SwiftUI · Markdown</span></summary>
           <p>The native editor shows paragraphs and checklists as blocks. Accepting a suggestion updates the active paragraph and saves the text in your vault’s Markdown file.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/apps/apple/Demo/MarkdownPage.swift">Read the editor source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/apps/apple/Demo/MarkdownPage.swift">Read the editor source ↗</a></details>
         <details name="build-step"><summary>Finding <span>Rust · SQLite FTS5</span></summary>
           <p>When you import a document, the Rust core adds its text to a local full-text index. Searching for a term like “torque” can then find the imported note.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/core/aether-core/src/index.rs">Read the search source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/core/aether-core/src/index.rs">Read the search source ↗</a></details>
         <details name="build-step"><summary>Suggesting <span>Qwen · llama.cpp</span></summary>
           <p>After a pause, the Mac app sends nearby note text to its bundled model running on your computer. A short continuation appears in the editor. Tab adds it to the note.</p>
-          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/apps/apple/Demo/AssistantEngine.swift">Read the local assistant source ↗</a></details>
+          <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/apps/apple/Demo/AssistantEngine.swift">Read the local assistant source ↗</a></details>
       </div>
     </section>
 
     <section class="section frame" id="roadmap" aria-labelledby="roadmap-title">
       <div class="section-intro">
-        <div><p class="eyebrow">New in 0.11.0</p><h2 id="roadmap-title">Bring your notes <em>together.</em></h2></div>
-        <p>Choose where to keep your notes and which passages to share. The notebook works offline without an account.</p>
+        <div><p class="eyebrow">Mac notebook · 0.11.1</p><h2 id="roadmap-title">Bring your notes <em>together.</em></h2></div>
+        <p>Continue a sketch you started in the browser, or open the offline lesson on your Mac. You can practise without an account.</p>
       </div>
       <div class="roadmap-list">
-        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-cloud"/></svg><h3>Linked folders</h3><p>Work in a folder kept offline by Google Drive, OneDrive, iCloud Drive or Dropbox. Review the files before you make a copy.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Connections.md#use-a-synced-folder-on-a-mac">Set up a folder ↗</a></article>
-        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-chat"/></svg><h3>Ask ChatGPT</h3><p>Compare up to five notes or make a quiz. Review and edit the exact text before sending it through your own Codex connection.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Connections.md#ask-chatgpt-about-your-notes">Connect on Mac ↗</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-pen"/></svg><h3>Keep drawing</h3><p>Choose Save for Mac in the demo. In Aether, press ⇧⌘I to import the ZIP or its unzipped folder. The arrows, labels and pen strokes stay editable.</p><a href="#practice">Try the sketch ↑</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-book"/></svg><h3>Offline lesson</h3><p>Choose Help → Aether in 60 Seconds on your Mac. Jump to any chapter or create a practice note with its own whiteboard.</p><a href="#tutorial">Watch online ↑</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-cloud"/></svg><h3>Linked folders</h3><p>Work in a folder kept offline by Google Drive, OneDrive, iCloud Drive or Dropbox. Review the files before you make a copy.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/docs/Connections.md#use-a-synced-folder-on-a-mac">Set up a folder ↗</a></article>
+        <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-chat"/></svg><h3>Ask ChatGPT</h3><p>Compare up to five notes or make a quiz. Review and edit the exact text before sending it through your own Codex connection.</p><a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/docs/Connections.md#ask-chatgpt-about-your-notes">Connect on Mac ↗</a></article>
         <article><svg class="symbol" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-scope"/></svg><h3>Ask a web page</h3><p>Open an article, ask a question on your Mac and jump to the supporting passage. Clip it with a link back to the source.</p><kbd>⌥ ⌘ B</kbd></article>
       </div>
     </section>
@@ -603,7 +660,7 @@ Total time (min): 10 plus 5</textarea>
           <details><summary>Which Mac can run Aether?</summary><p>Use macOS 15 or later. Choose Apple menu → About This Mac. If Chip starts with Apple M, download Apple silicon. If Processor says Intel, use the Intel version. This preview is locally signed. Gatekeeper may block it because Apple hasn’t notarised it.</p></details>
           <details><summary>What stays on my Mac?</summary><p>The Mac app stores notes as Markdown files and runs its models locally. No account is needed. Choosing Google, Scholar or a web link contacts the selected site. A synced folder follows its storage provider’s settings. Ask ChatGPT sends the text you review to OpenAI only when you press Send.</p></details>
           <details><summary>Do I need ChatGPT?</summary><p>No. Study Tutor, spelling, dictation and topic matching run on your Mac. To use Ask ChatGPT, install the official Codex CLI or a supported Codex Mac app and sign in with a plan that includes Codex. Plan limits apply. The website demo has no access to these accounts.</p></details>
-          <details><summary>Does the demo save my notes?</summary><p>Choose New note to save a page in this browser. Changes to the examples last until you reload. Choose Save .md for text, or Save note + drawings for Markdown with SVG images. Save for Mac keeps your whiteboards editable. Drag that ZIP or its unzipped folder onto All Notes in Aether Omni. Each download contains just the open note. Clearing site data removes local drafts.</p></details>
+          <details><summary>Does the demo save my notes?</summary><p>Choose New note to save a page in this browser. Changes to the examples last until you reload. Choose Save .md for text, or Save note + drawings for Markdown with SVG images. Save for Mac keeps your whiteboards editable. On supported phones, use Share ZIP to send the downloaded copy to your Mac. Each download contains just the open note. Clearing site data removes local drafts.</p></details>
           <details><summary>Where are my files saved?</summary><p>You choose the vault and destination when you open the app. Each import gets its own folder with Markdown and any source assets. Aether stores its search index in the vault’s hidden <code>.aether</code> folder.</p></details>
           <details><summary>Can I record and catch up on a lecture yet?</summary><p>Get permission before recording. Open Class Session to record microphone audio or add a script. During recording, choose Last 5 minutes for a recap. Stopping the recording creates a brief you can revisit beside the note.</p></details>
         </div>
@@ -621,18 +678,18 @@ Total time (min): 10 plus 5</textarea>
       </div>
     </section>
 
-    <section class="download-section" id="download" aria-labelledby="download-title">
+    <section class="download-section" id="download" tabindex="-1" aria-labelledby="download-title">
       <div class="frame download-grid">
         <div>
           <img src="assets/icon.png?v=11" width="72" height="72" alt="" loading="lazy">
           <h2 id="download-title">Take it to class.</h2>
-          <p>Mac preview 0.11.0 · Build 34 · macOS 15 or later</p>
-          <p class="install-note">This free preview is locally signed and hasn’t been notarised by Apple. Gatekeeper may block it. You can also <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.0/docs/Mac-release.md">build from source</a>.</p>
+          <p>Mac preview 0.11.1 · Build 35 · macOS 15 or later</p>
+          <p class="install-note">This free preview is locally signed and hasn’t been notarised by Apple. Gatekeeper may block it. You can also <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.11.1/docs/Mac-release.md">build from source</a>.</p>
         </div>
         <div class="download-links">
-          <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-0.11.0-build-34-macOS-arm64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Apple silicon <small>506 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
-          <a class="button intel" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.0/Aether-Omni-0.11.0-build-34-macOS-x86_64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Intel Mac <small>507 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
-          <a class="text-link" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.0">Release notes and checksums <span aria-hidden="true">↗</span></a>
+          <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-0.11.1-build-35-macOS-arm64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Apple silicon <small>520 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
+          <a class="button intel" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-0.11.1-build-35-macOS-x86_64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Intel Mac <small>521 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
+          <a class="text-link" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.1">Release notes and checksums <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>

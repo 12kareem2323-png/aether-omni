@@ -343,10 +343,28 @@ h1 em { color: #afc1ff; font-style: normal; }
   padding: 11px 9px 11px 14px; color: var(--writing); background: var(--hint);
   border-radius: 12px; font: 500 .84rem/1.55 var(--sans); overflow-wrap: anywhere;
 }
-.mac-transfer[hidden] { display: none; }
-.mac-transfer p { flex: 1; margin: 0; color: inherit; }
-.mac-transfer button {
+.mac-transfer[hidden], .mac-transfer [hidden] { display: none; }
+.transfer-body { flex: 1; min-width: 0; }
+.mac-transfer p { margin: 0; color: inherit; }
+.mac-transfer .dismiss-transfer {
   background: none; border: 0; color: inherit; font-size: 1.15rem; min-width: 32px; min-height: 32px;
+  border-radius: 50%; cursor: pointer;
+}
+.transfer-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin-top: 7px;
+}
+.transfer-actions a, .transfer-actions button {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 34px; font: inherit;
+  font-weight: 700; color: var(--mark); cursor: pointer; text-decoration: none;
+}
+.transfer-actions button { border-radius: 10px; padding: 4px 11px; border: 0; background: var(--paper); }
+.transfer-actions button:disabled { opacity: .65; cursor: progress; }
+.transfer-actions a:hover, .transfer-actions button:hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
+.mac-transfer .dismiss-transfer:hover { background: var(--paper); }
+.mac-transfer #share-mac-status:not(:empty) { margin-top: 5px; }
+@media (pointer: coarse) {
+  .transfer-actions a, .transfer-actions button, .mac-transfer .dismiss-transfer { min-height: 44px; }
+  .mac-transfer .dismiss-transfer { min-width: 44px; }
 }
 .page-foot button:disabled { color: var(--quiet); opacity: .65; }
 .page-foot button:hover:enabled, .page-switcher button:hover { text-decoration: underline; text-underline-offset: 3px; }

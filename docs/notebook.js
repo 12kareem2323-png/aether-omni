@@ -6,12 +6,17 @@ const save = notebook.querySelector("#export-page");
 const saveMac = notebook.querySelector("#save-for-mac");
 const transfer = notebook.querySelector(".mac-transfer");
 const macResult = notebook.querySelector("#mac-result");
+const transferActions = transfer.querySelector(".transfer-actions");
+const shareZIP = transfer.querySelector("#share-mac-zip");
+const shareStatus = transfer.querySelector("#share-mac-status");
+let activeExport = null;
 const heading = notebook.querySelector("#notebook-title");
 const accept = notebook.querySelector("#accept-hint");
 const hint = notebook.querySelector("#demo-hint");
 const reset = notebook.querySelector("#reset-page");
 const newNote = notebook.querySelector("#new-note");
 const practiceNote = document.querySelector("#practice-note");
+const practiceCheck = notebook.querySelector("#practice-check");
 let practiceKey = "";
 const titleInput = notebook.querySelector("#personal-title");
 const deleteNote = notebook.querySelector("#delete-note");
@@ -122,9 +127,11 @@ function showSaveState() {
 }
 
 function persistCurrentNote() {
+  if (activeExport) clearMacExport();
   const key = currentPage, page = pages[key];
   if (!page.personal) return;
   page.parts = snapshotBlocks();
+  if (page.practice) refreshPrediction(page.parts);
   updateLibraryRow(key);
   if (!library) {
     page.status = "Tab only · Download a copy to keep this note";
@@ -292,8 +299,26 @@ function insertSuggestion() {
   renderHint();
 }
 
+// The answer belongs to the lesson UI. It never enters a student's Markdown,
+// browser search, note preview or shared file, even if the disclosure is open.
+function refreshPrediction(parts) {
+  const index = parts.findIndex(part => part.diagram === "forces");
+  const answer = index < 0 ? null : blocks.children[index + 1];
+  const prior = blocks.querySelector("[data-prediction]");
+  if (prior && prior !== answer) {
+    delete prior.dataset.prediction;
+    prior.placeholder = "Continue writing…";
+  }
+  if (answer && prior !== answer) {
+    answer.dataset.prediction = "";
+    answer.placeholder = "What happens to the moving trolley?";
+  }
+  practiceCheck.hidden = !answer?.value?.trim();
+  if (practiceCheck.hidden) practiceCheck.open = false;
+}
+
 function showPage(key) {
-  transfer.hidden = true;
+  clearMacExport();
   ensureExampleRow(key);
   currentPage = key;
   notebook.dataset.note = key;
@@ -324,9 +349,9 @@ function showPage(key) {
   blocks.replaceChildren(...content);
   notebook.dispatchEvent(new CustomEvent("pagechange", {detail: {key}}));
   if (page.personal) blocks.firstElementChild.placeholder = "Start writing, or type /whiteboard to draw…";
-  if (page.practice && blocks.childElementCount > 1) {
-    blocks.lastElementChild.placeholder = "What happens to the moving trolley?";
-  }
+  practiceCheck.open = false;
+  practiceCheck.hidden = true;
+  if (page.practice) refreshPrediction(page.parts);
   const position = page.position;
   editor = blocks.children[position?.index ?? 0] ?? blocks.firstElementChild;
   if (!editor.matches("textarea")) editor = blocks.firstElementChild;
@@ -551,8 +576,18 @@ expandButton.addEventListener("click", () => {
 notebookWindow.addEventListener("close", () => {
   notebookWindow.before(paperStack);
   setExpandLabel("Expand notebook");
-  if (!notebookWindow.dataset.followMap) expandButton.focus({preventScroll: true});
+  if (notebookWindow.dataset.followDownload) {
+    // The editor is back in the document now. Scrolling before the close
+    // event can land one editor-height short after WebKit restores the page.
+    location.hash = "download";
+    const destination = document.querySelector("#download");
+    destination.focus({preventScroll: true});
+    destination.scrollIntoView({block: "start", behavior: motionSetting.matches ? "instant" : "smooth"});
+  } else if (!notebookWindow.dataset.followMap) {
+    expandButton.focus({preventScroll: true});
+  }
   delete notebookWindow.dataset.followMap;
+  delete notebookWindow.dataset.followDownload;
 });
 notebook.querySelector("#return-to-workspace").addEventListener("click", () => {
   if (notebookWindow.open) notebookWindow.close();
@@ -647,12 +682,64 @@ function macParts() {
   });
 }
 
-transfer.querySelector("button").addEventListener("click", () => {
+// A prepared file belongs only to the visible, unchanged page. Release it on
+// any edit and ignore late callbacks from a previous note or share sheet.
+function clearMacExport() {
+  activeExport = null;
   transfer.hidden = true;
+  transferActions.hidden = true;
+  shareZIP.hidden = true;
+  shareZIP.disabled = false;
+  shareStatus.textContent = "";
+  macResult.textContent = "";
+}
+
+transfer.querySelector(".dismiss-transfer").addEventListener("click", () => {
+  clearMacExport();
   saveMac.focus({preventScroll: true});
 });
 
+transferActions.querySelector("a").addEventListener("click", event => {
+  if (notebookWindow.open && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    notebookWindow.dataset.followDownload = "yes";
+    notebookWindow.close();
+  }
+});
+
+function offerFileShare(snapshot, zip, name) {
+  // Some browsers can send text but reject file types such as ZIP. The
+  // normal download must still work if file sharing is missing or restricted.
+  if (!navigator.share || !navigator.canShare) return;
+  try {
+    const file = new File([zip], name, {type: "application/zip"});
+    if (!navigator.canShare({files: [file]})) return;
+    snapshot.file = file;
+    shareZIP.hidden = false;
+  } catch { /* The download is available independently of the share sheet. */ }
+}
+
+shareZIP.addEventListener("click", async () => {
+  const snapshot = activeExport;
+  if (!snapshot?.file || shareZIP.disabled) return;
+  shareStatus.textContent = "";
+  shareZIP.disabled = true;
+  try {
+    // Invoke the system picker only on the user's explicit share gesture.
+    await navigator.share({files: [snapshot.file]});
+  } catch (error) {
+    if (activeExport === snapshot && error.name !== "AbortError") {
+      shareStatus.textContent = "Couldn’t share the ZIP here. Send the file from Downloads instead.";
+    }
+  } finally {
+    if (activeExport === snapshot) shareZIP.disabled = false;
+  }
+});
+
 saveMac.addEventListener("click", async () => {
+  clearMacExport();
+  const snapshot = {};
+  activeExport = snapshot;
   const title = displayTitle(pages[currentPage]);
   const name = Array.from(safeNoteFilename(title)).slice(0, 55).join("") + " - Aether.zip";
   const dark = notebook.dataset.paper === "ink";
@@ -664,9 +751,14 @@ saveMac.addEventListener("click", async () => {
     const {macNoteZip} = await import("./mac-note.js?v=1");
     const zip = await macNoteZip(title, parts, dark, boardDiagrams);
     downloadPage(zip, name);
-    macResult.textContent = "On your Mac, drag “" + name +
-      "” onto All Notes in Aether Omni. If it unzips, drag the whole folder. Your browser copy stays here.";
+    if (activeExport !== snapshot) return;
+    macResult.textContent = "In Aether on your Mac, choose File → Import Notes and Files (⇧⌘I). " +
+      "Select “" + name + "” or the whole unzipped folder. You can also drag it onto All Notes.";
+    transferActions.hidden = false;
+    offerFileShare(snapshot, zip, name);
+    transfer.scrollIntoView({block: "nearest", behavior: "instant"});
   } catch (error) {
+    if (activeExport !== snapshot) return;
     macResult.textContent = (error instanceof RangeError ? error.message : "Couldn’t prepare the Mac ZIP.") +
       " Your page is still here. Try the regular Markdown download.";
   } finally {
