@@ -117,7 +117,7 @@
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.style = t.id;
-      b.setAttribute("aria-label", "Apply " + t.name + ", " + gallery);
+      b.setAttribute("aria-description", "Apply this " + gallery + " theme");
       const [paper, ink, accent] = t[gallery];
       b.style.setProperty("--sheet", "#" + paper);
       b.style.setProperty("--text", "#" + ink);

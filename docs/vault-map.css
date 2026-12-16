@@ -26,7 +26,8 @@
 .library-rail .page-switcher button[data-emoji] { padding-inline-start:36px; }
 .library-rail .page-switcher button[data-emoji] .symbol { display:none; }
 .library-rail .page-switcher button[data-emoji]::before {
-  content:attr(data-emoji); position:absolute; inset:50% auto auto 10px; transform:translateY(-50%);
+  content:attr(data-emoji); content:attr(data-emoji) / "";
+  position:absolute; inset:50% auto auto 10px; transform:translateY(-50%);
   font-size:1rem; width:20px; height:22px; text-align:center; border:0; line-height:22px; background:none;
 }
 #map { scroll-margin-top:4px; }

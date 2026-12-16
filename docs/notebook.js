@@ -88,12 +88,17 @@ function updateLibraryRow(key) {
     button = document.createElement("button");
     button.type = "button";
     button.dataset.page = key;
-    button.append(document.createElement("span"), document.createElement("small"));
+    // Keep the name stable while typing. The excerpt distinguishes duplicate
+    // titles as a description, without becoming part of the voice command.
+    const excerpt = document.createElement("small");
+    excerpt.id = "note-preview-" + key;
+    excerpt.setAttribute("aria-hidden", "true");
+    button.setAttribute("aria-describedby", excerpt.id);
+    button.append(document.createElement("span"), excerpt);
     personalList.prepend(button);
   }
   const title = displayTitle(page);
   const preview = page.parts.find(part => typeof part === "string" && part.trim());
-  button.setAttribute("aria-label", title);
   button.setAttribute("aria-pressed", String(currentPage === key));
   button.title = title;
   button.firstElementChild.textContent = title;

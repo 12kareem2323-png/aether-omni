@@ -59,6 +59,9 @@ def check(browser, url):
     loc("#page-icon").click()
     icon = loc("#icon-picker button").filter(has_text="🚀")
     icon.click()
+    active = loc('#personal-list button[aria-pressed="true"]')
+    expect(active).to_have_accessible_name("Practical 1")
+    expect(active).to_have_accessible_description("Observe the trolley.")
     loc("#page-cover").click()
     expect(loc("#cover-options [data-art]")).to_have_count(8)
     loc('[data-art="fjord"]').click()
@@ -113,6 +116,10 @@ def check(browser, url):
             group.click()
             for style in loc("#theme-covers button").all():
                 theme = style.get_attribute("data-style")
+                name = style.locator("strong").inner_text()
+                caption = style.locator("span").inner_text()
+                expect(style).to_have_accessible_name(f"{name} {caption}")
+                expect(style).to_have_accessible_description(f"Apply this {tone} theme")
                 style.click()
                 expect(loc("#page-theme")).to_have_value(theme)
                 assert loc("#notebook").evaluate("e => e.style.colorScheme") == tone
