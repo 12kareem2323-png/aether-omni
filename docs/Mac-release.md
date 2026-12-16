@@ -31,7 +31,21 @@ scripts/build_mac_demo.sh "$HOME/Applications/Aether Omni Local.app"
 scripts/test_mac_notes.sh "$HOME/Applications/Aether Omni Local.app"
 ```
 
-For a second architecture, install the Rust target (for example `rustup target add x86_64-apple-darwin`) and set `AETHER_MAC_ARCH=x86_64` for the build. The native test suite links the current Mac's architecture. A translated process on Apple silicon does not measure performance on a physical Intel Mac.
+### Check the Intel build on Apple silicon
+
+Run these commands in a native shell on an Apple silicon Mac with Rosetta available. Use a new output name and the same build cache for both commands.
+
+```sh
+rustup target add x86_64-apple-darwin
+AETHER_MAC_ARCH=x86_64 scripts/build_mac_demo.sh "$HOME/Applications/Aether Omni Intel Check.app"
+scripts/test_mac_notes.sh "$HOME/Applications/Aether Omni Intel Check.app"
+```
+
+The test script reads the app's CPU architecture, selects the matching Swift bindings and links against the libraries in that bundle. Swift runs natively. The Intel tests and model workers run through Rosetta. You can also pass the extracted app from the matching release ZIP after building its bindings locally. The `--no-models` test always builds for the host Mac.
+
+Rosetta checks compatibility. Measure speed and battery life on a physical Intel Mac.
+
+### Signing and notarisation
 
 The builder verifies each runtime, the board helper and the app. With no signing identity it uses ad hoc signatures. If you have a registered **Developer ID Application** certificate, supply its label or SHA-1 fingerprint through `AETHER_SIGN_IDENTITY`. The builder then signs inner components first and checks hardened runtime and secure timestamps throughout. Never put a private key or password into the repo.
 

@@ -55,8 +55,15 @@ import Foundation
     // The fixture speaks the same line-based protocol. No sign-in, provider
     // account, network connection, Codex installation or API key is required.
     let client = root.appendingPathComponent("fake-server")
+    // Resolve the SDK interpreter on the build host. Launching /usr/bin/python3
+    // under Rosetta can send the translated process through an arm64-only xcrun.
+    let interpreter = CommandLine.arguments.dropFirst().first ?? "/usr/bin/python3"
+    try fm.createSymbolicLink(atPath: client.path + ".python", withDestinationPath: interpreter)
+    try """
+    #!/bin/sh
+    exec "$0.python" "$0.py" "$@"
+    """.write(to: client, atomically: true, encoding: .utf8)
     let stub = #"""
-    #!/usr/bin/python3
     import os, sys, json
     def emit(item):
         print(json.dumps(item), flush=True)
@@ -94,7 +101,7 @@ import Foundation
             event("item/completed", item={"type":"agentMessage","id":"a","text":"Refraction"})
             event("turn/completed", turn={"status":"completed"})
     """#
-    try stub.write(to: client, atomically: true, encoding: .utf8)
+    try stub.write(to: client.appendingPathExtension("py"), atomically: true, encoding: .utf8)
     try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: client.path)
     for shouldSend in [false, true] {
       let home = root.appendingPathComponent(shouldSend ? "pass" : "refuse", isDirectory: true)

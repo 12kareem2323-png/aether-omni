@@ -8,11 +8,15 @@ sdk="${AETHER_MAC_SDK:-$(xcrun --sdk macosx --show-sdk-path)}"
 if [[ -z "${AETHER_MAC_SDK:-}" && "$(xcode-select -p)" == */CommandLineTools && -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]]; then
   sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
+host="$(uname -m)"
+architecture="$host"
 with_models=true
 if [[ "${1:-}" == "--no-models" ]]; then
   # CI uses the same Swift sources, generated SDK and native libraries. No
   # model downloads, access to a microphone, or release signing are needed.
   with_models=false
+  # Cargo and the generated test bundle must target the same host in this mode.
+  export AETHER_MAC_ARCH="$host"
   build_dir="$scratch/build"
   app="$scratch/Checks.app"
   cargo build --workspace --locked --features bindgen
@@ -27,16 +31,35 @@ if [[ "${1:-}" == "--no-models" ]]; then
 else
   build_dir="${AETHER_BUILD_DIR:-$HOME/Library/Caches/AetherOmni/mac-demo}"
   app="${1:-$build_dir/Aether Omni.app}"
-  if [[ ! -x "$app/Contents/Resources/LocalAssistant/runtime/whisper-cli" || ! -f "$build_dir/bindings/aether_core.swift" ]]; then
+  if [[ ! -x "$app/Contents/MacOS/AetherOmni" || ! -x "$app/Contents/Resources/LocalAssistant/runtime/whisper-cli" ]]; then
     echo "Build the native Mac app first and pass its .app path or use --no-models." >&2
     exit 2
   fi
   app="$(cd "$app" && pwd -P)"
+  # Keep Swift and the SDK tools native. Only the test executables and bundled
+  # workers run under Rosetta when checking the Intel release on Apple silicon.
+  architecture="$(lipo -archs "$app/Contents/MacOS/AetherOmni")"
+  case "$host:$architecture" in
+    arm64:arm64|x86_64:x86_64) ;;
+    arm64:x86_64)
+      if ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
+        echo "Testing an Intel bundle on Apple silicon requires Rosetta." >&2
+        exit 2
+      fi
+      build_dir="$build_dir/$architecture"
+      ;;
+    *) echo "Cannot run a $architecture Mac bundle on $host." >&2; exit 2 ;;
+  esac
+  if [[ ! -f "$build_dir/bindings/aether_core.swift" || ! -f "$build_dir/velin/VelinLinked.swiftmodule" ]]; then
+    echo "Missing $architecture bindings in $build_dir. Build with AETHER_MAC_ARCH=$architecture first." >&2
+    exit 2
+  fi
 fi
+echo "Mac checks target $architecture on $host."
 frameworks="$app/Contents/Frameworks"
 models="$app/Contents/Resources/LocalAssistant"
 bindings="$build_dir/bindings"
-flags=(-swift-version 6 -parse-as-library -sdk "$sdk" -target "$(uname -m)-apple-macos15.0"
+flags=(-swift-version 6 -parse-as-library -sdk "$sdk" -target "$architecture-apple-macos15.0"
   -I "$build_dir/velin" -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap"
   -L "$frameworks" -lVelinLinked -laether_core -Xlinker -rpath -Xlinker "$frameworks")
 # Compile production sources as one shared test module. Every executable retains its own @main.
@@ -62,6 +85,7 @@ for test in apps/apple/Demo/Tests/*Check.swift compatibility/obsidian/tests/*Che
     continue
   fi
   case "$name" in
+    ChatGPTNoteCheck) set -- "$(xcrun --find python3)" ;;
     Lecture*|Voice*) set -- "$models" "$scratch/speech.wav" "$scratch/sample.aiff" ;;
     Assistant*|WritingSuggestion*|Semantic*|Claudian*|VaultCopilot*|ClassLink*|Tutor*) set -- "$models" ;;
     *) set -- ;;
@@ -86,7 +110,7 @@ done
 if [[ -z "${AETHER_CHECK_PATTERN:-}" || LinkedBoardCheck =~ $AETHER_CHECK_PATTERN ]]; then
   echo "Checking LinkedBoardCheck"
   velin=apps/apple/VelinBridge
-  if swiftc -parse-as-library -target "$(uname -m)-apple-macos15.0" -swift-version 5 -sdk "$sdk" \
+  if swiftc -parse-as-library -target "$architecture-apple-macos15.0" -swift-version 5 -sdk "$sdk" \
      -whole-module-optimization "$velin"/Upstream/*.swift "$velin"/LinkedBoard*.swift \
      "$velin"/Tests/LinkedBoardCheck.swift -o "$scratch/LinkedBoardCheck" && "$scratch/LinkedBoardCheck"; then
     count=$((count+1))
