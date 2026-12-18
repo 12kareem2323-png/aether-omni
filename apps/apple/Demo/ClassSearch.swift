@@ -48,6 +48,7 @@ actor ClassSearch {
     let date: Date
     let stamp: CatalogFileStamp
     let passages: [Passage]
+    let cost: Int
   }
 
   private var entries = [Entry]()
@@ -75,8 +76,12 @@ actor ClassSearch {
 
   private func data(for entry: Entry) -> Text? {
     guard let checked = try? LectureFiles(note: entry.page).file("session.json", for: entry.id),
-          checked == entry.file, let stamp = CatalogFileStamp(checked) else { return nil }
+          checked == entry.file, let stamp = CatalogFileStamp(checked) else {
+      if let old = cache.removeValue(forKey: entry.file) { bytes -= old.cost }
+      return nil
+    }
     if let existing = cache[checked], existing.stamp == stamp { return existing }
+    if let old = cache.removeValue(forKey: checked) { bytes -= old.cost }
     guard let doc = try? LectureFiles(note: entry.page).load(entry.id), CatalogFileStamp(checked) == stamp else { return nil }
     var rows = (doc.moments ?? []).map { Passage(kind: .mark, body: $0.title, start: $0.seconds) }
     let voice = doc.transcript.isEmpty ? doc.checkpoint?.transcript ?? [] : doc.transcript
@@ -84,8 +89,8 @@ actor ClassSearch {
     for line in doc.script.split(whereSeparator: \.isNewline) {
       rows.append(Passage(kind: .script, body: String(line), start: nil))
     }
-    let result = Text(date: doc.started, stamp: stamp, passages: rows)
     let cost = rows.reduce(0) { $0 + 96 + $1.body.utf8.count }
+    let result = Text(date: doc.started, stamp: stamp, passages: rows, cost: cost)
     if bytes + cost <= maximumBytes {
       bytes += cost
       cache[checked] = result

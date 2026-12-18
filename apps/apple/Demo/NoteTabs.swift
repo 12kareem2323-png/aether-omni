@@ -122,7 +122,18 @@ struct NoteTabStrip: View {
         }
         .scrollIndicators(.hidden)
         .onChange(of: selected, initial: true) { _, page in proxy.scrollTo(page, anchor: nil) }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in proxy.scrollTo(selected, anchor: nil) }
+        .background {
+          // Recenter once, after the window or inspector settles. Keep the
+          // size observation off the rest of the tab strip during live resize.
+          GeometryReader { pane in
+            Color.clear.task(id: pane.size.width) {
+              do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
+              guard !Task.isCancelled, session.note == selected else { return }
+              proxy.scrollTo(selected, anchor: nil)
+            }
+          }
+          .allowsHitTesting(false).accessibilityHidden(true)
+        }
       }
       Divider().frame(height: 16)
       Menu {
@@ -149,7 +160,11 @@ struct NoteTabStrip: View {
       .help("All open notes · Control-Tab switches notes")
     }
     .padding(.horizontal, 9).padding(.top, 5)
-    .background(look.paper)
+    .background {
+      LinearGradient(colors: [look.accent.opacity(0.10), look.contrasting.opacity(0.045)],
+                     startPoint: .topLeading, endPoint: .bottomTrailing)
+        .background(look.paper).allowsHitTesting(false)
+    }
   }
 }
 

@@ -243,11 +243,9 @@ struct WritingInspector: View {
         let parts = note.deletingLastPathComponent().pathComponents.dropFirst(vault.pathComponents.count)
         LabeledContent("Folder", value: parts.isEmpty ? vault.lastPathComponent : parts.joined(separator: "/"))
       }
-      if let dates = try? note.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]) {
-        if let created = dates.creationDate { LabeledContent("Created", value: created.formatted(date: .abbreviated, time: .omitted)) }
-        if let updated = dates.contentModificationDate { LabeledContent("Updated", value: updated.formatted(date: .abbreviated, time: .shortened)) }
-      }
-      LabeledContent("Words", value: String(NoteFiles.body(session.text).split(whereSeparator: \.isWhitespace).count))
+      InspectorMetadata(note: note, revision: session.textRevision,
+                        stamp: session.indexedNote(note)?.catalogStamp, text: session.text)
+        .id(note)
       Button("Show in Finder", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([note]) }
       Divider()
       KnowledgeMap(session: session, note: note)
@@ -266,6 +264,59 @@ struct WritingInspector: View {
     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
   }
 
+}
+
+/// Reading file attributes and scanning every word during a view update makes
+/// the Info tab particularly costly on a long lecture. Keep the previous count
+/// on screen until the writer pauses. A different page gets its own state.
+private struct InspectorMetadata: View {
+  let note: URL
+  let revision: UInt64
+  let stamp: CatalogFileStamp?
+  let text: String
+  @State private var dates: (created: Date?, modified: Date?)?
+  @State private var words: Int?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if let created = dates?.created {
+        LabeledContent("Created", value: created.formatted(date: .abbreviated, time: .omitted))
+      }
+      if let modified = dates?.modified {
+        LabeledContent("Updated", value: modified.formatted(date: .abbreviated, time: .shortened))
+      }
+      LabeledContent("Words", value: words.map { $0.formatted() } ?? "…")
+        .monospacedDigit()
+    }
+    .task(id: stamp) {
+      let file = note
+      let result = await Task.detached(priority: .utility) {
+        let values = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        return (values?.creationDate, values?.contentModificationDate)
+      }.value
+      if !Task.isCancelled { dates = result }
+    }
+    .task(id: revision) {
+      if words != nil {
+        do { try await Task.sleep(for: .milliseconds(275)) } catch { return }
+      }
+      let source = text
+      let worker = Task.detached(priority: .utility) {
+        var count = 0, inside = false
+        for character in NoteFiles.body(source) {
+          let whitespace = character.isWhitespace
+          if !whitespace && !inside {
+            if count.isMultiple(of: 512), Task.isCancelled { return 0 }
+            count += 1
+          }
+          inside = !whitespace
+        }
+        return count
+      }
+      let count = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+      if !Task.isCancelled { words = count }
+    }
+  }
 }
 
 /// Shared by the inspector and the compact selection controls. Use buttons

@@ -2,6 +2,28 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Moving across the page should only invalidate the two affected rows.
+private struct ReadingLine<Content: View>: View {
+  let edit: () -> Void
+  @ViewBuilder var content: Content
+  @State private var hovered = false
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 7) {
+      Button(action: edit) {
+        Image(systemName: "pencil").font(.caption2).frame(width: 14, height: 19)
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(.secondary)
+      .help("Edit block")
+      .accessibilityLabel("Edit block")
+      .opacity(hovered ? 1 : 0)
+      content
+    }
+    .onHover { hovered = $0 }
+  }
+}
+
 struct MarkdownPage: View {
   @ObservedObject var session: NotesSession
   let note: URL
@@ -9,6 +31,7 @@ struct MarkdownPage: View {
   let wide: Bool
   @State private var active: Int?
   @State private var viewport = NoteViewport()
+  @State private var presentation = PagePresentationCache()
   @AppStorage("AetherNotes.resumeTabs") private var resumeTabs = true
   @State private var draft = ""
   @State private var activeCode = false
@@ -28,7 +51,7 @@ struct MarkdownPage: View {
   @AppStorage("AetherNotes.autocorrect") private var autocorrect = true
   @Environment(\.undoManager) private var undo
   let ink: Color
-  @State private var hovered: Int?
+  let paper: Color
   @State private var suggestion = 0
   @State private var hideSuggestions = false
   @AppStorage("AetherNotes.writingSuggestions") private var writingSuggestions = true
@@ -74,11 +97,16 @@ struct MarkdownPage: View {
             }.buttonStyle(.plain).padding(.bottom, 8)
               .accessibilityLabel("Change cover, \(picture.title)").help("Change or remove the cover")
           }
-          ForEach(blocks) { block in
-            if let query = queries[block.id] {
-              VaultQueryResults(session: session, query: query)
-            }
-            blockRow(block, showPrompt: block.id == firstEmpty)
+          // A lazy stack must see exactly one child for each element. Using the
+          // character offset as its identity recreated the rest of the document
+          // after every keypress. Keep offsets for edits, row numbers for layout.
+          ForEach(blocks.indices, id: \.self) { index in
+            let block = blocks[index]
+            VStack(alignment: .leading, spacing: session.vaultStyle.spacing.points) {
+              if let query = queries[block.id] {
+                VaultQueryResults(session: session, query: query).id(query)
+              }
+              blockRow(block, showPrompt: block.id == firstEmpty)
               .background {
                 if highlightedBlock == block.id || found?.block == block.id {
                   RoundedRectangle(cornerRadius: 8).fill(session.vaultStyle.effectiveAccent.opacity(0.2)).padding(-4)
@@ -94,7 +122,7 @@ struct MarkdownPage: View {
               }
               .modifier(BlockDragRow(offset: block.id, appearance: $blockMotion))
               .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
-              .id(block.id)
+            }
           }
           Button { continueWriting() } label: {
             HStack(spacing: 7) {
@@ -131,11 +159,18 @@ struct MarkdownPage: View {
           }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .workspaceGlass(radius: 14)
+        .notebookBar(radius: 15)
         .padding(.horizontal, 10).padding(.vertical, 5)
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        DictationBar(voice: voice, insert: insertSpeech)
+        VStack(spacing: 0) {
+          if writingSuggestions, let active, active != namingTitle, !activeCode,
+             !voice.busy, findRequest == nil {
+            suggestionBar
+          }
+          DictationBar(voice: voice, insert: insertSpeech)
+        }
+        .background(paper)
       }
       .onChange(of: voice.state) { _, state in
         if state == .review && voice.target == dictationTarget && !isComposing { insertSpeech() }
@@ -158,8 +193,7 @@ struct MarkdownPage: View {
       .sheet(item: $linkPhrase) { request in
         PhraseLinkPicker(session: session, note: note, request: request) { target in
           guard session.note == note, active == request.offset, !activeCode, !isComposing,
-                let vault = session.vault, let current = session.indexedNote(target.url) else { return false }
-          let index = WikiLinkIndex(vault: vault, notes: session.catalog.notes)
+                let index = session.wikiIndex, let current = session.indexedNote(target.url) else { return false }
           guard let edit = request.linking(to: current, from: note, in: index, current: draft,
                                            revision: session.textRevision) else { return false }
           updateDraft(edit.source, action: "Link Selected Words")
@@ -199,7 +233,7 @@ struct MarkdownPage: View {
             edit(row, selected: NSRange(location: caret, length: 0))
             hideSuggestions = true
           }
-          scroll.scrollTo(row.id, anchor: stop.caret == nil ? .top : .center)
+          reveal(row.id, in: scroll, anchor: stop.caret == nil ? .top : .center)
         }
       }
       .onChange(of: resumeTabs) { _, enable in viewport.enabled = enable }
@@ -232,7 +266,7 @@ struct MarkdownPage: View {
         await Task.yield()
         guard !Task.isCancelled else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
-          scroll.scrollTo(target.id, anchor: .center)
+          reveal(target.id, in: scroll, anchor: .center)
           highlightedBlock = target.id
         }
         do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
@@ -243,7 +277,7 @@ struct MarkdownPage: View {
       .onChange(of: found) { _, hit in
         guard let hit, hit.revision == session.textRevision else { return }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.18)) {
-          scroll.scrollTo(hit.block, anchor: .center)
+          reveal(hit.block, in: scroll, anchor: .center)
         }
       }
       .onChange(of: session.anchor, initial: true) { _, anchor in
@@ -251,7 +285,7 @@ struct MarkdownPage: View {
         if let block = blocks.first(where: {
           $0.anchor?.localizedCaseInsensitiveCompare(anchor) == .orderedSame
         }) {
-          scroll.scrollTo(block.id, anchor: .top)
+          reveal(block.id, in: scroll, anchor: .top)
         }
         session.anchor = nil
       }
@@ -272,7 +306,7 @@ struct MarkdownPage: View {
         session.editingLineOffset = id
         session.hasActiveParagraph = id != nil
         refreshEmphasis()
-        if let id { scroll.scrollTo(id, anchor: nil) }
+        if let id { reveal(id, in: scroll, anchor: nil) }
         else { focusedBlock = nil }
         isComposing = false
       }
@@ -324,13 +358,17 @@ struct MarkdownPage: View {
         }.buttonStyle(.plain).foregroundStyle(.secondary).labelStyle(.iconOnly).help("Clear selection")
       } else if !headings.isEmpty {
         Menu {
-          ForEach(headings) { heading in
+          ForEach(headings.indices, id: \.self) { index in
+            let heading = headings[index]
             Button(
               String(
                 heading.source.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces))
             ) {
+              let latest = session.pageSnapshot.headings
+              guard session.note == note, latest.indices.contains(index),
+                    latest[index].source.utf8.elementsEqual(heading.source.utf8) else { return }
               withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-                scroll.scrollTo(heading.id, anchor: .top)
+                reveal(latest[index].id, in: scroll, anchor: .top)
               }
             }
           }
@@ -341,12 +379,44 @@ struct MarkdownPage: View {
       if !selecting {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 5) { DocumentStatus(session: session, note: note) }
-          Image(systemName: session.isDirty ? "pencil.circle" : "checkmark.circle")
-            .accessibilityLabel(session.isDirty ? "Unsaved edits" : "Saved locally")
+          SaveIndicator(session: session, note: note, compact: true)
+        }
+        if active != nil {
+          finishButton
         }
       }
     }
     .animation(reduceMotion ? nil : .spring(duration: 0.19, bounce: 0.1), value: selection.length > 0)
+  }
+
+  /// This control occupies the same space before and after a match arrives.
+  /// Keeping a fixed height avoids changing the scroll inset around the caret.
+  private var finishButton: some View {
+    let waiting = session.waitingConnectionTitles
+    let help = waiting.isEmpty
+      ? "Finish writing (⌘Return). Related notes link automatically after you finish."
+      : "Finish writing to link " + waiting.joined(separator: ", ") + " (⌘Return)"
+    return Button(action: finishWriting) {
+      HStack(spacing: 4) {
+        Image(systemName: waiting.isEmpty ? "checkmark" : "link")
+          .frame(width: 15, height: 15)
+          .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+        Text("Done")
+      }
+      .fixedSize()
+    }
+    .buttonStyle(StudioActionStyle(prominent: !waiting.isEmpty, small: true))
+    .disabled(isComposing || voice.busy)
+    .accessibilityLabel("Done writing")
+    .accessibilityHint(Text(help))
+    .help(help)
+  }
+
+  private func finishWriting() {
+    guard session.note == note, active != nil, !isComposing, !voice.busy, session.save() else { return }
+    namingTitle = nil
+    hideSuggestions = true
+    active = nil
   }
 
   private func closeFind() {
@@ -487,6 +557,23 @@ struct MarkdownPage: View {
     handle(.format(style))
   }
 
+  private func reveal(_ offset: Int, in scroll: ScrollViewProxy, anchor: UnitPoint?) {
+    let page = session.pageSnapshot
+    guard let index = page.index(at: offset) else { return }
+    // Animating a cross-document jump can force layout of hundreds of
+    // intermediate blocks. Keep short hops animated, and land directly on
+    // distant search matches, restored tab positions and outline entries.
+    if let range = viewport.visible,
+       let top = page.index(at: range.lowerBound), let bottom = page.index(at: range.upperBound),
+       ((top - 32)...(bottom + 32)).contains(index) {
+      scroll.scrollTo(index, anchor: anchor)
+    } else {
+      var jump = Transaction(animation: nil)
+      jump.disablesAnimations = true
+      withTransaction(jump) { scroll.scrollTo(index, anchor: anchor) }
+    }
+  }
+
   @ViewBuilder private func blockRow(_ block: MarkdownBlock, showPrompt: Bool) -> some View {
     if active == block.id {
       VStack(alignment: .leading, spacing: 4) {
@@ -498,23 +585,7 @@ struct MarkdownPage: View {
           }
           editor(for: block)
         }.padding(.leading, 21 + line.margin).padding(.vertical, 2)
-        if let preview {
-          Button { accept(preview) } label: {
-            HStack(spacing: 7) {
-            Image(systemName: "arrow.right.to.line")
-            Text(suggestionLabel(preview)).lineLimit(1)
-            Text("Tab").font(.caption2.monospaced()).padding(.horizontal, 4)
-              .overlay(RoundedRectangle(cornerRadius: 3).stroke(.secondary.opacity(0.45)))
-          }
-            .font(.callout).padding(.horizontal, 8).padding(.vertical, 4)
-            .background(session.vaultStyle.effectiveAccent.opacity(0.12), in: Capsule())
-          }.buttonStyle(.plain).foregroundStyle(session.vaultStyle.effectiveAccent).padding(.leading, 21)
-          .accessibilityLabel("Suggestion: \(preview.insertion)")
-          .accessibilityHint("Press Tab or click to insert.")
-        } else if pendingPrediction && pendingWords != nil {
-          Label("Suggesting…", systemImage: "sparkles").font(.caption).foregroundStyle(.secondary)
-            .padding(.leading, 21).accessibilityHidden(true)
-        } else if showsSlash {
+        if showsSlash {
           slashPalette
         } else if let completion, !block.isCode {
           PageFinder(
@@ -531,12 +602,7 @@ struct MarkdownPage: View {
       .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: completion != nil)
     } else if !block.isCode, let vault = session.vault,
       let board = VelinBoardLink.resolve(block.source, in: vault, beside: note) {
-      let limitMotion = reduceMotion
       VelinBoardEmbed(url: board).id(board)
-        .scrollTransition(.interactive, axis: .vertical) { view, phase in
-          view.opacity(limitMotion || phase.isIdentity ? 1 : 0.87)
-            .scaleEffect(limitMotion || phase.isIdentity ? 1 : 0.987)
-        }
     } else if let page = session.pageForReference(block, from: note) {
       ReferenceRow(session: session, note: note, target: page, block: block) {
         active = nil
@@ -559,31 +625,19 @@ struct MarkdownPage: View {
       .buttonStyle(.plain)
       .accessibilityLabel("Edit blank line")
     } else {
-      HStack(alignment: .top, spacing: 7) {
-        Button {
-          edit(block)
-        } label: {
-          Image(systemName: "pencil").font(.caption2).frame(width: 14, height: 19)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help("Edit block")
-        .accessibilityLabel("Edit block")
-        .opacity(hovered == block.id ? 1 : 0)
+      let item = presentation.marker(for: block.source, code: block.isCode)
+      ReadingLine(edit: { edit(block) }) {
         if block.isCode || RecallBlock(block.source) != nil || block.source.contains("](") || block.source.contains("[[")
-          || WritingLine(block.source).isTask {
-          display(block).frame(maxWidth: .infinity, alignment: .leading)
+          || item.isTask {
+          display(block, item: item).frame(maxWidth: .infinity, alignment: .leading)
         } else {
-          display(block)
+          display(block, item: item)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { edit(block, mouse: NSEvent.mouseLocation) }
         }
       }
-      .padding(.leading, block.isCode ? 0 : WritingLine(block.source).margin)
-      .onHover { inside in
-        if inside { hovered = block.id } else if hovered == block.id { hovered = nil }
-      }
+      .padding(.leading, block.isCode ? 0 : item.margin)
     }
   }
 
@@ -652,6 +706,8 @@ struct MarkdownPage: View {
 
   private func perform(_ key: ParagraphKey, in block: MarkdownBlock) -> Bool {
     switch key {
+    case .finishWriting:
+      finishWriting()
     case .explain:
       guard !isComposing, let request = TutorRequest.selection(selection, in: visibleDraft) else { return false }
       session.tutorRequest = request
@@ -700,26 +756,69 @@ struct MarkdownPage: View {
   }
 
   private func joinParagraph(_ block: MarkdownBlock, forward: Bool) -> Bool {
-    let rows = session.pageSnapshot.rows
-    guard let i = rows.firstIndex(where: { $0.id == block.id }),
-          let change = WritingLine.join(rows, at: i, forward: forward, in: session.text) else { return false }
-    guard session.applyArrangement(note: note, expected: session.text, replacement: change.text, undo: undo, actionName: "Join Paragraphs") else { return false }
+    let page = session.pageSnapshot
+    guard let i = page.index(at: block.id),
+          let change = WritingLine.join(page.rows, at: i, forward: forward, in: session.text) else { return false }
+    let removed = (session.text as NSString).substring(with: change.cut)
+    let edit = PageEdits.Edit(before: removed, after: "", offset: change.cut.location)
+    guard session.applyArrangement(note: note, expected: session.text, replacement: change.text,
+                                   undo: undo, actionName: "Join Paragraphs", edit: edit) else { return false }
     let revision = session.arrangementRevision
     Task { @MainActor in
       await Task.yield()
-      guard session.note == note, session.arrangementRevision == revision, session.text == change.text,
-            let new = MarkdownBlock.parse(change.text).first(where: { $0.id == change.start }) else { return }
-      edit(new, selected: NSRange(location: change.offset, length: 0))
+      guard session.note == note, session.arrangementRevision == revision, session.text.utf8.elementsEqual(change.text.utf8),
+            let new = session.pageSnapshot.row(at: change.start) else { return }
+      self.edit(new, selected: NSRange(location: change.offset, length: 0))
     }
     return true
   }
 
   private func suggestionLabel(_ value: WritingSuggestion) -> String {
     if !value.source.hasSuffix(" "), !value.insertion.hasPrefix(" "), value.removing.isEmpty,
-       let suffix = value.source.split(whereSeparator: \.isWhitespace).last, suffix.allSatisfy(\.isLetter) {
+       let suffix = value.source.suffix(120).split(whereSeparator: \.isWhitespace).last, suffix.allSatisfy(\.isLetter) {
       return String(suffix) + value.insertion
     }
     return value.insertion.trimmingCharacters(in: .whitespaces)
+  }
+
+  /// Keep the acceptance target outside the scroll view. Late predictions
+  /// must not push the next paragraph away from the pointer or caret.
+  private var suggestionBar: some View {
+    HStack(spacing: 8) {
+      if let preview {
+        Button { accept(preview) } label: {
+          HStack(spacing: 7) {
+            Image(systemName: "text.cursor")
+            Text(suggestionLabel(preview)).fontWeight(.medium).lineLimit(1)
+            Text("Tab").font(.caption2.monospaced()).padding(.horizontal, 5).padding(.vertical, 1)
+              .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary.opacity(0.4)))
+          }
+          .padding(.horizontal, 9).padding(.vertical, 3)
+          .background(session.vaultStyle.effectiveAccent.opacity(0.11), in: Capsule())
+        }.buttonStyle(.plain).foregroundStyle(session.vaultStyle.effectiveAccent)
+          .accessibilityLabel("Insert suggestion, \(preview.insertion)")
+          .help("Click or press Tab to insert")
+        Spacer(minLength: 4)
+        Button("Dismiss suggestion", systemImage: "xmark") { hideSuggestions = true }
+          .buttonStyle(.borderless).labelStyle(.iconOnly).help("Dismiss suggestion (Esc)")
+      } else {
+        Group {
+          if pendingPrediction && pendingWords != nil {
+            Label("Suggesting on this Mac…", systemImage: "sparkles")
+          } else if showsSlash || completion != nil {
+            Label("Choose with ↑ ↓, then press Return", systemImage: "return")
+          } else if line.isListItem {
+            Label("Return adds an item. Return again ends the list.", systemImage: "list.bullet")
+          } else {
+            Label("Type / for blocks or [[ to link a note", systemImage: "keyboard")
+          }
+        }.lineLimit(1).foregroundStyle(.secondary)
+        Spacer(minLength: 0)
+      }
+    }
+    .font(.callout).padding(.horizontal, 15)
+    .frame(maxWidth: .infinity).frame(height: 36)
+    .overlay(alignment: .top) { Divider().opacity(0.65) }
   }
 
   private func suggestWords(_ request: WordRequest?) async {
@@ -730,13 +829,10 @@ struct MarkdownPage: View {
     do {
       try await Task.sleep(for: .milliseconds(115))
       guard !Task.isCancelled, request == pendingWords else { return }
-      let preceding = session.text as NSString
-      let end = min(request.block, preceding.length)
-      let window = NSRange(location: max(0, end - 1040), length: min(end, 1040))
-      let context = preceding.substring(with: preceding.rangeOfComposedCharacterSequences(for: window))
-      let samples = session.familiarText(paragraph: request.paragraph, preceding: context, personalised: request.personalised)
-      if let result = WritingSuggestion.local(request.paragraph, context: samples)
-           ?? BlockTextView.completePartialWord(request.paragraph) {
+      let hints = await session.writingHints(paragraph: request.paragraph, before: request.block,
+                                             personalised: request.personalised)
+      guard !Task.isCancelled, request == pendingWords else { return }
+      if let result = hints.local ?? BlockTextView.completePartialWord(request.paragraph) {
         words = result; wordRequest = request
         return
       }
@@ -744,8 +840,8 @@ struct MarkdownPage: View {
       try await Task.sleep(for: .milliseconds(235))
       pendingPrediction = true
       defer { if pendingWords == request { pendingPrediction = false } }
-      let prompt = session.writingContext(paragraph: request.paragraph, preceding: context, personalised: request.personalised)
-      let answer = try await AssistantEngine.shared.nextWords(before: prompt, paragraph: request.paragraph)
+      guard !Task.isCancelled, request == pendingWords else { return }
+      let answer = try await AssistantEngine.shared.nextWords(before: hints.prompt, paragraph: request.paragraph)
       try Task.checkCancellation()
       guard pendingWords == request else { return }
       session.writingIssue = nil
@@ -756,7 +852,7 @@ struct MarkdownPage: View {
     catch { if !Task.isCancelled { session.writingIssue = error.localizedDescription } }
   }
 
-  @ViewBuilder private func display(_ block: MarkdownBlock) -> some View {
+  @ViewBuilder private func display(_ block: MarkdownBlock, item: WritingLine) -> some View {
     let line = block.source
     if block.isCode {
       Text(line).font(.system(.callout, design: .monospaced))
@@ -765,15 +861,12 @@ struct MarkdownPage: View {
         .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
     } else if let recall = RecallBlock(line) {
       RecallRow(block: recall) { text in session.replace(block, with: text) }
-    } else if let image = localImage(line) {
-      Image(nsImage: image.0).resizable().scaledToFit()
-        .frame(maxHeight: 350)
-        .clipShape(RoundedRectangle(cornerRadius: 7))
-        .accessibilityLabel(image.1)
-    } else if let heading = line.firstMatch(of: /^(#{1,6}) (.*)$/) {
+        .id(line)
+    } else if let source = PageImageReference(line, note: note, vault: session.vault) {
+      PageImage(source: source, revision: session.catalogRevision).id(source)
+    } else if line.hasPrefix("#"), let heading = line.firstMatch(of: NotePatterns.current.title) {
       inline(String(heading.output.2)).font(font(line)).accessibilityAddTraits(.isHeader)
-    } else if case .task(let checked) = WritingLine(line).marker {
-      let item = WritingLine(line)
+    } else if case .task(let checked) = item.marker {
       HStack(alignment: .firstTextBaseline, spacing: 7) {
         Toggle(item.content(of: line), isOn: Binding(
           get: { checked },
@@ -793,8 +886,7 @@ struct MarkdownPage: View {
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
     } else if line == "***" || line == "---" {
       Divider().padding(.vertical, 7)
-    } else if WritingLine(line).isListItem {
-      let item = WritingLine(line)
+    } else if item.isListItem {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         markerView(item, source: line) { _ in }
         inline(item.content(of: line))
@@ -818,28 +910,14 @@ struct MarkdownPage: View {
   }
 
   private func moveCaret(from block: MarkdownBlock, forward: Bool) -> Bool {
-    let rows = session.pageSnapshot.rows
-    guard let index = rows.firstIndex(where: { $0.id == block.id }) else { return false }
+    let page = session.pageSnapshot
+    let rows = page.rows
+    guard let index = page.index(at: block.id) else { return false }
     let target = forward ? rows.dropFirst(index + 1).first(where: { !$0.source.isEmpty })
                          : rows.prefix(index).last(where: { !$0.source.isEmpty })
     guard let target else { return false }
     edit(target, selected: NSRange(location: forward ? 0 : target.length, length: 0))
     return true
-  }
-
-  private func localImage(_ line: String) -> (NSImage, String)? {
-    guard let vault = session.vault,
-      let match = line.firstMatch(of: /^!\[([^\]]*)\]\((.+)\)$/)
-    else { return nil }
-    let raw = String(match.output.2).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
-    guard let path = URLComponents(string: raw), path.scheme == nil, path.host == nil,
-      let asset = NoteFiles.localAttachment(path.path, beside: note, in: vault),
-      (try? asset.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) ?? .max <= 20_000_000,
-      let type = UTType(filenameExtension: asset.pathExtension), type.conforms(to: .image),
-      let image = NSImage(contentsOf: asset)
-    else { return nil }
-    let label = String(match.output.1)
-    return (image, label.isEmpty ? asset.lastPathComponent : label)
   }
 
   private func font(_ line: String) -> Font {
@@ -850,13 +928,8 @@ struct MarkdownPage: View {
   }
 
   private func inline(_ value: String) -> Text {
-    let source = WikiLink.preview(value)
-    if let styled = try? AttributedString(
-      markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-    {
-      return Text(styled)
-    }
-    return Text(value)
+    if let styled = presentation.inline(value) { return Text(styled) }
+    return Text(verbatim: value)
   }
 
   private func accept(_ suggestion: WritingSuggestion) {
@@ -1078,29 +1151,26 @@ struct MarkdownPage: View {
   }
 
   private func splitParagraph(_ block: MarkdownBlock, at caret: NSRange? = nil) {
-    let source = session.text as NSString
-    let current = NSRange(location: block.id, length: draft.utf16.count)
-    guard active == block.id, NSMaxRange(current) <= source.length,
-      source.substring(with: current).utf8.elementsEqual(draft.utf8)
-    else { return }
+    guard active == block.id else { return }
     let range = caret ?? selectedRange
+    guard Range(range, in: draft) != nil else { return }
     let line = draft as NSString
     let left = line.substring(to: range.location)
     let right = line.substring(from: NSMaxRange(range))
     let next = block.isCode ? "" : WritingContinuation.prefix(for: left)
     if !next.isEmpty, right.isEmpty, left.trimmingCharacters(in: .whitespaces) == draft.trimmingCharacters(in: .whitespaces),
-      left.firstMatch(of: /^\s*(?:[-*+]\s+(?:\[[ xX]\])?|\d+[.)])\s*$/) != nil {
+      left.firstMatch(of: NotePatterns.current.emptyList) != nil {
       updateDraft("")
       return
     }
     let ending = block.separator.isEmpty ? lineEnding : block.separator
     // A blank Markdown line separates independent prose blocks in other vault editors too.
     let keepTogether = block.isCode || !next.isEmpty || left.isEmpty
-      || left.firstMatch(of: /^\s*(?:#{1,6}\s|>|\|)/) != nil
+      || left.firstMatch(of: NotePatterns.current.forceNewLine) != nil
     let separator = keepTogether ? ending : ending + ending
     // The SwiftUI row captured by the Return key can predate the final keystroke.
-    let updated = source.replacingCharacters(in: current, with: left + separator + next + right)
-    session.changeStructure(updated, undo: undo, action: "New Paragraph")
+    guard session.changeParagraph(in: note, at: block.id, original: draft, with: left + separator + next + right,
+                                  undo: undo, action: "New Paragraph") else { return }
     active = block.id + left.utf16.count + separator.utf16.count
     activeCode = block.isCode
     draft = next + right
@@ -1133,8 +1203,7 @@ struct MarkdownPage: View {
   }
 
   private func insertLink(_ page: NoteFile) {
-    guard let vault = session.vault, let completion else { return }
-    let index = WikiLinkIndex(vault: vault, notes: session.catalog.notes)
+    guard let index = session.wikiIndex, let completion, session.indexedNote(page.url) != nil else { return }
     let link = WikiCompletion.link(to: page, from: note, in: index)
     let prefix = draft[..<completion.range.lowerBound]
     let value = String(prefix) + link + draft[completion.range.upperBound...]

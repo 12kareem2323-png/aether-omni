@@ -49,8 +49,7 @@ struct NoteMindMap: View {
   private var neighbourhood: some View {
     VStack(alignment: .leading, spacing: 13) {
       HStack(spacing: 10) {
-        Image(systemName: look.icon("point.3.connected.trianglepath.dotted")).font(.title2).foregroundStyle(mint)
-          .frame(width: 35, height: 35).background(mint.opacity(0.1), in: Circle())
+        StudyMark(.map)
         Text("Mind map").font(.system(size: 19, weight: .semibold, design: look.design))
         Spacer()
         Button("Vault map", systemImage: "brain") { displayingVault = true }

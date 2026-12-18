@@ -119,8 +119,7 @@ struct LecturePanel: View {
 
   private var header: some View {
     HStack(spacing: 12) {
-      Image(systemName: "waveform").font(.title2.weight(.semibold)).foregroundStyle(.tint)
-        .frame(width: 38, height: 38).background(.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
+      StudyMark(.recording, size: 38)
       VStack(alignment: .leading, spacing: 3) {
         Text("Class session").font(.title3.weight(.semibold))
         Text(noteURL.deletingPathExtension().lastPathComponent)

@@ -242,29 +242,31 @@ struct ToolLabel: View {
 struct WorkspaceBadge: View {
   let look: StudioLook
   @Environment(\.notebookReduceMotion) private var reduced
+  @Environment(\.simpleNotebookSurfaces) private var simple
   @Environment(\.accessibilityReduceTransparency) private var opaque
   @State private var entered = false
   @State private var hover = false
 
   var body: some View {
-    let lifted = hover && !reduced
+    let still = reduced || simple
+    let lifted = hover && !still
     Group {
       if let preset = look.preset {
         Image(systemName: look.badge).font(.title3)
           .foregroundStyle(preset.accent)
           .frame(width: 35, height: 35)
           .background(preset.accent.opacity(0.14), in: look.tile(13))
-          .contentTransition(reduced ? .identity : .symbolEffect(.replace))
+          .contentTransition(still ? .identity : .symbolEffect(.replace))
       } else {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
       }
     }
     .frame(width: 38, height: 38)
-    .rotationEffect(.degrees(reduced ? 0 : lifted ? -7 : entered ? 0 : 9))
-    .scaleEffect(reduced ? 1 : lifted ? 1.09 : entered ? 1 : 0.78)
-    .animation(reduced ? nil : .spring(duration: 0.38, bounce: 0.29), value: hover)
+    .rotationEffect(.degrees(still ? 0 : lifted ? -4 : entered ? 0 : 6))
+    .scaleEffect(still ? 1 : lifted ? 1.055 : entered ? 1 : 0.87)
+    .animation(still ? nil : .spring(duration: 0.26, bounce: 0.16), value: hover)
     .overlay {
-      if !reduced && !opaque {
+      if !still && !opaque {
         LinearGradient(colors: [.clear, .white.opacity(0.36), .clear], startPoint: .leading, endPoint: .trailing)
           .frame(width: 18, height: 54).rotationEffect(.degrees(26))
           .offset(x: hover ? 40 : -40)
@@ -274,7 +276,8 @@ struct WorkspaceBadge: View {
     }
     .clipShape(look.tile(11))
     .onAppear {
-      withAnimation(reduced ? nil : .spring(duration: 0.48, bounce: 0.29)) { entered = true }
+      guard !entered else { return }
+      withAnimation(still ? nil : .spring(duration: 0.34, bounce: 0.18)) { entered = true }
     }
     .onHover { hover = $0 }
     .accessibilityHidden(true)

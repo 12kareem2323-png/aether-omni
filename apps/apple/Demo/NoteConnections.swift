@@ -25,7 +25,7 @@ struct IdeaMatch: Sendable {
       // Keep signs, units and order. 10 mm, −10 mm and 10 m may share almost every other word.
       // SI prefix case matters. 1 mW and 1 MW differ by a billion.
       let signed = phrase.replacingOccurrences(of: "−", with: "-")
-      let numbers = signed.matches(of: /[+-]?(?:[0-9]+(?:[.,][0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?:[ \t]*(?:°?[A-Za-zµΩω]+(?:\/[A-Za-zµΩω]+)?[²³]?|%))?/)
+      let numbers = signed.matches(of: NotePatterns.current.quantities)
       return flags + numbers.map { $0.output.filter { !$0.isWhitespace } }
     }
     return qualifiers(source) == qualifiers(evidence)

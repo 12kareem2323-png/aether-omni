@@ -154,8 +154,11 @@ enum NoteFiles {
     else { throw NoteFileError.outsideVault }
 
     var result = VaultCatalog()
+    let requestedKeys = Set(keys)
+    let rootDepth = vault.pathComponents.count
     for case let url as URL in entries {
-      guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
+      try Task.checkCancellation()
+      guard let values = try? url.resourceValues(forKeys: requestedKeys) else { continue }
       if values.isSymbolicLink == true || url.lastPathComponent == "_assets"
         || (values.isDirectory == true && url.pathExtension.lowercased() == "assets")
       {
@@ -166,7 +169,7 @@ enum NoteFiles {
         result.folders.append(
           NoteFolder(
             url: url, title: url.lastPathComponent,
-            depth: url.pathComponents.count - vault.pathComponents.count - 1))
+            depth: url.pathComponents.count - rootDepth - 1))
       } else if values.isRegularFile == true && url.pathExtension.lowercased() == "md" {
         let stamp = CatalogFileStamp(url)
         if let stamp, var prior = previous[url], prior.catalogStamp == stamp {
@@ -187,18 +190,20 @@ enum NoteFiles {
         try? JSONDecoder().decode([String].self, from: $0)
       } ?? []
     let rank = Dictionary(savedOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
-    result.folders.sort { lhs, rhs in
-      let leftRoot = lhs.url.pathComponents.dropFirst(vault.pathComponents.count).first ?? ""
-      let rightRoot = rhs.url.pathComponents.dropFirst(vault.pathComponents.count).first ?? ""
-      let leftRank = rank[leftRoot, default: .max]
-      let rightRank = rank[rightRoot, default: .max]
-      if leftRank != rightRank { return leftRank < rightRank }
-      return lhs.url.path.localizedStandardCompare(rhs.url.path) == .orderedAscending
-    }
-    result.notes.sort {
-      if $0.modified != $1.modified { return $0.modified > $1.modified }
-      return $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending
-    }
+    try Task.checkCancellation()
+    // Decode each path once. A directory copied in one operation often
+    // contains thousands of files with an identical modification date.
+    result.folders = result.folders.map { folder in
+      let root = folder.url.pathComponents.dropFirst(rootDepth).first ?? ""
+      return (folder, rank[root, default: Int.max], folder.url.path)
+    }.sorted { lhs, rhs in
+      if lhs.1 != rhs.1 { return lhs.1 < rhs.1 }
+      return lhs.2.localizedStandardCompare(rhs.2) == .orderedAscending
+    }.map(\.0)
+    result.notes = result.notes.map { ($0, $0.url.path) }.sorted {
+      if $0.0.modified != $1.0.modified { return $0.0.modified > $1.0.modified }
+      return $0.1.localizedStandardCompare($1.1) == .orderedAscending
+    }.map(\.0)
     return result
   }
 
@@ -237,7 +242,9 @@ enum NoteFiles {
       let clean = value.trimmingCharacters(in: trim).lowercased()
       if !clean.isEmpty, clean.count <= 80, tags.count < 96 { tags.insert(clean) }
     }
-    let lines = source.prefix(16_384).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    let first = source.unicodeScalars.first
+    let lines = first == "-" || first.map(CharacterSet.whitespaces.contains) == true
+      ? source.prefix(16_384).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) : []
     if lines.first?.trimmingCharacters(in: .whitespaces) == "---",
        let end = lines.dropFirst().firstIndex(where: { ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces)) }) {
       var list = false
@@ -255,8 +262,9 @@ enum NoteFiles {
         } else { insert(value) }
       }
     }
-    for block in blocks where !block.isCode && block.source.contains("#") {
-      for match in block.source.matches(of: /(?:\x60+[^\x60]*\x60+|(?:^|\s)#([\p{L}\p{N}_][\p{L}\p{N}_\/-]*))/) {
+    for block in blocks where !block.isCode && block.source.utf8.contains(35) {
+      if block.source.hasPrefix("# "), !block.source.utf8.dropFirst().contains(35) { continue }
+      for match in block.source.matches(of: NotePatterns.current.hashtag) {
         if let tag = match.output.1 { insert(String(tag)) }
       }
     }
@@ -264,8 +272,10 @@ enum NoteFiles {
   }
 
   private static func displayText(_ markdown: String) -> String {
-    let line = markdown.replacingOccurrences(
-      of: #"^(?:>\s*)?(?:#{1,6}\s+)?"#, with: "", options: .regularExpression)
+    let line = markdown.hasPrefix("#") || markdown.hasPrefix(">")
+      ? markdown.replacingOccurrences(of: #"^(?:>\s*)?(?:#{1,6}\s+)?"#, with: "", options: .regularExpression)
+      : markdown
+    guard mayContainMarkup(line) else { return line }
     if let content = try? AttributedString(
       markdown: WikiLink.preview(line),
       options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
@@ -275,7 +285,16 @@ enum NoteFiles {
     return line
   }
 
-  private static let yamlPadding = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{feff}"))
+  static func mayContainMarkup(_ text: String) -> Bool {
+    text.utf8.contains {
+      switch $0 {
+      case 0, 9, 10, 13, 33, 38, 42, 60, 91, 92, 95, 96, 126: true
+      default: false
+      }
+    }
+  }
+
+  static let yamlPadding = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{feff}"))
 
   /// Stop at the closing delimiter. Most edits are in the body of a long
   /// document, where we should never allocate an array of all its lines.
@@ -331,6 +350,12 @@ enum NoteFiles {
   }
 
   static func read(_ url: URL, in vault: URL) throws -> (String, Data) {
+    let bytes = try readBytes(url, in: vault)
+    guard let text = String(validating: bytes, as: UTF8.self) else { throw NoteFileError.notText }
+    return (text, bytes)
+  }
+
+  static func readBytes(_ url: URL, in vault: URL) throws -> Data {
     try validate(url, in: vault)
     let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
     guard values.isRegularFile == true else { throw NoteFileError.outsideVault }
@@ -339,8 +364,7 @@ enum NoteFiles {
     defer { try? handle.close() }
     let bytes = try handle.read(upToCount: limit + 1) ?? Data()
     guard bytes.count <= limit else { throw NoteFileError.tooLarge }
-    guard let text = String(validating: bytes, as: UTF8.self) else { throw NoteFileError.notText }
-    return (text, bytes)
+    return bytes
   }
 
   static func save(_ url: URL, in vault: URL, text: String, expected: Data) throws -> Data {
@@ -353,7 +377,7 @@ enum NoteFiles {
       writingItemAt: url, options: .forReplacing, error: &coordinationError
     ) { coordinatedURL in
       do {
-        guard let original = try? read(coordinatedURL, in: vault), original.1 == expected else {
+        guard let original = try? readBytes(coordinatedURL, in: vault), original == expected else {
           throw NoteFileError.changed
         }
         try updated.write(to: coordinatedURL, options: .atomic)

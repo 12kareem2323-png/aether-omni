@@ -14,7 +14,10 @@ import AppKit
     precondition(!session.isIndexing && session.taskCounts.done == 1 && session.taskCounts.total == 2)
     precondition(LibraryBrowser.Filter.complete.includes(session.indexedNote(file)!, pins: []))
     precondition(LibraryBrowser.Filter.remaining.includes(session.indexedNote(other)!, pins: []))
-    session.openNote(file)
+    let alias = FileManager.default.temporaryDirectory
+      .appendingPathComponent(root.lastPathComponent).appendingPathComponent("One.md")
+    session.openNote(alias)
+    precondition(session.note == file && session.indexedNote(session.note!)?.title == "First")
     // Start a vault scan, then edit and select a different page in the same turn.
     session.reload(selecting: file, refreshSearch: false)
     session.changeText("# Updated\n- [ ] Check\n- [ ] Ask\n- [x] Review\n")
@@ -47,6 +50,22 @@ import AppKit
     precondition(session.save() && session.title == "Short again")
     precondition(session.taskCounts.total == 3 && session.taskCounts.done == 1)
     precondition(!LibraryBrowser.Filter.complete.includes(session.indexedNote(other)!, pins: []))
-    print("PASS saves during refresh, fast page switches, superseded long-note scans and live task counts.")
+    // Several short lessons can cross the preview worker threshold between
+    // keystrokes. Reopening the page must not revive an older preview.
+    let lesson = String(repeating: "Slope of velocity against time gives acceleration.\n", count: 375)
+    let latest = "# Medium lesson\n" + lesson + "- [x] Label both axes\n"
+    session.changeText("# First draft\n" + lesson + "- [ ] TODO\n")
+    precondition(session.save())
+    session.changeText(latest)
+    precondition(session.save())
+    session.openNote(file)
+    for _ in 0..<250 where session.indexedNote(other)?.title != "Medium lesson" {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    precondition(session.note == file && session.indexedNote(other)?.title == "Medium lesson")
+    precondition(session.taskCounts.total == 4 && session.taskCounts.done == 2)
+    session.openNote(other)
+    precondition(session.text.utf8.elementsEqual(latest.utf8))
+    print("PASS canonical paths, saves during refresh, page switches, superseded scans and task counts.")
   }
 }

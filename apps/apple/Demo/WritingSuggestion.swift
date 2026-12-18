@@ -12,8 +12,10 @@ struct WritingSuggestion: Equatable, Sendable {
   }
 
   static func instant(_ text: String, now: Date = Date(), locale: Locale = .autoupdatingCurrent) -> Self? {
-    if let trigger = text.split(whereSeparator: \.isWhitespace).last,
-       text.hasSuffix(trigger), ["/date", "/today", "/"].contains(trigger.lowercased()),
+    // These commands are complete words of at most six characters. Do not
+    // split a long paragraph or run an arithmetic regex on ordinary prose.
+    if let trigger = text.suffix(7).split(whereSeparator: \.isWhitespace).last,
+       trigger.first == "/", text.hasSuffix(trigger), ["/date", "/today", "/"].contains(trigger.lowercased()),
        trigger != "/" || !text.dropLast().trimmingCharacters(in: .whitespaces).isEmpty {
       let date = now.formatted(Date.FormatStyle(date: .long, time: .omitted).locale(locale))
       return Self(source: text, removing: String(trigger), insertion: date)
@@ -21,7 +23,8 @@ struct WritingSuggestion: Equatable, Sendable {
 
     // Reject compound expressions instead of solving only their last pair.
     let suffix = text.suffix(160)
-    guard let match = suffix.firstMatch(of: /(?i)(?:^|\s)([+-]?\d{1,12}(?:\.\d{1,8})?)\s*(plus|minus|times|multiplied by|divided by|[+*×÷\/−-])\s*([+-]?\d{1,12}(?:\.\d{1,8})?)\s*(=?)\s*$/),
+    guard let last = suffix.last(where: { !$0.isWhitespace }), last.isNumber || last == "=",
+          let match = suffix.firstMatch(of: NotePatterns.current.calculation),
           suffix.startIndex != match.range.lowerBound || suffix.startIndex == text.startIndex
     else { return nil }
     let prefix = text[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces).lowercased()

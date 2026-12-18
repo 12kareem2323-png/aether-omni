@@ -25,13 +25,9 @@ struct WikiLink: Equatable, Sendable {
   }
 
   // Consume inline code spans first, so literal examples stay literal.
-  private static var tokens: Regex<(Substring, Substring?, Substring?)> {
-    /(?:`+[^`]*`+|(!?)\[\[([^\[\]\r\n]+)\]\])/
-  }
-
   static func references(in line: String) -> [WikiLink] {
     guard line.contains("[[") else { return [] }
-    return line.matches(of: tokens).compactMap { match in
+    return line.matches(of: NotePatterns.current.wiki).compactMap { match in
       guard let value = match.output.2, !escaped(match.range.lowerBound, in: line) else {
         return nil
       }
@@ -44,8 +40,9 @@ struct WikiLink: Equatable, Sendable {
   }
 
   static func preview(_ line: String) -> String {
+    guard line.contains("[[") else { return line }
     var result = line
-    for match in line.matches(of: tokens).reversed() {
+    for match in line.matches(of: NotePatterns.current.wiki).reversed() {
       guard let value = match.output.2, !escaped(match.range.lowerBound, in: line),
         let range = Range(NSRange(match.range, in: line), in: result)
       else { continue }
@@ -70,15 +67,45 @@ struct WikiLink: Equatable, Sendable {
 
 struct WikiLinkIndex {
   let vault: URL
-  private let paths: [String: [NoteFile]]
-  private let names: [String: [NoteFile]]
+  private let rootAliases: [String]
+  private var paths = [String: [URL]]()
+  private var names = [String: [URL]]()
 
   init(vault: URL, notes: [NoteFile]) {
-    self.vault = NoteFiles.canonical(vault)
-    paths = Dictionary(grouping: notes) { Self.key($0.url.standardizedFileURL.path) }
-    names = Dictionary(grouping: notes) {
-      Self.key($0.url.deletingPathExtension().lastPathComponent)
+    let root = NoteFiles.canonical(vault)
+    self.vault = root
+    // A file's standardised *file* URL can change spelling after it moves
+    // to the Bin (/private/var vs /var). Resolve the vault's aliases once.
+    // All note keys below use lexical path normalisation, even after deletion.
+    rootAliases = Set([vault.standardized.path, root.standardizedFileURL.path])
+      .filter { $0 != root.path }.map { $0 + "/" }
+    paths.reserveCapacity(notes.count)
+    names.reserveCapacity(notes.count)
+    for note in notes { insert(note.url) }
+  }
+
+  private func pathKey(_ url: URL) -> String {
+    let path = url.standardized.path
+    for alias in rootAliases where path.hasPrefix(alias) {
+      return Self.key(vault.path + "/" + path.dropFirst(alias.count))
     }
+    return Self.key(path)
+  }
+
+  // A canonical URL appears once in a catalogue. Keep every distinct URL
+  // in a folded bucket so ambiguous names never choose an arbitrary target.
+  mutating func insert(_ url: URL) {
+    paths[pathKey(url), default: []].append(url)
+    names[Self.key(url.deletingPathExtension().lastPathComponent), default: []].append(url)
+  }
+
+  mutating func remove(_ url: URL) {
+    let path = pathKey(url)
+    let name = Self.key(url.deletingPathExtension().lastPathComponent)
+    paths[path]?.removeAll { $0 == url }
+    names[name]?.removeAll { $0 == url }
+    if paths[path]?.isEmpty == true { paths[path] = nil }
+    if names[name]?.isEmpty == true { names[name] = nil }
   }
 
   func resolve(_ reference: String, from source: URL) -> URL? {
@@ -89,16 +116,17 @@ struct WikiLinkIndex {
     let relative = path.hasPrefix("./") || path.hasPrefix("../")
     let value = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     if relative || value.contains("/") || path.hasPrefix("/") {
-      let base = relative ? NoteFiles.canonical(source.deletingLastPathComponent()) : vault
-      let expected = base.appendingPathComponent(value + ".md").standardizedFileURL.path
-      return unique(paths[Self.key(expected)] ?? [])?.url
+      let base = relative ? source.deletingLastPathComponent() : vault
+      let expected = base.appendingPathComponent(value + ".md", isDirectory: false)
+      return unique(paths[pathKey(expected)] ?? [])
     }
     let matches = names[Self.key(value)] ?? []
-    let parent = source.deletingLastPathComponent().standardizedFileURL.path
+    if matches.count <= 1 { return matches.first }
+    let parent = source.deletingLastPathComponent().standardized.path
     let nearest = matches.filter {
-      $0.url.deletingLastPathComponent().standardizedFileURL.path == parent
+      $0.deletingLastPathComponent().standardized.path == parent
     }
-    return (unique(nearest) ?? unique(matches))?.url
+    return unique(nearest)
   }
 
   // References generated for file names containing brackets or '#' use a relative Markdown URL.
@@ -111,7 +139,7 @@ struct WikiLinkIndex {
     return resolve("./" + path, from: source)
   }
 
-  private func unique(_ notes: [NoteFile]) -> NoteFile? { notes.count == 1 ? notes.first : nil }
+  private func unique(_ notes: [URL]) -> URL? { notes.count == 1 ? notes.first : nil }
 
   private static func key(_ value: String) -> String {
     value.precomposedStringWithCanonicalMapping.folding(
@@ -129,10 +157,10 @@ struct MarkdownBlock: Identifiable {
   var range: NSRange { NSRange(location: id, length: length) }
   var anchor: String? {
     guard !isCode else { return nil }
-    if let marker = source.firstMatch(of: /(?:^|\s)(\^[a-zA-Z0-9-]+)$/) {
+    if let marker = source.firstMatch(of: NotePatterns.current.anchor) {
       return String(marker.output.1)
     }
-    return source.firstMatch(of: /^#{1,6}\s+(.+)$/).map { String($0.output.1) }
+    return source.firstMatch(of: NotePatterns.current.heading).map { String($0.output.1) }
   }
 
   static func parse(_ document: String) -> [MarkdownBlock] {
@@ -181,8 +209,8 @@ struct MarkdownBlock: Identifiable {
     let intro = blocks[..<header].filter { !$0.source.trimmingCharacters(in: .whitespaces).isEmpty }
     if intro.count == 2, intro[0].source.hasPrefix("# "), !intro[1].isCode, intro[1].length <= 100 {
       let date = intro[1].source
-      if date.firstMatch(of: /\p{N}{4}/) != nil,
-         date.firstMatch(of: /(?:^|[^\p{N}])\p{N}{1,2}[:.：]\p{N}{2}(?:[^\p{N}]|$)/) != nil {
+      if date.firstMatch(of: NotePatterns.current.year) != nil,
+         date.firstMatch(of: NotePatterns.current.timestamp) != nil {
         offsets.insert(intro[1].id)
       }
     }
@@ -196,9 +224,9 @@ struct MarkdownBlock: Identifiable {
           !text.contains("`"), !text.contains("://"), text.split(whereSeparator: \.isWhitespace).count >= 4 else { return nil }
     // The default Quick Class task and datestamp are the same on many pages.
     // They must never be the reason to add a permanent reference.
-    guard text.firstMatch(of: /^(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s/) == nil,
-          text.firstMatch(of: /^\d{1,2}\s+\w+\s+\d{4}\s+at\s+/) == nil,
-          text.firstMatch(of: /^\w+\s+\d{1,2},\s+\d{4}\s+at\s+/) == nil else { return nil }
+    guard text.firstMatch(of: NotePatterns.current.taskPrefix) == nil,
+          text.firstMatch(of: NotePatterns.current.dayFirst) == nil,
+          text.firstMatch(of: NotePatterns.current.monthFirst) == nil else { return nil }
     return String(text.prefix(560))
   }
 
@@ -260,7 +288,7 @@ struct WikiCompletion {
     }
     // A Markdown code span closes with a backtick run of the same length.
     var fence: Int?
-    for token in before.matches(of: /`+/) {
+    for token in before.matches(of: NotePatterns.current.backticks) {
       let count = token.output.count
       if fence == count { fence = nil } else if fence == nil { fence = count }
     }

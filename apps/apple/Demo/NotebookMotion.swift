@@ -2,9 +2,24 @@ import AppKit
 import SwiftUI
 
 private enum CalmNotebookKey: EnvironmentKey { static let defaultValue = false }
+private enum SimpleSurfacesKey: EnvironmentKey { static let defaultValue = false }
+private enum KeepTopGlassKey: EnvironmentKey { static let defaultValue = true }
 private enum ColourfulToolsKey: EnvironmentKey { static let defaultValue = true }
 
 extension EnvironmentValues {
+  var keepTopGlass: Bool {
+    get { self[KeepTopGlassKey.self] }
+    set { self[KeepTopGlassKey.self] = newValue }
+  }
+  var notebookGlass: NotebookGlass {
+    NotebookGlass.resolve(lighter: simpleNotebookSurfaces, keepTop: keepTopGlass,
+                          reducedTransparency: accessibilityReduceTransparency,
+                          increasedContrast: colorSchemeContrast == .increased)
+  }
+  var simpleNotebookSurfaces: Bool {
+    get { self[SimpleSurfacesKey.self] }
+    set { self[SimpleSurfacesKey.self] = newValue }
+  }
   var calmNotebook: Bool {
     get { self[CalmNotebookKey.self] }
     set { self[CalmNotebookKey.self] = newValue }
@@ -32,6 +47,9 @@ struct NotebookWindow: NSViewRepresentable {
       guard let window else { return }
       owner?.window = window
       window.animationBehavior = reduced ? .none : .documentWindow
+      // SwiftUI still owns the title, traffic lights, resizing and toolbars.
+      // Let the same window material continue beneath the title bar.
+      window.titlebarAppearsTransparent = true
       window.isMovableByWindowBackground = false
       window.alphaValue = 1
     }
@@ -55,13 +73,14 @@ struct NotebookWindow: NSViewRepresentable {
 struct NotebookEntrance: ViewModifier {
   let delegate: NotesAppDelegate
   @Environment(\.notebookReduceMotion) private var reduced
+  @Environment(\.simpleNotebookSurfaces) private var simple
   @State private var visible = false
   func body(content: Content) -> some View {
     content.background(NotebookWindow(delegate: delegate, reduced: reduced))
-      .opacity(visible || reduced ? 1 : 0.72)
-      .scaleEffect(visible || reduced ? 1 : 0.987, anchor: .center)
+      .opacity(visible || reduced || simple ? 1 : 0.91)
       .onAppear {
-        withAnimation(reduced ? nil : .spring(duration: 0.32, bounce: 0.12)) { visible = true }
+        guard !visible else { return }
+        withAnimation(reduced || simple ? nil : .easeOut(duration: 0.16)) { visible = true }
       }
   }
 }
@@ -73,6 +92,7 @@ extension NotesAppDelegate {
     guard let window, window.isVisible, !window.isMiniaturized,
           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
           !UserDefaults.standard.bool(forKey: "AetherNotes.reduceMotion"),
+          !UserDefaults.standard.bool(forKey: "AetherNotes.simpleSurfaces"),
           !window.styleMask.contains(.fullScreen) else {
       sender.reply(toApplicationShouldTerminate: true)
       return

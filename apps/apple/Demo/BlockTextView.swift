@@ -10,12 +10,30 @@ struct ParagraphCaret: Equatable {
 }
 
 enum ParagraphKey {
-  case accept, escape, enter, explain, previous, next, up, down, backspace, delete, bold, italic, undoStructure, redoStructure
+  case accept, escape, enter, finishWriting, explain, previous, next, up, down, backspace, delete, bold, italic, undoStructure, redoStructure
 }
 
 @MainActor final class BlockTextView: NSTextView {
   var command: ((ParagraphKey, NSRange) -> Bool)?
   var focusChanged: ((Bool) -> Void)?
+  // A lazy stack can create a paragraph before AppKit attaches it. Wait for
+  // that event rather than guessing how many run-loop turns layout will take.
+  fileprivate var onAttachment: ((BlockTextView, NSWindow) -> Void)?
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    deliverWhenAttached()
+  }
+
+  fileprivate func deliverWhenAttached() {
+    guard window != nil, onAttachment != nil else { return }
+    // Never change first responder inside a SwiftUI layout pass. If the view
+    // was detached meanwhile, its next attachment will schedule delivery.
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let window, let callback = onAttachment else { return }
+      onAttachment = nil
+      callback(self, window)
+    }
+  }
   var correctWhileTyping = true
   var placeholder = ""
   var suffix = "" { didSet { if oldValue != suffix { needsDisplay = true } } }
@@ -97,6 +115,10 @@ enum ParagraphKey {
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
+    if window?.firstResponder === self, event.type == .keyDown, modifiers == .command,
+       event.keyCode == 36 || event.keyCode == 76, !hasMarkedText() {
+      return command?(.finishWriting, selectedRange()) == true
+    }
     if event.charactersIgnoringModifiers?.lowercased() == "z", window?.firstResponder === self, !hasMarkedText() {
       if modifiers == .command { return replayEdit(redo: false) }
       if modifiers == [.command, .shift] { return replayEdit(redo: true) }
@@ -120,6 +142,8 @@ enum ParagraphKey {
 
   override func keyDown(with event: NSEvent) {
     let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
+    if modifiers == .command, event.keyCode == 36 || event.keyCode == 76, !hasMarkedText(),
+       command?(.finishWriting, selectedRange()) == true { return }
     if !hasMarkedText(), event.charactersIgnoringModifiers?.lowercased() == "z",
       modifiers == .command || modifiers == [.command, .shift],
       replayEdit(redo: modifiers.contains(.shift)) { return }
@@ -127,16 +151,16 @@ enum ParagraphKey {
     guard !hasMarkedText(), event.modifierFlags.intersection([.shift, .command, .control, .option]).isEmpty else {
       super.keyDown(with: event); return
     }
-    let caret = selectedRange(), end = string.utf16.count
+    let caret = selectedRange()
     let key: ParagraphKey?
     switch event.keyCode {
     case 48: key = .accept
     case 53: key = .escape
     case 36, 76: key = .enter
     case 123 where caret == NSRange(location: 0, length: 0): key = .previous
-    case 124 where caret == NSRange(location: end, length: 0): key = .next
+    case 124 where caret == NSRange(location: textStorage?.length ?? string.utf16.count, length: 0): key = .next
     case 51 where caret == NSRange(location: 0, length: 0): key = .backspace
-    case 117 where caret == NSRange(location: end, length: 0): key = .delete
+    case 117 where caret == NSRange(location: textStorage?.length ?? string.utf16.count, length: 0): key = .delete
     case 125: key = .down
     case 126: key = .up
     default: key = nil
@@ -188,6 +212,7 @@ struct NativeParagraph: NSViewRepresentable {
     var applying = false
     var pending: UUID?
     var invalidated = false
+    var measurement: (width: CGFloat, font: NSFont, source: String, size: CGSize)?
     init(_ owner: NativeParagraph) { self.owner = owner }
 
     func textDidChange(_ notification: Notification) {
@@ -200,17 +225,16 @@ struct NativeParagraph: NSViewRepresentable {
     func textViewDidChangeSelection(_ notification: Notification) {
       guard !applying, let view = notification.object as? BlockTextView else { return }
       owner.selection(view.selectedRange(), view.hasMarkedText())
-      view.needsDisplay = true
+      if !view.suffix.isEmpty { view.needsDisplay = true }
     }
 
     func position(_ request: ParagraphCaret, in view: BlockTextView) {
-      guard pending != request.id else { return }
+      guard !invalidated, pending != request.id else { return }
       pending = request.id
-      Task { @MainActor [weak self, weak view] in
-        await Task.yield()
-        guard let self, !invalidated, pending == request.id, let view,
-              let window = view.window, !view.hasMarkedText(), view.string == owner.text else { return }
-        window.makeFirstResponder(view)
+      view.onAttachment = { [weak self] view, window in
+        guard let self, !invalidated, pending == request.id, !view.hasMarkedText(),
+              view.string.utf8.elementsEqual(owner.text.utf8),
+              window.firstResponder === view || window.makeFirstResponder(view) else { return }
         let length = view.string.utf16.count
         var range = request.range
         if let point = request.point {
@@ -221,6 +245,7 @@ struct NativeParagraph: NSViewRepresentable {
         view.setSelectedRange(range)
         owner.selection(range, false)
       }
+      view.deliverWhenAttached()
     }
   }
 
@@ -266,9 +291,9 @@ struct NativeParagraph: NSViewRepresentable {
     view.focusChanged = { [weak c] value in
       Task { @MainActor in if let c, !c.invalidated { c.owner.focus(value) } }
     }
-    view.placeholder = placeholder
-    view.suffix = suffix
-    view.setAccessibilityLabel(label)
+    if view.placeholder != placeholder { view.placeholder = placeholder; view.needsDisplay = true }
+    if view.suffix != suffix { view.suffix = suffix }
+    if view.accessibilityLabel() != label { view.setAccessibilityLabel(label) }
     if view.font != font { view.font = font }
     if view.textColor != color { view.textColor = color; view.insertionPointColor = color }
     if view.isContinuousSpellCheckingEnabled != spelling { view.isContinuousSpellCheckingEnabled = spelling }
@@ -285,11 +310,17 @@ struct NativeParagraph: NSViewRepresentable {
 
   func sizeThatFits(_ proposal: ProposedViewSize, nsView: BlockTextView, context: Context) -> CGSize? {
     guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+    if let cached = context.coordinator.measurement, cached.width == width,
+       cached.font == font, cached.source.utf8.elementsEqual(text.utf8) {
+      return cached.size
+    }
     let lineHeight = ceil(font.ascender - font.descender + font.leading)
     let measurement = (text.isEmpty ? " " : text) as NSString
     let rect = measurement.boundingRect(with: NSSize(width: max(1, width - 1), height: .greatestFiniteMagnitude),
                                         options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font])
-    return NSSize(width: width, height: max(lineHeight, ceil(rect.height)) + 3)
+    let measured = NSSize(width: width, height: max(lineHeight, ceil(rect.height)) + 3)
+    context.coordinator.measurement = (width, font, text, measured)
+    return measured
   }
 
   static func dismantleNSView(_ view: BlockTextView, coordinator: Coordinator) {
@@ -297,6 +328,7 @@ struct NativeParagraph: NSViewRepresentable {
     view.delegate = nil
     view.command = nil
     view.focusChanged = nil
+    view.onAttachment = nil
     view.documentEdits = nil
   }
 }

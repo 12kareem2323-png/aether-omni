@@ -93,9 +93,18 @@ final class PageEdits {
   func record(_ edit: Edit, page: URL, session: NotesSession, action: String, caret: Bool) {
     guard manager.isUndoRegistrationEnabled else { return }
     if recent?.append(edit, to: page, action: action) == true { return }
-    let manual = !manager.groupsByEvent && manager.groupingLevel == 0
-    if manual { manager.beginUndoGrouping() }
-    defer { if manual { manager.endUndoGrouping() } }
+    // A text service can send edits and commands in the same run-loop event.
+    // Keep our command boundaries (including word coalescing) without closing
+    // a group opened by the host. Restore the window's policy synchronously.
+    let history = manager
+    let ownGroup = history.groupingLevel == 0
+    let automatic = ownGroup && history.groupsByEvent
+    if automatic { history.groupsByEvent = false }
+    if ownGroup { history.beginUndoGrouping() }
+    defer {
+      if ownGroup { history.endUndoGrouping() }
+      if automatic { history.groupsByEvent = true }
+    }
     let group = Group(page, edit: edit, name: action, caret: caret)
     register(group, session: session, backwards: true)
     recent = group

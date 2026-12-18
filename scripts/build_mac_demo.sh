@@ -52,7 +52,7 @@ codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
 ditto apps/apple/Demo/Resources/Obsidian "$bundle/Contents/Resources/Obsidian"
 python3 scripts/stage_mac_assistant.py "$bundle/Contents/Resources"
 scripts/build_velin_linked.sh "$bundle" "$build_dir/velin"
-swiftc -swift-version 6 -parse-as-library -O -sdk "$sdk" -target "$architecture-apple-macos15.0" \
+swiftc -swift-version 6 -parse-as-library -O -j "${AETHER_SWIFT_JOBS:-3}" -sdk "$sdk" -target "$architecture-apple-macos15.0" \
   -I "$build_dir/velin" -lVelinLinked -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
   -L "$bundle/Contents/Frameworks" -laether_core -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/ImportDestination.swift \
@@ -66,7 +66,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.11.2</string>
-<key>CFBundleVersion</key><string>37</string>
+<key>CFBundleVersion</key><string>39</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Use the microphone when you choose Dictate or Record microphone. Aether transcribes speech on this Mac.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>

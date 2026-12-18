@@ -8,16 +8,28 @@ struct WritingLine: Equatable {
   let prefix: String
   let marker: Marker
 
+  static func canHaveMarker(_ raw: String) -> Bool {
+    // Ordinary writing has no leading marker. Keep Unicode decimal digits
+    // eligible for numbered lists, including when there is indentation.
+    guard let first = raw.utf8.first(where: { $0 != 32 && $0 != 9 }) else { return false }
+    return first >= 128 || (48...57).contains(first) || first == 35 || first == 62 ||
+      first == 45 || first == 42 || first == 43
+  }
+
   init(_ raw: String, code: Bool = false) {
-    if !code, let match = raw.firstMatch(of: /^([ \t]{0,3})(#{1,6})[ ]/) {
+    guard !code, Self.canHaveMarker(raw) else {
+      (prefix, marker) = ("", .text)
+      return
+    }
+    if !code, let match = raw.firstMatch(of: NotePatterns.current.titleMarker) {
       (prefix, marker) = (String(match.output.0), .heading(match.output.2.count))
-    } else if !code, let match = raw.firstMatch(of: /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]+/) {
+    } else if !code, let match = raw.firstMatch(of: NotePatterns.current.checkMarker) {
       (prefix, marker) = (String(match.output.0), .task(match.output.1 != " "))
-    } else if !code, let match = raw.firstMatch(of: /^[ \t]*([-*+])([ \t]+)/) {
+    } else if !code, let match = raw.firstMatch(of: NotePatterns.current.bulletMarker) {
       (prefix, marker) = (String(match.output.0), .bullet)
-    } else if !code, let match = raw.firstMatch(of: /^[ \t]*(\d{1,9}[.)])[ \t]+/) {
+    } else if !code, let match = raw.firstMatch(of: NotePatterns.current.numberMarker) {
       (prefix, marker) = (String(match.output.0), .number(String(match.output.1)))
-    } else if !code, let match = raw.firstMatch(of: /^[ \t]{0,3}>[ \t]?/) {
+    } else if !code, let match = raw.firstMatch(of: NotePatterns.current.quoteMarker) {
       (prefix, marker) = (String(match.output), .quote)
     } else {
       (prefix, marker) = ("", .text)
@@ -41,7 +53,7 @@ struct WritingLine: Equatable {
   // Merge a hard boundary with Backspace/Delete while keeping the source markers
   // and line endings intact. Atomic blocks must be removed explicitly.
   static func join(_ rows: [MarkdownBlock], at index: Int, forward: Bool, in text: String)
-    -> (text: String, start: Int, offset: Int)? {
+    -> (text: String, start: Int, offset: Int, cut: NSRange)? {
     guard rows.indices.contains(index) else { return nil }
     var lhs = forward ? index : index - 1, rhs = forward ? index + 1 : index
     guard rows.indices.contains(lhs), rows.indices.contains(rhs) else { return nil }
@@ -60,7 +72,7 @@ struct WritingLine: Equatable {
     let prefix = left.source.isEmpty ? "" : WritingLine(right.source).prefix
     let range = NSRange(location: start, length: end - start + prefix.utf16.count)
     let joined = (text as NSString).replacingCharacters(in: range, with: "")
-    return (joined, left.id, left.length)
+    return (joined, left.id, left.length, range)
   }
 
   func toggled(_ source: String) -> String? {

@@ -81,7 +81,7 @@ struct InsertGuide: View {
     // The last line of the group is also where the Markdown writer puts it.
     let i = groups.partitioningOffset(offset)
     let end = i < groups.count && Int(groups[i].firstLineOffset) <= offset
-      ? Int(groups[i].lastLineOffset) : offset
+      ? Int(groups[i].insertionEndOffset) : offset
     return Target(offset: end, rect: rows[end] ?? row)
   }
   private var scrollDirection: Int {

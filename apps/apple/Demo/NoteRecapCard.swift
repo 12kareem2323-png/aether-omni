@@ -30,7 +30,7 @@ struct RecapPreparation: View {
         || dictation.busy || capture.recording != nil || capture.processing != nil)
     Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
       .task(id: request, priority: .utility) {
-        if output?.page != note || output?.revision != request.revision || !request.enabled {
+        if let current = output, current.page != note || current.revision != request.revision || !request.enabled {
           output = nil
         }
         guard request.enabled, !request.paused, output == nil else { return }

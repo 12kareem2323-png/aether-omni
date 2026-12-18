@@ -244,7 +244,8 @@ struct NotebookWalkthrough: View {
     let layout = LessonLayout(screen: screen)
     VStack(alignment: .leading, spacing: 16) {
       HStack(spacing: 12) {
-        Image(systemName: "play.rectangle.fill").font(.title).foregroundStyle(look.accent)
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
           Text("Aether in 60 seconds").font(.system(size: 21, weight: .semibold, design: look.design))
           Text(linkNotice ?? "Watch offline or choose a chapter.")

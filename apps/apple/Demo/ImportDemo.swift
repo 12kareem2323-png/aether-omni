@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct AetherNotesApp: App {
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @AppStorage("AetherNotes.reduceMotion") private var calm = false
+  @AppStorage("AetherNotes.simpleSurfaces") private var simpleSurfaces = false
+  @AppStorage("AetherNotes.keepTopGlass") private var keepTopGlass = true
   @AppStorage("AetherNotes.colourfulTools") private var colours = true
   @StateObject private var session = NotesSession()
   @NSApplicationDelegateAdaptor(NotesAppDelegate.self) private var appDelegate
@@ -15,6 +17,8 @@ struct AetherNotesApp: App {
       NotesWorkspace(session: session)
         .modifier(NotebookEntrance(delegate: appDelegate))
         .environment(\.calmNotebook, calm)
+        .environment(\.simpleNotebookSurfaces, simpleSurfaces)
+        .environment(\.keepTopGlass, keepTopGlass)
         .environment(\.colourfulTools, colours)
         .tint(session.vaultStyle.effectiveAccent)
         .environment(\.noteTheme, session.vaultStyle.theme)
@@ -204,19 +208,26 @@ private struct NotesWorkspace: View {
             return true
           }
       } else {
+        // Construct the two panes once. Only their bounds depend on the
+        // window geometry, so resizing need not reconstruct their content.
+        let document = detail
+        let showList = !hideNoteList
+        let pages = showList ? noteList : nil
         GeometryReader { area in
           HStack(spacing: 0) {
-          if !hideNoteList && area.size.width >= 610 {
-            noteList.frame(width: min(225, max(165, area.size.width * 0.215)))
-            Divider()
-          }
-          detail.frame(minWidth: 0, maxWidth: .infinity)
+            if let pages, area.size.width >= 610 {
+              pages.frame(width: min(214, max(170, area.size.width - 470)))
+              Divider()
+            }
+            document.frame(minWidth: 0, maxWidth: .infinity)
           }
         }
         .navigationTitle(session.title)
       }
     }
+    .background { AdaptiveWindowGlass().ignoresSafeArea() }
     .containerBackground(.clear, for: .window)
+    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     .navigationSplitViewStyle(.balanced)
     .sheet(isPresented: $session.showingSwitcher, onDismiss: {
       if let command = pendingCommand {
@@ -498,6 +509,8 @@ private struct NotesWorkspace: View {
       get: { session.folder ?? session.vault },
       set: { session.showFolder($0 == session.vault ? nil : $0) })
     let folderCounts = session.folderCounts
+    let pinned = session.pinnedNotes
+    let recent = showRecents ? session.recentNotes : []
     let look = session.vaultStyle.look
     return VStack(spacing: 0) {
       List(selection: selection) {
@@ -549,9 +562,9 @@ private struct NotesWorkspace: View {
           }.buttonStyle(.plain)
         } header: { sidebarTitle("Tools", look: look) }
         .disabled(session.vault == nil)
-        if !session.pinnedNotes.isEmpty {
+        if !pinned.isEmpty {
           Section {
-            ForEach(session.pinnedNotes) { page in
+            ForEach(pinned) { page in
               Button {
                 session.openLinkedPage(page.url)
               } label: {
@@ -563,9 +576,9 @@ private struct NotesWorkspace: View {
             }
           } header: { sidebarTitle("Starred", look: look) }
         }
-        if showRecents && !session.recentNotes.isEmpty {
+        if !recent.isEmpty {
           Section {
-            ForEach(session.recentNotes) { page in
+            ForEach(recent) { page in
               Button { session.openLinkedPage(page.url) } label: {
                 Label { Text(page.title) } icon: {
                   EmblemMark(icon: session.emblems[page.url], fallback: page.url == session.note ? "doc.text.fill" : look.icon("doc.text"), look: look)
@@ -577,10 +590,8 @@ private struct NotesWorkspace: View {
           } header: { sidebarTitle("Recent Notes", look: look) }
         }
         Section {
-          if let vault = session.vault {
-            OutlineGroup(
-              LibraryFolderBranch.tree(session.catalog.folders, root: vault), children: \.children
-            ) { entry in
+          if session.vault != nil {
+            OutlineGroup(session.libraryIndex.tree, children: \.children) { entry in
               Label {
                 HStack {
                   Text(entry.folder.title).lineLimit(1)
@@ -590,7 +601,7 @@ private struct NotesWorkspace: View {
                 }
               } icon: {
                 EmblemMark(icon: session.emblems[entry.folder.url], fallback: look.icon("folder.fill"), look: look)
-                  .foregroundStyle(look.preset == nil ? FolderAccent.color(for: entry.folder, in: session.catalog.folders) : look.contrasting)
+                  .foregroundStyle(look.preset == nil ? FolderAccent.color(at: session.libraryIndex.rootPosition[entry.folder.url, default: 0]) : look.contrasting)
               }
               .tag(entry.folder.url)
               .contextMenu { ChangeEmblemButton(session: session, url: entry.folder.url, folder: true) }
@@ -651,10 +662,11 @@ private struct NotesWorkspace: View {
       .padding(9)
     }
     .navigationTitle(session.vault?.lastPathComponent ?? "Aether Omni")
-    .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
+    .background { WorkspaceBackdrop(frosted: true, windowPane: true).ignoresSafeArea(.container, edges: .vertical) }
   }
 
   private var noteList: some View {
+    let notes = session.visibleNotes
     let selection = Binding<URL?>(
       get: { session.note },
       set: { if let url = $0 { session.openNote(url) } })
@@ -670,9 +682,9 @@ private struct NotesWorkspace: View {
           .buttonStyle(.borderless)
       }
       .padding(.horizontal, 11).padding(.vertical, 8)
-      .workspaceGlass(radius: 11)
+      .notebookBar(radius: 11)
       .padding(9)
-      List(session.visibleNotes, selection: selection) { note in
+      List(notes, selection: selection) { note in
         VStack(alignment: .leading, spacing: 4) {
           Text(note.title).font(.headline).lineLimit(1)
           if showExcerpts && !note.summary.isEmpty {
@@ -689,14 +701,14 @@ private struct NotesWorkspace: View {
       .listStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
       .overlay {
-        if session.visibleNotes.isEmpty {
+        if notes.isEmpty {
           ContentUnavailableView(
             session.search.isEmpty ? "No notes yet" : "No matching notes", systemImage: "note.text")
         }
       }
 
     }
-    .background { WorkspaceBackdrop(frosted: true).ignoresSafeArea() }
+    .background { WorkspaceBackdrop(frosted: true, windowPane: true).ignoresSafeArea(.container, edges: .vertical) }
     .dropDestination(for: URL.self) { urls, _ in
       guard !urls.isEmpty, !importing, session.vault != nil else { return false }
       importItems(urls)
@@ -714,7 +726,7 @@ private struct NotesWorkspace: View {
             DocumentStatus(session: session, note: note)
           }
           .padding(.horizontal, 20).padding(.vertical, 10)
-          .workspaceGlass(radius: 14)
+          .notebookBar(radius: 14)
           .padding(.horizontal, 10).padding(.vertical, 5)
           TextEditor(text: Binding(get: { session.text }, set: { session.changeText($0) }))
             .font(.system(.body, design: .monospaced))
@@ -788,22 +800,44 @@ private struct NotesWorkspace: View {
 
 struct DocumentStatus: View {
   @ObservedObject var session: NotesSession
-  @Environment(\.notebookReduceMotion) private var reduceMotion
   let note: URL
 
   var body: some View {
-    let failed = session.isDirty && session.error != nil
-    Label(failed ? "Save failed" : session.isDirty ? "Saving…" : "Saved locally",
-          systemImage: failed ? "exclamationmark.triangle.fill" : session.isDirty ? "pencil.circle" : "checkmark.circle")
-      .foregroundStyle(failed ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
-      .help(failed ? (session.error ?? "") : note.path)
-      .font(.caption)
-      .contentTransition(reduceMotion ? .identity : .opacity)
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: session.isDirty)
-      .lineLimit(1)
+    SaveIndicator(session: session, note: note)
     Button("Show in Finder", systemImage: "arrow.up.forward.app") {
       NSWorkspace.shared.activateFileViewerSelecting([note])
     }
     .labelStyle(.iconOnly).buttonStyle(.borderless).help("Show note in Finder")
+  }
+}
+
+/// Reserve the label's natural width so the first keystroke cannot move
+/// toolbar buttons or switch ViewThatFits between its wide and compact forms.
+struct SaveIndicator: View {
+  let session: NotesSession
+  let note: URL
+  var compact = false
+  @Environment(\.notebookReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let dirty = session.isDirty
+    let failure = dirty ? session.error : nil
+    let label = failure != nil ? "Save failed" : dirty ? "Saving…" : "Saved locally"
+    let icon = failure != nil ? "exclamationmark.triangle.fill" : dirty ? "pencil.circle" : "checkmark.circle"
+    HStack(spacing: 4) {
+      Image(systemName: icon).frame(width: 16)
+      if !compact {
+        Text("Saved locally").hidden()
+          .overlay(alignment: .leading) { Text(verbatim: label) }
+          .font(.caption).lineLimit(1)
+      }
+    }
+    .font(compact ? .body : .caption)
+    .foregroundStyle(failure != nil ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: label))
+    .help(failure ?? note.path)
+    .contentTransition(reduceMotion ? .identity : .opacity)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: dirty)
   }
 }

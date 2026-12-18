@@ -30,7 +30,10 @@ import Foundation
     precondition(ledger.pending(in: vault).isEmpty)
     for url in pages {
       app.openNote(url)
-      app.changeText(app.text + example)
+      // The last page's preview is calculated asynchronously. Its pending
+      // comparison must still refer to the bytes just written to disk.
+      let extra = url == pages.last ? "\n\n" + String(repeating: "Read the scale carefully.\n", count: 640) : ""
+      app.changeText(app.text + example + extra)
       precondition(app.save())
     }
     // Change vault before the three-second pause. The next session must

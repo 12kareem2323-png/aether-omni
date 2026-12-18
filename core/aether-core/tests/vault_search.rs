@@ -4,6 +4,91 @@ use aether_core::vault_search::{
 use std::{fs, path::Path};
 use tempfile::tempdir;
 
+#[test]
+fn excerpts_are_limited_by_distinct_notes_with_stable_ties() {
+    let dir = tempdir().unwrap();
+    let v = dir.path();
+    let root = v.to_str().unwrap().to_owned();
+    let repeated = "Velocity 🛒 trolley.\n\n".repeat(450);
+    for i in (0..115).rev() {
+        write(
+            v,
+            &format!("Lab/{i:03}.md"),
+            if i == 0 {
+                &repeated
+            } else {
+                "Velocity 🛒 trolley.\n"
+            },
+        );
+    }
+    refresh(v);
+    for limit in [1, 2, 40, 110, u32::MAX] {
+        let hits = search_vault(root.clone(), "velocity".into(), limit).unwrap();
+        assert_eq!(hits.len(), limit.min(100) as usize);
+        for (i, hit) in hits.iter().enumerate() {
+            assert_eq!(hit.relative_path, format!("Lab/{i:03}.md"));
+            assert_eq!(hit.paragraph_utf16_offset, 0);
+            assert_eq!(highlighted(hit), ["Velocity"]);
+        }
+    }
+    // A later insert gets a higher rowid. Equal scores still sort by name
+    // across pages and by source order within each page.
+    write(v, "Lab/000.md", format!("# Header\n\n{repeated}"));
+    refresh(v);
+    let first = search_vault(root, "velocity".into(), 2).unwrap();
+    assert_eq!(first[0].relative_path, "Lab/000.md");
+    assert_eq!(first[0].paragraph_utf16_offset, 10);
+    assert_eq!(first[1].relative_path, "Lab/001.md");
+}
+
+#[test]
+fn selected_hits_preserve_ranked_offsets_across_note_span_changes() {
+    let dir = tempdir().unwrap();
+    let v = dir.path();
+    let root = v.to_str().unwrap().to_owned();
+    for i in 0..41 {
+        let mut body = format!("# Lesson {i} 🛒\r\n\r\n");
+        for j in 0..(i % 8 + 1) {
+            body.push_str(&format!("Section {j} force in motion\n\n"));
+        }
+        body.push_str("Force force force.\n");
+        write(v, &format!("notes/{i}.md"), body);
+    }
+    refresh_vault_search(root.clone(), false).unwrap();
+    for _ in 0..2 {
+        let ranked = search_vault(root.clone(), "force".into(), 100).unwrap();
+        assert_eq!(ranked.len(), 41);
+        for original in ranked {
+            let hit = resolve_vault_search_hit(
+                root.clone(),
+                original.relative_path.clone(),
+                "force".into(),
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(original.relative_path, hit.relative_path);
+            assert_eq!(original.paragraph_utf16_offset, hit.paragraph_utf16_offset);
+            assert_eq!(original.excerpt, hit.excerpt);
+            assert_eq!(highlighted(&original), highlighted(&hit));
+        }
+        let prior = "notes/21.md".to_owned();
+        write(
+            v,
+            &prior,
+            "# Longer note title 🛒\r\n\r\nAnother paragraph.\r\n\r\nForce measured.",
+        );
+        let hit = resolve_vault_search_hit(root.clone(), prior, "force".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            hit.paragraph_utf16_offset,
+            "# Longer note title 🛒\r\n\r\nAnother paragraph.\r\n\r\n"
+                .encode_utf16()
+                .count() as u64
+        );
+    }
+}
+
 fn write(vault: &Path, path: &str, source: impl AsRef<[u8]>) {
     let file = vault.join(path);
     fs::create_dir_all(file.parent().unwrap()).unwrap();

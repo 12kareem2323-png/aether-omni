@@ -7,6 +7,11 @@ struct WorkspaceSettings: View {
   @AppStorage("AetherNotes.colourfulTools") private var colours = true
   @Environment(\.accessibilityReduceMotion) private var systemCalm
   @AppStorage("AetherNotes.windowReflections") private var reflections = true
+  @AppStorage("AetherNotes.simpleSurfaces") private var simpleSurfaces = false
+  @AppStorage("AetherNotes.keepTopGlass") private var keepTopGlass = true
+  @AppStorage("AetherNotes.adaptiveGlass") private var adaptiveGlass = true
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.colorSchemeContrast) private var contrast
   @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
   @AppStorage("AetherNotes.showRecents") private var recents = true
@@ -42,8 +47,22 @@ struct WorkspaceSettings: View {
         if systemCalm {
           Text("Reduce Motion is on in macOS.").font(.caption).foregroundStyle(.secondary)
         }
+        Toggle("Use lighter effects", isOn: $simpleSurfaces)
+          .help("Reduce blur on the large panels and keep the writing tools in glass.")
+        if simpleSurfaces {
+          Toggle("Keep glass on top bars", isOn: $keepTopGlass)
+            .help("Keep the top of the window translucent while using solid sidebars.")
+            .disabled(reduceTransparency || contrast == .increased)
+        } else {
+          Toggle("Limit glass in Low Power Mode", isOn: $adaptiveGlass)
+            .help("Keep glass at the top when your Mac is in Low Power Mode or gets very hot. Full glass returns automatically.")
+            .disabled(reduceTransparency || contrast == .increased)
+        }
         Toggle("Glass reflections as the window moves", isOn: $reflections)
-          .disabled(systemCalm || calm)
+          .disabled(systemCalm || calm || (simpleSurfaces && !keepTopGlass) || reduceTransparency || contrast == .increased)
+        if reduceTransparency || contrast == .increased {
+          Text("Glass is off while Reduce Transparency or Increase Contrast is on in macOS.").font(.caption)
+        }
       }
       Section("Navigation") {
         Toggle("Quick Class and task widgets", isOn: $widgets)

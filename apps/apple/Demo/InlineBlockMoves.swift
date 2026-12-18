@@ -60,16 +60,18 @@ private struct BlockMap {
   let source: String
   let revision: UInt64
   let rows: [PageBlockSummary]
+  let offsets: [Int]
   let starts: [Int: Int]
   let ends: [Int: Int]
 
-  init(source: String, revision: UInt64) {
+  init(source: String, revision: UInt64, page: PageSnapshot) {
     self.source = source
     self.revision = revision
-    let parsed = PageArrangement(source: source)
+    let parsed = PageArrangement.forEditor(source: source)
     model = parsed
     let summaries = parsed.summaries()
     rows = summaries
+    offsets = page.rows.map(\.id)
     starts = Dictionary(
       uniqueKeysWithValues: summaries.indices.map { (Int(summaries[$0].firstLineOffset), $0) })
     ends = Dictionary(
@@ -87,6 +89,12 @@ private struct ScrollLimits: Equatable {
   }
 }
 
+/// Only the auto-scroll timer needs the live y coordinate. Publishing it
+/// to the editor for every scroll event invalidates the entire page.
+private final class AutoScrollLimits {
+  var current: ScrollLimits?
+}
+
 struct InlineBlockMoves: ViewModifier {
   @ObservedObject var session: NotesSession
   let note: URL
@@ -95,26 +103,26 @@ struct InlineBlockMoves: ViewModifier {
   let drop: (BlockKind, Int) -> Void
   @Environment(\.undoManager) private var undo
   @State private var map: BlockMap?
-  @State private var indexTask: Task<Void, Never>?
-  @State private var requestedRevision: UInt64?
   @State private var applying = false
   @State private var applyTask: Task<Void, Never>?
   @State private var position = ScrollPosition(edge: .top)
-  @State private var limits: ScrollLimits?
+  @State private var limits = AutoScrollLimits()
   @State private var landing: (revision: UInt64, index: Int)?
 
   func body(content: Content) -> some View {
     let revision = session.textRevision
+    let page = session.pageSnapshot
     // A newly indexed page must redraw its gutter even when its row anchors did not move.
     let indexedPage = map
     content
       .scrollPosition($position)
       .onScrollGeometryChange(for: ScrollLimits.self, of: { ScrollLimits($0) }) { _, new in
-        limits = new
+        limits.current = new
       }
       .overlayPreferenceValue(NoteRowAnchors.self) { anchors in
-        if let map = indexedPage, map.revision == revision, !applying {
+        if let map = indexedPage, !applying {
           GeometryReader { geometry in
+            let current = map.revision == revision
             let frames = anchors.compactMapValues { anchor -> CGRect? in
               let rect = geometry[anchor]
               return rect.width > 0 ? rect : nil
@@ -123,31 +131,29 @@ struct InlineBlockMoves: ViewModifier {
               .onChange(of: NoteViewport.range(frames, height: geometry.size.height), initial: true) { _, range in
                 viewport.visible = range
               }
-            if map.rows.count > 1 {
+            if map.rows.count > 1, current || map.offsets.count == page.rows.count {
+              // Keep the dots steady while typing shifts the UTF-16 offsets.
+              // Only the new map may handle gestures or accessibility actions.
+              let grips = current ? frames : page.framesBeforeEdit(frames, priorOffsets: map.offsets)
               PageMoveGutter(
-                map: map, frames: frames, size: geometry.size, appearance: $appearance, scroll: scroll,
+                map: map, frames: grips, size: geometry.size, appearance: $appearance, scroll: scroll,
                 move: { from, to in apply(map, from: from, to: to) }
-              ).id(revision)
+              ).id(map.revision).allowsHitTesting(current).accessibilityHidden(!current)
             }
-            InsertGuide(drag: session.insertDrag, frame: geometry.frame(in: .global), rows: frames,
-                        groups: map.rows, scroll: scroll) { kind, offset in
-              guard session.note == note && session.textRevision == revision else { return }
-              drop(kind, offset)
+            if current {
+              InsertGuide(drag: session.insertDrag, frame: geometry.frame(in: .global), rows: frames,
+                          groups: map.rows, scroll: scroll) { kind, offset in
+                guard session.note == note && session.textRevision == revision else { return }
+                drop(kind, offset)
+              }
             }
           }
           .clipped()
         }
       }
-      .onReceive(session.$textRevision) { revision in
-        guard requestedRevision != revision else { return }
-        requestedRevision = revision
-        indexTask?.cancel()
-        indexTask = Task { await refreshMap(revision) }
-      }
+      .task(id: revision) { await refreshMap(revision) }
       .onDisappear {
         session.insertDrag.cancel()
-        indexTask?.cancel()
-        requestedRevision = nil
         applyTask?.cancel()
       }
   }
@@ -155,16 +161,16 @@ struct InlineBlockMoves: ViewModifier {
   @MainActor
   private func refreshMap(_ revision: UInt64) async {
     guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
-    appearance = .idle
+    if appearance != .idle { appearance = .idle }
     let destination = landing.flatMap { $0.revision == revision ? $0.index : nil }
-    landing = nil
+    if landing != nil { landing = nil }
     if map != nil, destination == nil {
-      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+      do { try await Task.sleep(for: .milliseconds(145)) } catch { return }
     }
     guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
-    let source = session.text
+    let source = session.text, page = session.pageSnapshot
     let updated = await Task.detached(priority: .userInitiated) {
-      BlockMap(source: source, revision: revision)
+      BlockMap(source: source, revision: revision, page: page)
     }.value
     guard !Task.isCancelled, session.note == note, session.textRevision == revision else { return }
     map = updated
@@ -177,7 +183,7 @@ struct InlineBlockMoves: ViewModifier {
   }
 
   private func scroll(_ distance: CGFloat) {
-    guard let limits else { return }
+    guard let limits = limits.current else { return }
     let next = min(max(limits.y + distance, 0), limits.maximum)
     if abs(next - limits.y) >= 1 { position.scrollTo(y: next) }
   }
@@ -259,7 +265,8 @@ private struct PageMoveGutter: View {
       return values.map { Boundary(slot: $0.key, y: $0.value) }.sorted { $0.slot < $1.slot }
     }
     let handles = grips
-    let edges = boundaries
+    // The insertion boundaries are used exclusively while carrying a block.
+    let edges = dragged == nil ? [] : boundaries
     let edge = pointer.flatMap { target($0, bounds, edges) }
     let insertion = edge.flatMap { edge -> Boundary? in
       guard let dragged, edge.slot != dragged, edge.slot != dragged + 1 else { return nil }
@@ -273,23 +280,37 @@ private struct PageMoveGutter: View {
     }
     let direction = edgeDirection(in: bounds)
     return ZStack(alignment: .topLeading) {
-      ForEach(handles) { grip in
-        GripDots()
-          .scaleEffect(!reduceMotion && hover == grip.id ? 1.18 : 1)
-          .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: hover == grip.id)
-          .foregroundStyle(
-            hover == grip.id || dragged == grip.id
-              ? Color.accentColor : Color.secondary.opacity(0.58)
-          )
-          .frame(width: width, height: grip.hit.height)
-          .position(x: grip.hit.midX, y: grip.hit.midY)
-          .accessibilityElement()
-          .accessibilityLabel("Move \(map.rows[grip.id].kind.label.lowercased())")
-          .accessibilityHint(map.rows[grip.id].displayTitle)
-          .accessibilityActions {
-            if grip.id > 0 { Button("Move up") { move(grip.id, grip.id - 1) } }
-            if grip.id + 1 < map.rows.count { Button("Move down") { move(grip.id, grip.id + 2) } }
+      // One vector path for the idle handles. Only the hovered grip needs
+      // its own animation. VoiceOver retains an action for every block.
+      let highlighted = dragged ?? hover
+      Path { path in
+        for grip in handles where grip.id != highlighted {
+          path.addPath(GripDots.glyph, transform: .init(translationX: grip.hit.midX - 3.5, y: grip.hit.midY - 5.75))
+        }
+      }
+      .fill(Color.secondary.opacity(0.58))
+      .accessibilityChildren {
+        ZStack(alignment: .topLeading) {
+          ForEach(handles) { grip in
+            Color.clear.frame(width: width, height: grip.hit.height)
+              .position(x: grip.hit.midX, y: grip.hit.midY)
+              .accessibilityElement()
+              .accessibilityLabel("Move \(map.rows[grip.id].kind.label.lowercased())")
+              .accessibilityHint(map.rows[grip.id].displayTitle)
+              .accessibilityActions {
+                if grip.id > 0 { Button("Move up") { move(grip.id, grip.id - 1) } }
+                if grip.id + 1 < map.rows.count { Button("Move down") { move(grip.id, grip.id + 2) } }
+              }
           }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+      }
+      if let highlighted, let grip = handles.first(where: { $0.id == highlighted }) {
+        GripDots().foregroundStyle(Color.accentColor)
+          .scaleEffect(reduceMotion ? 1 : 1.16)
+          .position(x: grip.hit.midX, y: grip.hit.midY)
+          .transition(reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.10)))
+          .allowsHitTesting(false).accessibilityHidden(true)
       }
       if let insertion {
         Capsule().fill(Color.accentColor).frame(width: column.width, height: 2)
@@ -308,7 +329,8 @@ private struct PageMoveGutter: View {
         .contentShape(Rectangle())
         .onContinuousHover(coordinateSpace: .named("inlinePage")) { phase in
           if case .active(let point) = phase {
-            hover = handles.first { $0.hit.contains(point) }?.id
+            let next = handles.first { $0.hit.contains(point) }?.id
+            if hover != next { hover = next }
           } else {
             hover = nil
           }
@@ -435,16 +457,13 @@ private struct DragCard: View {
 }
 
 private struct GripDots: View {
-  var body: some View {
-    Canvas { context, size in
-      for row in 0..<3 {
-        for column in 0..<2 {
-          let x = size.width / 2 + CGFloat(column) * 4.5 - 3.5
-          let y = size.height / 2 + CGFloat(row) * 4.5 - 5.75
-          context.fill(
-            Path(ellipseIn: CGRect(x: x, y: y, width: 2.5, height: 2.5)), with: .foreground)
-        }
+  static let glyph = Path { path in
+    for row in 0..<3 {
+      for column in 0..<2 {
+        path.addEllipse(in: CGRect(x: CGFloat(column) * 4.5, y: CGFloat(row) * 4.5, width: 2.5, height: 2.5))
       }
     }
   }
+
+  var body: some View { Self.glyph.fill(.foreground).frame(width: 7, height: 11.5) }
 }

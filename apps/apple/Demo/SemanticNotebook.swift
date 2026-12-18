@@ -224,15 +224,24 @@ actor SemanticNotebook {
   func matches(passages: [String], current: URL, pages: [NoteFile], excluding: Set<URL> = [],
                classes: [ClassPassage] = [], privateQuery: Bool = false,
                includeWriting: Bool = true, includeClasses: Bool = true) async throws -> [IdeaMatch] {
-    let inputs = passages + classes.map(\.words)
-    guard !inputs.isEmpty, pages.contains(where: { $0.url != current && !excluding.contains($0.url) && (!$0.ideaPassages.isEmpty || !$0.classPassages.isEmpty) }) else { return [] }
     try Task.checkCancellation()
+    guard !passages.isEmpty || !classes.isEmpty, includeWriting || includeClasses else { return [] }
+    func selectedCount(_ page: NoteFile) -> Int {
+      (includeWriting ? page.ideaPassages.count : 0) + (includeClasses ? page.classPassages.count : 0)
+    }
+    // Don't load a model or compute a private query embedding if the chosen
+    // scope has no candidates. Only count work the search will actually do.
+    var candidates = 0
+    for page in pages where selectedCount(page) > 0 && page.url != current && !excluding.contains(page.url) {
+      candidates += selectedCount(page)
+      if pages.count < 256 || candidates >= 1_500 { break }
+    }
+    guard candidates > 0 else { return [] }
+    let inputs = passages + classes.map(\.words)
     // A repeat search can come entirely from the cache without loading a model.
     // Wait for real misses. A large collection with two new notes is a small job.
     var uncached = 0
-    let bulk = pages.count >= 256 && pages.reduce(0) {
-      $0 + $1.ideaPassages.count + $1.classPassages.count
-    } >= 1_500
+    let bulk = pages.count >= 256 && candidates >= 1_500
     let queries = try inputs.map { passage in
       try Task.checkCancellation()
       if privateQuery { return try embed(passage) }
@@ -243,8 +252,10 @@ actor SemanticNotebook {
       if i.isMultiple(of: 4) { await Task.yield() }
       try Task.checkCancellation()
       var best: IdeaMatch?
-      for (k, excerpt) in page.searchableIdeas.enumerated() {
-        guard k < page.ideaPassages.count ? includeWriting : includeClasses else { continue }
+      let start = includeWriting ? 0 : page.ideaPassages.count
+      for k in start..<(start + selectedCount(page)) {
+        let excerpt = k < page.ideaPassages.count ? page.ideaPassages[k]
+          : page.classPassages[k - page.ideaPassages.count].words
         try Task.checkCancellation()
         let vector = try cache.vector(for: excerpt) { words in
           uncached += 1

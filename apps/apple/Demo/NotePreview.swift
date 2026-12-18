@@ -87,8 +87,8 @@ struct NotePreview: View {
           guard address.scheme == "aether-note" else { return ["http", "https"].contains(address.scheme ?? "") ? .systemAction : .discarded }
           let items = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems ?? []
           let value = items.first(where: { $0.name == "target" })?.value ?? ""
-          guard let vault = session.vault, let url = WikiLinkIndex(vault: vault, notes: session.catalog.notes).resolve(value, from: current.url),
-                let found = session.catalog.notes.first(where: { $0.url == url }) else {
+          guard let url = session.wikiIndex?.resolve(value, from: current.url),
+                let found = session.indexedNote(url) else {
             linkMessage = "This link doesn’t resolve to a unique note in the vault."
             return .handled
           }

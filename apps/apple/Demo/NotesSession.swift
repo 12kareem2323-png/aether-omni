@@ -1,6 +1,40 @@
 import AppKit
 import Combine
+import Observation
 import SwiftUI
+
+/// Text changes belong to the open page. Publishing them to every observer
+/// of NotesSession forced the window, sidebar and note list to refresh for
+/// each letter. Observing one revision also covers byte-different strings
+/// that compare equal under Unicode normalisation.
+@MainActor @Observable private final class OpenDocument {
+  private(set) var revision: UInt64 = 0
+  var dirty = false
+  var editingLineOffset: Int?
+  var hasActiveParagraph = false
+  var activeEmphasis: Set<InlineStyle> = []
+  @ObservationIgnored private var content = ""
+  @ObservationIgnored private var cached: PageSnapshot?
+  var text: String {
+    get { _ = revision; return content }
+    set {
+      content = newValue
+      cached = nil
+      revision &+= 1
+    }
+  }
+  var snapshot: PageSnapshot {
+    _ = revision
+    if let cached { return cached }
+    let fresh = PageSnapshot(content)
+    cached = fresh
+    return fresh
+  }
+  func replacing(at offset: Int, original: String, with line: String) -> PageSnapshot? {
+    cached?.replacing(at: offset, original: original, with: line)
+  }
+  func cache(_ snapshot: PageSnapshot?) { cached = snapshot }
+}
 
 @MainActor
 final class NotesSession: ObservableObject {
@@ -14,32 +48,28 @@ final class NotesSession: ObservableObject {
 
   @Published private(set) var vault: URL?
   @Published private(set) var folder: URL?
-  // A save changes one record. Structural changes still rebuild all lookups.
-  private var updatingIndex: Int?
   @Published private(set) var catalog = VaultCatalog() {
     didSet {
       catalogRevision &+= 1
-      generatedLinkIndex = nil
-      if let i = updatingIndex, let prior = notesByURL[catalog.notes[i].url] {
-        let record = catalog.notes[i]
-        notesByURL[record.url] = record
-        taskCounts.done += record.tasks.done - prior.tasks.done
-        taskCounts.total += record.tasks.total - prior.tasks.total
-        return
-      }
-      notesByURL = Dictionary(catalog.notes.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
-      folderURLs = Set(catalog.folders.map(\.url))
-      taskCounts = catalog.notes.reduce(into: ChecklistProgress()) { $0.add($1.tasks) }
-      folderCounts = catalog.notes.reduce(into: [:]) { counts, item in
-        counts[item.url.deletingLastPathComponent().path, default: 0] += 1
-      }
+      filteredNotes = nil
+      cachedPins = nil
     }
   }
-  private var notesByURL: [URL: NoteFile] = [:]
+  private(set) var libraryIndex = LibraryIndex()
   private(set) var topicIndex = WritingTopicIndex()
+  let writingWorker = WritingContextWorker()
   @Published private(set) var isIndexing = false
-  func indexedNote(_ url: URL) -> NoteFile? { notesByURL[url] }
-  private var folderURLs: Set<URL> = []
+  func indexedNote(_ url: URL) -> NoteFile? {
+    libraryIndex.position(of: url).map { catalog.notes[$0] }
+  }
+
+  // New, deleted or rescanned pages can change both ranking and link resolution.
+  // An edit to a single paragraph keeps the path-based indexes intact.
+  private func invalidatePaths() {
+    clearRanker()
+    generatedLinkIndex = nil
+  }
+
   @Published private(set) var navigation = WorkspaceNavigation()
   @Published private var recentPaths: [String] = []
   @Published private(set) var homeNote: URL?
@@ -65,7 +95,7 @@ final class NotesSession: ObservableObject {
   private var recentsKey: String? { vault.map { "AetherNotes.recents." + $0.path } }
   var recentNotes: [NoteFile] {
     guard let vault else { return [] }
-    return recentPaths.compactMap { notesByURL[vault.appendingPathComponent($0)] }
+    return recentPaths.compactMap { indexedNote(vault.appendingPathComponent($0)) }
   }
 
   private func remember(_ url: URL) {
@@ -79,8 +109,8 @@ final class NotesSession: ObservableObject {
   func historyDestination(_ direction: Int) -> Int? {
     navigation.next(direction) { place in
       switch place {
-      case .library(let folder): return folder.map { folderURLs.contains($0) } ?? true
-      case .page(let url, _): return notesByURL[url] != nil
+      case .library(let folder): return folder.map { libraryIndex.rootPosition[$0] != nil } ?? true
+      case .page(let url, _): return indexedNote(url) != nil
       }
     }
   }
@@ -94,21 +124,35 @@ final class NotesSession: ObservableObject {
     case .page(let url, let scope):
       guard selectNote(url, edit: false) else { return }
       isEditing = false
-      folder = scope.flatMap { folderURLs.contains($0) ? $0 : nil }
+      folder = scope.flatMap { libraryIndex.rootPosition[$0] != nil ? $0 : nil }
     }
     search = ""
     navigation.select(destination)
   }
 
-  private(set) var taskCounts = ChecklistProgress()
-  private(set) var folderCounts: [String: Int] = [:]
+  var taskCounts: ChecklistProgress { libraryIndex.tasks }
+  var folderCounts: [String: Int] { libraryIndex.counts }
   private(set) var catalogRevision: UInt64 = 0
   enum Picker { case switcher, link, phrase }
   let insertDrag = InsertDrag()
   let pageCommands = PassthroughSubject<StudioCommand, Never>()
-  @Published var editingLineOffset: Int?
-  @Published var hasActiveParagraph = false
-  @Published var activeEmphasis: Set<InlineStyle> = []
+  // Focus changes belong to the paragraph and its Format inspector. Moving
+  // the caret must not invalidate every sidebar, tab and open sheet.
+  var editingLineOffset: Int? {
+    get { document.editingLineOffset }
+    set { document.editingLineOffset = newValue }
+  }
+  var hasActiveParagraph: Bool {
+    get { document.hasActiveParagraph }
+    set {
+      document.hasActiveParagraph = newValue
+      if !newValue { releaseLinkPause() }
+    }
+  }
+  var activeEmphasis: Set<InlineStyle> {
+    get { document.activeEmphasis }
+    set { document.activeEmphasis = newValue }
+  }
   @Published var inspectorOpen = UserDefaults.standard.bool(forKey: "AetherNotes.showInspector") {
     didSet { UserDefaults.standard.set(inspectorOpen, forKey: "AetherNotes.showInspector") }
   }
@@ -221,42 +265,70 @@ final class NotesSession: ObservableObject {
     page.url.pathComponents.dropFirst(vault?.pathComponents.count ?? 0).joined(separator: "/")
   }
 
+  // Keep title and path strings in Rust between keystrokes. Several
+  // overlapping searches can share construction of this immutable index.
+  private var pageRanker: Task<PageRanker?, Never>?
+  private func clearRanker() {
+    pageRanker?.cancel()
+    pageRanker = nil
+  }
+
   func matchPages(_ query: String, limit: UInt32) async -> [NoteFile] {
-    guard let vault else { return [] }
+    guard let vault, limit > 0 else { return [] }
     let notes = catalog.notes
     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       return Array(notes.prefix(Int(limit)))
     }
-    return await Task.detached(priority: .userInitiated) {
-      let depth = vault.pathComponents.count
-      let candidates = notes.map {
-        PageCandidate(
-          title: $0.title,
-          relativePath: $0.url.pathComponents.dropFirst(depth).joined(separator: "/"))
+    let revision = catalogRevision
+    if pageRanker == nil {
+      pageRanker = Task.detached(priority: .userInitiated) {
+        let depth = vault.pathComponents.count
+        var candidates: [PageCandidate] = []
+        candidates.reserveCapacity(notes.count)
+        for page in notes {
+          guard !Task.isCancelled else { return nil }
+          candidates.append(PageCandidate(
+            title: page.title,
+            relativePath: page.url.pathComponents.dropFirst(depth).joined(separator: "/")))
+        }
+        return Task.isCancelled ? nil : PageRanker(pages: candidates)
       }
-      return rankVaultPages(query: query, pages: candidates, limit: limit).map { notes[Int($0)] }
-    }.value
+    }
+    guard let ranker = await pageRanker?.value, !Task.isCancelled,
+          revision == catalogRevision, self.vault == vault else { return [] }
+    let worker = Task.detached(priority: .userInitiated) { () -> [UInt32] in
+      guard !Task.isCancelled else { return [] }
+      return ranker.matches(query: query, limit: limit)
+    }
+    return await withTaskCancellationHandler {
+      let results = await worker.value
+      guard !Task.isCancelled, self.vault == vault, catalogRevision == revision else { return [] }
+      return results.map { notes[Int($0)] }
+    } onCancel: { worker.cancel() }
   }
-  @Published private(set) var note: URL?
-  @Published private(set) var pins: Set<String> = []
-  @Published private(set) var textRevision: UInt64 = 0
-  private var renderedPage: PageSnapshot?
-  var pageSnapshot: PageSnapshot {
-    if let renderedPage { return renderedPage }
-    let current = PageSnapshot(text)
-    renderedPage = current
-    return current
+  @Published private(set) var note: URL? {
+    didSet { if oldValue != note { releaseLinkPause() } }
   }
-
-  @Published private(set) var text = "" {
-    didSet {
-      renderedPage = nil
+  @Published private(set) var pins: Set<String> = [] {
+    didSet { cachedPins = nil }
+  }
+  private let document = OpenDocument()
+  var textRevision: UInt64 { document.revision }
+  var pageSnapshot: PageSnapshot { document.snapshot }
+  private(set) var text: String {
+    get { document.text }
+    set {
+      document.text = newValue
       if recapRequest != nil { recapRequest = nil }
-      textRevision &+= 1
     }
   }
-  @Published private(set) var isDirty = false
-  @Published var isEditing = false
+  private(set) var isDirty: Bool {
+    get { document.dirty }
+    set { document.dirty = newValue }
+  }
+  @Published var isEditing = false {
+    didSet { if !isEditing { releaseLinkPause() } }
+  }
   @Published private(set) var writingFocus = false
 
   func toggleWritingFocus() {
@@ -273,9 +345,10 @@ final class NotesSession: ObservableObject {
   private func forgetArrangementUndo() { pageEdits.reset() }
 
   @discardableResult
-  func applyArrangement(note: URL, expected: String, replacement: String, undo: UndoManager?, actionName: String = "Arrange Blocks") -> Bool {
+  func applyArrangement(note: URL, expected: String, replacement: String, undo: UndoManager?,
+                        actionName: String = "Arrange Blocks", edit: PageEdits.Edit? = nil) -> Bool {
     guard self.note == note, text.utf8.elementsEqual(expected.utf8) else { return false }
-    changeStructure(replacement, undo: undo, action: actionName, caret: false)
+    changeStructure(replacement, undo: undo, action: actionName, caret: false, edit: edit)
     arrangementRevision &+= 1
     return true
   }
@@ -285,7 +358,14 @@ final class NotesSession: ObservableObject {
   func changeStructure(_ updated: String, undo: UndoManager?, action: String, caret: Bool = true, edit: PageEdits.Edit? = nil) {
     guard let note, !text.utf8.elementsEqual(updated.utf8) else { return }
     pageEdits.connect(undo)
-    pageEdits.record(edit ?? .init(before: text, after: updated), page: note, session: self, action: action, caret: caret)
+    // Editing across CR + LF, a combining mark or an emoji sequence can
+    // change a grapheme boundary. In that case expand the undo delta safely.
+    let local = edit.flatMap { candidate -> PageEdits.Edit? in
+      guard Range(candidate.removed, in: text) != nil,
+            Range(candidate.inserted, in: updated) != nil else { return nil }
+      return candidate
+    }
+    pageEdits.record(local ?? .init(before: text, after: updated), page: note, session: self, action: action, caret: caret)
     updateText(updated)
   }
 
@@ -319,7 +399,7 @@ final class NotesSession: ObservableObject {
   /// reused text view must never overwrite a newer paragraph or a new note.
   @discardableResult
   func changeParagraph(in page: URL, at offset: Int, original: String, with line: String,
-                       undo: UndoManager?, action: String) -> Bool {
+                       undo: UndoManager?, action: String, caret: Bool = true) -> Bool {
     guard page == note, offset >= 0, offset <= text.utf16.count,
           let range = Range(NSRange(location: offset, length: original.utf16.count), in: text),
           text[range].utf8.elementsEqual(original.utf8),
@@ -330,9 +410,14 @@ final class NotesSession: ObservableObject {
     var replacement = text
     replacement.replaceSubrange(range, with: line)
     let delta = PageEdits.Edit(before: original, after: line, offset: offset)
-    let prepared = renderedPage?.replacing(at: offset, original: original, with: line)
-    changeStructure(replacement, undo: undo, action: action, edit: delta)
-    renderedPage = prepared
+    let prepared = document.replacing(at: offset, original: original, with: line)
+    let needsCheck = checkRemovedLinks
+    changeStructure(replacement, undo: undo, action: action, caret: caret, edit: delta)
+    document.cache(prepared)
+    // A single plain paragraph edit cannot change a generated card on a
+    // different line. A fence or front matter edit never takes this path.
+    // Preserve a pending check if an earlier edit in this save removed one.
+    if prepared != nil, original.first != ">" { checkRemovedLinks = needsCheck }
     return true
   }
 
@@ -352,12 +437,21 @@ final class NotesSession: ObservableObject {
       semanticNotebook = semanticSuggestions ? vault.map { SemanticNotebook(vault: $0, resources: modelResources) } : nil
     }
   }
+  // Wiki links depend on filenames. A save at the same URL does not
+  // invalidate the topology, even when its visible title changes.
   private var generatedLinkIndex: WikiLinkIndex?
+  var wikiIndex: WikiLinkIndex? { vault.map { links(in: $0) } }
+
+  private func links(in vault: URL) -> WikiLinkIndex {
+    if let generatedLinkIndex { return generatedLinkIndex }
+    let fresh = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    generatedLinkIndex = fresh
+    return fresh
+  }
   var inspectMapLink: URL?
   func pageForReference(_ block: MarkdownBlock, from page: URL) -> NoteFile? {
     guard let vault, let markup = block.generatedReference else { return nil }
-    if generatedLinkIndex == nil { generatedLinkIndex = WikiLinkIndex(vault: vault, notes: catalog.notes) }
-    guard let url = generatedLinkIndex?.resolveGenerated(markup, from: page), url != page else { return nil }
+    guard let url = links(in: vault).resolveGenerated(markup, from: page), url != page else { return nil }
     return indexedNote(url)
   }
 
@@ -433,6 +527,38 @@ final class NotesSession: ObservableObject {
   }
   private var linkJobs: [URL: Task<Void, Never>] = [:]
   private var linkRevisions: [URL: UUID] = [:]
+  /// Only the front page can own an insertion point. Matching may run while
+  /// typing, but its results must not change the layout or the undo stack.
+  @Published private(set) var waitingConnectionTitles: [String] = []
+  private var linkPause: (page: URL, revision: UUID, end: AsyncStream<Void>.Continuation)?
+
+  private func releaseLinkPause() {
+    guard let pause = linkPause else { return }
+    linkPause = nil
+    if !waitingConnectionTitles.isEmpty { waitingConnectionTitles = [] }
+    pause.end.finish()
+  }
+
+  private func cancelComparison(for page: URL) {
+    linkJobs.removeValue(forKey: page)?.cancel()
+    linkRevisions.removeValue(forKey: page)
+    if linkPause?.page == page { releaseLinkPause() }
+  }
+
+  /// Suspend until the paragraph ends or the page changes. Cancellation and
+  /// the revision check prevent an old comparison from waking a newer one.
+  private func waitForWriting(page: URL, revision: UUID, titles: [String]) async throws {
+    try Task.checkCancellation()
+    guard note == page, linkRevisions[page] == revision else { throw CancellationError() }
+    let (signal, end) = AsyncStream<Void>.makeStream()
+    linkPause = (page, revision, end)
+    waitingConnectionTitles = titles
+    defer { if linkPause?.revision == revision { releaseLinkPause() } }
+    var events = signal.makeAsyncIterator()
+    _ = await events.next()
+    try Task.checkCancellation()
+  }
+
   private var waitingForLinks: [URL: PendingNoteLinks.Receipt] = [:]
   private var readingForLinks: Task<Void, Never>?
 
@@ -445,6 +571,7 @@ final class NotesSession: ObservableObject {
     linkJobs.values.forEach { $0.cancel() }
     linkJobs.removeAll()
     linkRevisions.removeAll()
+    releaseLinkPause()
     linkStatus = ""
   }
 
@@ -503,8 +630,7 @@ final class NotesSession: ObservableObject {
   func dismissConnection(_ url: URL, for note: URL) {
     waitingForLinks[note] = nil
     pendingLinks.remove(note)
-    linkJobs.removeValue(forKey: note)?.cancel()
-    linkRevisions.removeValue(forKey: note)
+    cancelComparison(for: note)
     let muted = dismissedLinks(for: note).union([url])
     UserDefaults.standard.set(muted.map(\.path).sorted(), forKey: excludedLinkKey(note))
     linkStatus = "Suggestion hidden"
@@ -543,7 +669,7 @@ final class NotesSession: ObservableObject {
       return (ClassPassage.recent(note: page, startingWith: sessionID), original, bytes)
     }.value
     guard self.vault == vault, let (samples, source, bytes) = pair,
-          let i = catalog.notes.firstIndex(where: { $0.url == page }),
+          let i = libraryIndex.position(of: page),
           catalog.notes[i].catalogStamp == stamp, CatalogFileStamp(page) == stamp else { return }
     var record = catalog.notes[i]
     record.classPassages = samples
@@ -567,12 +693,14 @@ final class NotesSession: ObservableObject {
       return
     }
     waitingForLinks[note] = nil
-    linkJobs.removeValue(forKey: note)?.cancel()
-    linkRevisions[note] = nil
+    cancelComparison(for: note)
     var receipt = resuming
     if manual {
       pendingLinks.remove(note)
-    } else if receipt == nil, let page = indexedNote(note) {
+    } else if receipt == nil, var page = indexedNote(note) {
+      // The preview may still describe the previous save. Bind the receipt
+      // to the current file identity and bytes while its new preview is built.
+      page.catalogStamp = CatalogFileStamp(note)
       receipt = pendingLinks.save(page, in: vault, bytes: baseline, afterClass: afterClass)
     }
     if let receipt, linkJobs.count >= 3 {
@@ -580,7 +708,7 @@ final class NotesSession: ObservableObject {
       return
     }
     let revision = UUID()
-    let records = catalog.notes, topics = topicIndex, notebook = semanticNotebook
+    let records = catalog.notes, topics = topicIndex, notebook = semanticNotebook, knownLinks = generatedLinkIndex
     let classes = indexedNote(note)?.classPassages ?? []
     let topic = indexedNote(note)?.title ?? ""
     let excluded = dismissedLinks(for: note)
@@ -599,7 +727,7 @@ final class NotesSession: ObservableObject {
         if !manual && !afterClass { try await Task.sleep(for: .seconds(3)) }
         try Task.checkCancellation()
         let job = Task.detached(priority: .utility) { () throws -> [ContextLinkChoice] in
-          let index = WikiLinkIndex(vault: vault, notes: records)
+          let index = knownLinks ?? WikiLinkIndex(vault: vault, notes: records)
           let blocks = MarkdownBlock.parse(source)
           let room = 3 - blocks.lazy.compactMap(\.generatedReference).prefix(3).count
           guard manual || room > 0 else { return [] }
@@ -648,19 +776,19 @@ final class NotesSession: ObservableObject {
           if manual && self.note == note { linkStatus = "No new strong match. Review suggestions in the mind map." }
           return
         }
-        // The native block editor can append a link without moving a
-        // student's active paragraph. In the raw editor, defer the change.
-        let mayAppend = MarkdownBlock.parse(source).last?.isCode == false
+        // Explicit requests from the map can still append below a live
+        // paragraph. Only a completed page edit unlocks automatic writes.
+        let mayAppend = manual && MarkdownBlock.parse(source).last?.isCode == false
         while self.vault == vault && self.note == note && !isDirty && base == baseline &&
-          (isEditing || (!mayAppend && hasActiveParagraph && (editingLineOffset ?? Int.max) > first.passage.id)) {
+          (isEditing || (hasActiveParagraph && (!manual || (!mayAppend && (editingLineOffset ?? Int.max) > first.passage.id)))) {
           if manual { linkStatus = "Finish editing the paragraph to place the link." }
-          try await Task.sleep(for: .milliseconds(600))
+          try await waitForWriting(page: note, revision: revision, titles: picks.map { $0.target.title })
         }
         try Task.checkCancellation()
         guard self.vault == vault, linkRevisions[note] == revision, manual || automaticLinks,
               self.note != note || (!isDirty && text.utf8.elementsEqual(source.utf8) && base == baseline),
               indexedNote(note) != nil else { return }
-        let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+        let index = links(in: vault)
         let muted = dismissedLinks(for: note)
         let choices = picks.filter { item in
           let url = item.target.url
@@ -697,22 +825,24 @@ final class NotesSession: ObservableObject {
 
   private func replaceRecord(at index: Int, with record: NoteFile) {
     precondition(catalog.notes[index].url == record.url)
-    updatingIndex = index
-    defer { updatingIndex = nil }
+    let prior = catalog.notes[index]
+    if !prior.title.utf8.elementsEqual(record.title.utf8) { clearRanker() }
+    libraryIndex.update(from: prior, to: record)
     catalog.notes[index] = record
   }
 
   private let descriptions = SavedPageDescriptions()
 
   private func updateCatalogueEntry(_ note: URL) {
-    // Large pages are outside the automatic-link size limit. Avoid scanning
-    // the whole page on the main thread after every autosave.
+    // The comparison limit is unrelated to how much Markdown fits in a
+    // frame. Apply small checklist edits immediately, and compute previews,
+    // passages, links and task counts for longer notes on the serial worker.
     guard let vault, let stamp = CatalogFileStamp(note) else { return }
-    if stamp.size < 180_000 {
+    if stamp.size <= 4096 {
       applyDescription(NoteFiles.describe(note, modified: .now))
       return
     }
-    Task { [weak self, descriptions] in
+    Task(priority: .utility) { [weak self, descriptions] in
       guard let record = await descriptions.read(note, vault: vault, expected: stamp),
             let self, self.vault == vault, CatalogFileStamp(note) == stamp else { return }
       self.applyDescription(record)
@@ -720,44 +850,56 @@ final class NotesSession: ObservableObject {
   }
 
   private func applyDescription(_ record: NoteFile) {
-    guard let index = catalog.notes.firstIndex(where: { $0.url == record.url }) else { return }
+    guard let index = libraryIndex.position(of: record.url) else { return }
     var updated = record
     updated.classPassages = catalog.notes[index].classPassages
     replaceRecord(at: index, with: updated)
     topicIndex.update(updated)
   }
 
-  private func rememberRemovedLinks(before: String, after: String, note: URL, vault: URL) {
-    guard before.contains(MarkdownBlock.referenceMarker) || before.contains(MarkdownBlock.semanticMarker) else { return }
-    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
-    func references(_ source: String) -> Set<URL> {
-      Set(MarkdownBlock.parse(source).compactMap(\.generatedReference).compactMap { index.resolveGenerated($0, from: note) })
+  private func rememberRemovedLinks(before: String, note: URL, vault: URL) {
+    guard checkRemovedLinks,
+          before.contains(MarkdownBlock.referenceMarker) || before.contains(MarkdownBlock.semanticMarker) else { return }
+    let old = Set(MarkdownBlock.parse(before).compactMap(\.generatedReference))
+    let current = Set(pageSnapshot.rows.compactMap(\.generatedReference))
+    guard !old.isSubset(of: current) else { return }
+    let index = links(in: vault)
+    func references(_ markup: Set<String>) -> Set<URL> {
+      Set(markup.compactMap { index.resolveGenerated($0, from: note) })
     }
-    let removed = references(before).subtracting(references(after))
+    let removed = references(old).subtracting(references(current))
     guard !removed.isEmpty else { return }
     let key = excludedLinkKey(note)
     UserDefaults.standard.set(dismissedLinks(for: note).union(removed).map(\.path).sorted(), forKey: key)
   }
 
   private var base = Data()
-  private var savedText = ""
+  private var checkRemovedLinks = false
+  private var savedText = "" { didSet { checkRemovedLinks = false } }
   private var delayedSave: Task<Void, Never>?
   private var generation = UUID()
+  private var catalogueScan: Task<Void, Never>?
 
+  private var filteredNotes: (folder: URL?, search: String, pages: [NoteFile])?
   var visibleNotes: [NoteFile] {
     if folder == nil && search.isEmpty { return catalog.notes }
-    return catalog.notes.filter { record in
-      let inside = folder.map { record.url.path.hasPrefix($0.path + "/") } ?? true
+    let folder = self.folder, search = self.search
+    if let cached = filteredNotes, cached.folder == folder, cached.search == search { return cached.pages }
+    let prefix = folder.map { $0.path + "/" }
+    let pages = catalog.notes.filter { record in
+      let inside = prefix.map { record.url.path.hasPrefix($0) } ?? true
       return inside
         && (search.isEmpty || record.title.localizedCaseInsensitiveContains(search)
           || record.summary.localizedCaseInsensitiveContains(search)
           || record.url.lastPathComponent.localizedCaseInsensitiveContains(search))
     }
+    filteredNotes = (folder, search, pages)
+    return pages
   }
 
   var title: String {
     guard let note else { return "" }
-    return notesByURL[note]?.title
+    return indexedNote(note)?.title
       ?? note.deletingPathExtension().lastPathComponent
   }
 
@@ -835,6 +977,8 @@ final class NotesSession: ObservableObject {
     folder = nil
     anchor = nil
     search = ""
+    invalidatePaths()
+    libraryIndex = LibraryIndex()
     catalog = VaultCatalog()
     topicIndex = WritingTopicIndex()
     clearSelection()
@@ -847,19 +991,31 @@ final class NotesSession: ObservableObject {
     guard let vault else { return }
     if refreshSearch { vaultSearch.refresh() }
     let id = UUID()
+    catalogueScan?.cancel()
     generation = id
     isIndexing = true
-    let previous = notesByURL
+    let previous = catalog.notes
     let revision = catalogRevision
     let priorSelection = (note, folder, text, search)
-    Task {
-      defer { if id == generation { isIndexing = false } }
+    catalogueScan = Task {
+      defer { if id == generation { isIndexing = false; catalogueScan = nil } }
       do {
-        let (records, topics) = try await Task.detached(priority: .userInitiated) {
-          let records = try NoteFiles.catalog(vault, previous: previous)
-          return (records, WritingTopicIndex(records.notes))
-        }.value
-        guard id == generation else { return }
+        try Task.checkCancellation()
+        let worker = Task.detached(priority: .userInitiated) {
+          try Task.checkCancellation()
+          let old = Dictionary(previous.lazy.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+          let records = try NoteFiles.catalog(vault, previous: old)
+          try Task.checkCancellation()
+          let topics = WritingTopicIndex(records.notes)
+          try Task.checkCancellation()
+          let links = WikiLinkIndex(vault: vault, notes: records.notes)
+          try Task.checkCancellation()
+          return (records, topics, links, LibraryIndex(records, root: vault))
+        }
+        let (records, topics, preparedLinks, index) = try await withTaskCancellationHandler {
+          try await worker.value
+        } onCancel: { worker.cancel() }
+        guard !Task.isCancelled, id == generation else { return }
         // Import and directory indexing suspend separately. The writer may
         // have changed their text or navigated during either operation.
         let stillHere = !isDirty && (note, folder, text, search) == priorSelection
@@ -870,7 +1026,10 @@ final class NotesSession: ObservableObject {
           return
         }
         topicIndex = topics
+        clearRanker()
+        libraryIndex = index
         catalog = records
+        generatedLinkIndex = preparedLinks
         recoverLinks(in: vault, generation: id)
         if stillHere, let url, let found = records.notes.first(where: { $0.url.path == url.path })?.url {
           openNote(found, edit: edit)
@@ -922,27 +1081,44 @@ final class NotesSession: ObservableObject {
   }
 
   var libraryFolders: [NoteFolder] {
-    let context = folder ?? vault
-    return catalog.folders.filter { $0.url.deletingLastPathComponent().path == context?.path }
+    guard let context = folder ?? vault else { return [] }
+    return libraryIndex.folders[context.path] ?? []
   }
 
   var libraryNotes: [NoteFile] {
-    let matches = visibleNotes
-    guard let folder, search.isEmpty else { return matches }
-    return matches.filter { $0.url.deletingLastPathComponent().path == folder.path }
+    guard let folder, search.isEmpty else { return visibleNotes }
+    return (libraryIndex.pages[folder.path] ?? []).compactMap { indexedNote($0) }
   }
 
-  var pinnedNotes: [NoteFile] { pins.isEmpty ? [] : catalog.notes.filter { pins.contains($0.url.path) } }
+  private var cachedPins: [NoteFile]?
+  var pinnedNotes: [NoteFile] {
+    guard !pins.isEmpty else { return [] }
+    if let cachedPins { return cachedPins }
+    let pages = pins.compactMap { libraryIndex.position(of: URL(fileURLWithPath: $0, isDirectory: false)) }
+      .sorted().map { catalog.notes[$0] }
+    cachedPins = pages
+    return pages
+  }
 
   func togglePin(_ url: URL) {
-    guard let vault, notesByURL[url] != nil else { return }
+    guard let vault, indexedNote(url) != nil else { return }
     if !pins.insert(url.path).inserted { pins.remove(url.path) }
     UserDefaults.standard.set(pins.sorted(), forKey: Self.pinKey(vault))
   }
 
   private static func pinKey(_ root: URL) -> String { "AetherNotes.pins." + root.path }
 
-  func openNote(_ url: URL, edit: Bool = false) {
+  private func indexedLocation(_ url: URL) -> URL {
+    // File pickers can give a different spelling of a vault path (for
+    // example /var versus /private/var). Resolve only validated descendants,
+    // never an untrusted symlink. Keep one tab and index key for that page.
+    guard indexedNote(url) == nil, let vault,
+          (try? NoteFiles.validate(url, in: vault)) != nil else { return url }
+    return indexedNote(NoteFiles.canonical(url))?.url ?? url
+  }
+
+  func openNote(_ requested: URL, edit: Bool = false) {
+    let url = indexedLocation(requested)
     if selectNote(url, edit: edit) { navigation.visit(.page(url, folder: folder)) }
   }
 
@@ -1048,7 +1224,7 @@ final class NotesSession: ObservableObject {
 
   var backlinks: [NoteFile] {
     guard let vault, let note else { return [] }
-    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    let index = links(in: vault)
     return catalog.notes.filter { candidate in
       candidate.url != note
         && candidate.wikiLinks.contains { index.resolve($0.target, from: candidate.url) == note }
@@ -1057,7 +1233,7 @@ final class NotesSession: ObservableObject {
 
   func follow(_ target: String, anchor destination: String?) {
     guard let vault, let note else { return }
-    let index = WikiLinkIndex(vault: vault, notes: catalog.notes)
+    let index = links(in: vault)
     guard let url = index.resolve(target, from: note) else {
       error =
         "Aether could not find a unique note for “" + target
@@ -1068,7 +1244,8 @@ final class NotesSession: ObservableObject {
     if self.note == url { anchor = destination }
   }
 
-  func openLinkedPage(_ url: URL) {
+  func openLinkedPage(_ requested: URL) {
+    let url = indexedLocation(requested)
     guard selectNote(url, edit: false) else { return }
     search = ""
     if let folder, !url.path.hasPrefix(folder.path + "/") { self.folder = nil }
@@ -1077,12 +1254,9 @@ final class NotesSession: ObservableObject {
   }
 
   func replace(_ block: MarkdownBlock, with value: String) {
-    let current = text as NSString
-    guard NSMaxRange(block.range) <= current.length,
-      current.substring(with: block.range) == block.source
-    else { return }
-    changeStructure(current.replacingCharacters(in: block.range, with: value), undo: nil,
-                    action: WritingLine(block.source).isTask ? "Toggle Task" : "Edit Block", caret: false)
+    guard let note else { return }
+    changeParagraph(in: note, at: block.id, original: block.source, with: value,
+                    undo: nil, action: WritingLine(block.source).isTask ? "Toggle Task" : "Edit Block", caret: false)
   }
 
   func changeText(_ newValue: String) {
@@ -1092,17 +1266,18 @@ final class NotesSession: ObservableObject {
   }
 
   private func updateText(_ newValue: String) {
+    checkRemovedLinks = true
     text = newValue
     if let note {
-      linkJobs.removeValue(forKey: note)?.cancel()
-      linkRevisions.removeValue(forKey: note)
+      cancelComparison(for: note)
       if !linkStatus.isEmpty { linkStatus = "" }
       LectureCapture.shared.noteChanged(NoteFiles.body(newValue), for: note)
     }
-    isDirty = !newValue.utf8.elementsEqual(savedText.utf8)
+    let changed = !newValue.utf8.elementsEqual(savedText.utf8)
+    if isDirty != changed { isDirty = changed }
     delayedSave?.cancel()
     if !isDirty {
-      error = nil
+      if error != nil { error = nil }
       return
     }
     delayedSave = Task { [weak self] in
@@ -1118,11 +1293,11 @@ final class NotesSession: ObservableObject {
     do {
       base = try NoteFiles.save(note, in: vault, text: text, expected: base)
       vaultSearch.update(note)
-      rememberRemovedLinks(before: savedText, after: text, note: note, vault: vault)
+      rememberRemovedLinks(before: savedText, note: note, vault: vault)
       savedText = text
-      externalRevision = nil
+      if externalRevision != nil { externalRevision = nil }
       isDirty = false
-      error = nil
+      if error != nil { error = nil }
       updateCatalogueEntry(note)
       connectTopics()
       return true
@@ -1135,6 +1310,15 @@ final class NotesSession: ObservableObject {
   /// Make the page available immediately. A full scan must not hold up the first keystroke.
   private func indexNewPage(_ url: URL) {
     let page = NoteFiles.describe(url, modified: .now)
+    clearRanker()
+    if let old = libraryIndex.position(of: page.url) {
+      // A provider may already have added this URL before a restore completed.
+      libraryIndex.remove(catalog.notes[old])
+      catalog.notes.remove(at: old)
+    } else {
+      generatedLinkIndex?.insert(page.url)
+    }
+    libraryIndex.prepend(page)
     catalog.notes.insert(page, at: 0)
     vaultSearch.update(url)
     topicIndex.update(page)
@@ -1197,8 +1381,7 @@ final class NotesSession: ObservableObject {
       covers.move(url, to: VaultBin.file(receipt, in: vault))
       pendingLinks.remove(url)
       waitingForLinks[url] = nil
-      linkJobs.removeValue(forKey: url)?.cancel()
-      linkRevisions.removeValue(forKey: url)
+      cancelComparison(for: url)
       if receipt.starred { togglePin(url) }
       if homeNote == url { setHome(nil) }
       if previewNote?.url == url { previewNote = nil }
@@ -1212,7 +1395,12 @@ final class NotesSession: ObservableObject {
       recentPaths.removeAll { $0 == receipt.originalPath }
       if let recentsKey { UserDefaults.standard.set(recentPaths, forKey: recentsKey) }
       topicIndex.remove(url)
-      catalog.notes.removeAll { $0.url == url }
+      if let index = libraryIndex.position(of: url) {
+        clearRanker()
+        generatedLinkIndex?.remove(page.url)
+        libraryIndex.remove(page)
+        catalog.notes.remove(at: index)
+      }
       vaultSearch.update(url)
       if isIndexing { reload() }
       undoDeletion = receipt

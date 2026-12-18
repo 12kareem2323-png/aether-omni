@@ -11,6 +11,7 @@ struct WritingDesk: View {
   @Environment(\.undoManager) private var history
   @State private var compactTools = false
   @Environment(\.notebookReduceMotion) private var reduceMotion
+  @Environment(\.simpleNotebookSurfaces) private var simple
   @Environment(\.colorScheme) private var scheme
 
   init(session: NotesSession, note: URL) {
@@ -22,11 +23,24 @@ struct WritingDesk: View {
     _wide = AppStorage(wrappedValue: false, prefix + ".wide")
   }
 
+  // Only animate the incoming panel. Interpolating the width of the
+  // document too forces every visible text view to rewrap every frame.
+  private var panelTransition: AnyTransition {
+    guard !reduceMotion && !simple else { return .identity }
+    return .asymmetric(
+      insertion: .opacity.combined(with: .offset(x: 13)).animation(.easeOut(duration: 0.18)),
+      removal: .opacity.animation(.easeOut(duration: 0.12)))
+  }
+
   var body: some View {
-    GeometryReader { available in
-      let radius = session.vaultStyle.look.radius
+    // Keep the same document and inspector across fractional width changes.
+    let radius = session.vaultStyle.look.radius
+    let page = writingPage
+    let tools = session.inspectorOpen && !session.writingFocus
+      ? WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide) : nil
+    return GeometryReader { available in
       HStack(spacing: 11) {
-        writingPage.frame(minWidth: 0, maxWidth: .infinity)
+        page.frame(minWidth: 0, maxWidth: .infinity)
           .clipShape(RoundedRectangle(cornerRadius: session.writingFocus ? 0 : radius, style: .continuous))
           .overlay {
             if !session.writingFocus {
@@ -37,26 +51,22 @@ struct WritingDesk: View {
         if let tab = session.researchTab, available.size.width >= 640 {
           research(tab).frame(width: min(540, max(320, available.size.width * 0.46)))
             .clipShape(session.vaultStyle.look.tile(18))
-            .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
-        } else if session.inspectorOpen && !session.writingFocus && available.size.width >= 610 {
-          WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
-            .frame(width: min(310, max(263, available.size.width * 0.31)))
-            .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
+            .transition(panelTransition)
+        } else if let tools, available.size.width >= 744 {
+          tools.frame(width: min(298, max(263, available.size.width - 450)))
+            .transition(panelTransition)
         }
       }
-      .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: session.researchTab != nil)
       .overlay { InsertDragPreview(drag: session.insertDrag) }
       .padding(session.writingFocus ? 0 : 11)
-      .background { WorkspaceBackdrop().ignoresSafeArea() }
-      .animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.06), value: session.inspectorOpen)
+      .background { WorkspaceBackdrop(windowPane: true).ignoresSafeArea(.container, edges: .vertical) }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        if session.inspectorOpen && !session.writingFocus && available.size.width < 610 {
+        if let tools, available.size.width < 744 {
           HStack {
             Button("Page Tools", systemImage: "slider.horizontal.3") { compactTools.toggle() }
               .buttonStyle(StudioActionStyle(small: true))
               .popover(isPresented: $compactTools) {
-                WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide)
-                  .frame(width: 276, height: min(420, max(250, available.size.height - 80)))
+                tools.frame(width: 276, height: min(420, max(250, available.size.height - 80)))
               }
             Spacer()
             Button("Ask tutor", systemImage: session.vaultStyle.look.icon("sparkles")) { session.openTutor() }
@@ -85,7 +95,8 @@ struct WritingDesk: View {
       if showTabs && session.openPages.count > 1 && !session.writingFocus {
         NoteTabStrip(session: session, selected: note)
       }
-      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle), wide: wide, ink: colors.ink)
+      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle),
+                   wide: wide, ink: colors.ink, paper: colors.paper)
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)

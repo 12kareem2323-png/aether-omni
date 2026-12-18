@@ -19,7 +19,7 @@ actor VaultSearchWorker {
 
   func resolve(_ vault: URL, path: String, query: String) throws -> SearchOpening? {
     let url = vault.appendingPathComponent(path)
-    let before = try NoteFiles.read(url, in: vault).1
+    let before = try NoteFiles.readBytes(url, in: vault)
     let hit = try resolveVaultSearchHit(vault: vault.path, relativePath: path, query: query)
     let (text, bytes) = try NoteFiles.read(url, in: vault)
     guard bytes == before else { throw NoteFileError.changed }

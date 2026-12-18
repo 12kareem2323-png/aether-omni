@@ -1,22 +1,5 @@
 import SwiftUI
 
-struct LibraryFolderBranch: Identifiable {
-  let folder: NoteFolder
-  let children: [LibraryFolderBranch]?
-  var id: URL { folder.url }
-
-  static func tree(_ folders: [NoteFolder], root: URL) -> [Self] {
-    let byParent = Dictionary(grouping: folders) { $0.url.deletingLastPathComponent().path }
-    func branches(in directory: URL) -> [Self] {
-      (byParent[directory.path] ?? []).map { folder in
-        let subfolders = branches(in: folder.url)
-        return Self(folder: folder, children: subfolders.isEmpty ? nil : subfolders)
-      }
-    }
-    return branches(in: root)
-  }
-}
-
 /// Quantise resize events so the whole collection is not redrawn for
 /// every pixel during live resize. The number of cards still follows
 /// the available width through the standard adaptive SwiftUI layout.
@@ -57,6 +40,7 @@ struct LibraryBrowser: View {
   @AppStorage("AetherNotes.folderArtwork") private var showArtwork = true
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
   @State private var filter = Filter.all
+  @State private var listCache = LibraryListCache()
   @State private var size = LibrarySize()
   @State private var allFolders = false
   @AppStorage("AetherNotes.libraryFoldersOpen") private var foldersVisible = true
@@ -80,8 +64,34 @@ struct LibraryBrowser: View {
       .help("Send only your typed query to Google Scholar")
   }
 
-  private func ordered(_ notes: [NoteFile]) -> [NoteFile] {
-    let filtered = filter == .all ? notes : notes.filter { filter.includes($0, pins: session.pins) }
+  /// Keep the last arrangement while resizing. No app preferences or
+  /// observed properties are read inside the per-note sort comparator.
+  final class LibraryListCache {
+    struct Key: Equatable {
+      let revision: UInt64
+      let folder: URL?
+      let search: String
+      let filter: Filter
+      let order: Order
+      let pins: Set<String>
+    }
+    private var key: Key?
+    private var pages: [NoteFile] = []
+
+    @MainActor func result(session: NotesSession, filter: Filter, order: Order) -> [NoteFile] {
+      let next = Key(revision: session.catalogRevision, folder: session.folder,
+                     search: session.search, filter: filter, order: order,
+                     pins: filter == .starred ? session.pins : [])
+      if next != key {
+        pages = LibraryBrowser.ordered(session.libraryNotes, filter: filter, order: order, pins: next.pins)
+        key = next
+      }
+      return pages
+    }
+  }
+
+  private static func ordered(_ notes: [NoteFile], filter: Filter, order: Order, pins: Set<String>) -> [NoteFile] {
+    let filtered = filter == .all ? notes : notes.filter { filter.includes($0, pins: pins) }
     return filtered.sorted {
       if order == .tasks {
         let lhs = $0.tasks.total - $0.tasks.done, rhs = $1.tasks.total - $1.tasks.done
@@ -95,7 +105,7 @@ struct LibraryBrowser: View {
   }
 
   var body: some View {
-    let notes = ordered(session.libraryNotes)
+    let notes = listCache.result(session: session, filter: filter, order: order)
     let folders = session.libraryFolders
     ScrollView {
       LazyVStack(alignment: .leading, spacing: size.compact ? 13 : 22) {
@@ -164,7 +174,7 @@ struct LibraryBrowser: View {
       .padding(.horizontal, size.compact ? 16 : 28).padding(.vertical, size.compact ? 12 : 22).frame(maxWidth: 1170, alignment: .leading).frame(maxWidth: .infinity)
     }
     .onGeometryChange(for: LibrarySize.self) { LibrarySize(width: $0.size.width, height: $0.size.height) } action: { size = $0 }
-    .background { WorkspaceBackdrop().ignoresSafeArea() }
+    .background { WorkspaceBackdrop(windowPane: true).ignoresSafeArea(.container, edges: .vertical) }
   }
 
   private func folderGallery(_ folders: [NoteFolder]) -> some View {
@@ -286,7 +296,7 @@ struct LibraryBrowser: View {
 
   private func folderButton(_ folder: NoteFolder) -> some View {
     let count = session.folderCounts[folder.url.path, default: 0]
-    let tint = FolderAccent.color(for: folder, in: session.catalog.folders)
+    let tint = FolderAccent.color(at: session.libraryIndex.rootPosition[folder.url, default: 0])
     let chosen = session.covers[folder.url]
     let picture = chosen ?? PageCover.folderThumbnail(folder.title, theme: session.vaultStyle.theme)
     let draw = showArtwork && picture != .plain
@@ -544,12 +554,7 @@ private struct LibraryCardStyle: ButtonStyle {
 }
 
 enum FolderAccent {
-  static func color(for folder: NoteFolder, in folders: [NoteFolder]) -> Color {
-    let roots = folders.filter { $0.depth == 0 }
-    let index =
-      roots.firstIndex { root in
-        root.url.path == folder.url.path || folder.url.path.hasPrefix(root.url.path + "/")
-      } ?? 0
+  static func color(at index: Int) -> Color {
     let shades: [Color] = [.gray, .indigo, .teal, .orange, .purple, .pink, .blue]
     return shades[index % shades.count]
   }

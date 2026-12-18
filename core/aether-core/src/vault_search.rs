@@ -73,8 +73,12 @@ pub fn search_vault(
 ) -> Result<Vec<VaultSearchHit>, ImportError> {
     (|| {
         let vault = canonical_vault(Path::new(&vault))?;
-        let db = open(&vault)?;
-        search(&db, &query, limit, None)
+        let mut db = open(&vault)?;
+        // Ranking and excerpt creation must see the same FTS snapshot.
+        let tx = db.transaction()?;
+        let hits = search(&tx, &query, limit, None)?;
+        tx.commit()?;
+        Ok(hits)
     })()
     .map_err(exported)
 }
@@ -93,14 +97,28 @@ pub fn resolve_vault_search_hit(
         let mut db = open(&vault)?;
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let source = safe_note(&vault, &relative_path).and_then(|path| read_note(&path).ok());
-        delete_note(&tx, &relative_path)?;
         if let Some(source) = source {
-            write_note(&tx, &relative_path, &source)?;
+            let digest = fingerprint(&source);
+            let previous: Option<String> = tx
+                .query_row(
+                    "SELECT fingerprint FROM vault_search_notes WHERE path=?1",
+                    [&relative_path],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if previous.as_ref() != Some(&digest) {
+                delete_note(&tx, &relative_path)?;
+                write_note(&tx, &relative_path, &source, &digest)?;
+            }
+        } else {
+            delete_note(&tx, &relative_path)?;
         }
-        tx.commit()?;
-        Ok(search(&db, &query, 1, Some(&relative_path))?
+        // Navigate within the same snapshot that was checked against disk.
+        let hit = search(&tx, &query, 1, Some(&relative_path))?
             .into_iter()
-            .next())
+            .next();
+        tx.commit()?;
+        Ok(hit)
     })()
     .map_err(exported)
 }
@@ -238,11 +256,12 @@ fn refresh(vault: &Path, rebuild: bool) -> Result<SearchIndexStatus> {
             }
         };
         present.insert(relative.clone());
-        if rebuild || previous.get(&relative) != Some(&fingerprint(&source)) {
+        let digest = fingerprint(&source);
+        if rebuild || previous.get(&relative) != Some(&digest) {
             if !rebuild && previous.contains_key(&relative) {
                 delete_note(&tx, &relative)?;
             }
-            write_note(&tx, &relative, &source)?;
+            write_note(&tx, &relative, &source, &digest)?;
             status.updated_notes += 1;
         }
         status.indexed_notes += 1;
@@ -276,17 +295,17 @@ fn delete_note(tx: &Transaction<'_>, path: &str) -> Result<()> {
     Ok(())
 }
 
-fn write_note(tx: &Transaction<'_>, path: &str, source: &str) -> Result<()> {
+fn write_note(tx: &Transaction<'_>, path: &str, source: &str, digest: &str) -> Result<()> {
     let (title, blocks) = extract(source, path);
     let folder = Path::new(path)
         .parent()
         .and_then(Path::to_str)
         .unwrap_or("");
-    tx.execute(
+    tx.prepare_cached(
         "INSERT INTO vault_search_notes(path,title,folder,fingerprint) VALUES (?1,?2,?3,?4)",
-        params![path, title, folder, fingerprint(source)],
-    )?;
-    let mut insert = tx.prepare(
+    )?
+    .execute(params![path, title, folder, digest])?;
+    let mut insert = tx.prepare_cached(
         "INSERT INTO vault_search_blocks(path,ordinal,source_offset,body) VALUES (?1,?2,?3,?4)",
     )?;
     let mut first = None;
@@ -301,10 +320,10 @@ fn write_note(tx: &Transaction<'_>, path: &str, source: &str) -> Result<()> {
     }
     // The writer holds an IMMEDIATE transaction, so this page's rowids are contiguous.
     if let Some(first) = first {
-        tx.execute(
+        tx.prepare_cached(
             "INSERT INTO vault_search_spans(path, first_id, last_id) VALUES (?1,?2,?3)",
-            params![path, first, tx.last_insert_rowid()],
-        )?;
+        )?
+        .execute(params![path, first, tx.last_insert_rowid()])?;
     }
     Ok(())
 }
@@ -397,31 +416,55 @@ fn search(
     let marker = uuid::Uuid::new_v4();
     let start = format!("\u{1f}aether-{marker}-start\u{1f}");
     let end = format!("\u{1f}aether-{marker}-end\u{1f}");
-    let mut statement = db.prepare(
-        "SELECT b.path,n.title,n.folder,b.source_offset,
+    // A common phrase can hit every paragraph in the vault. Only sort the
+    // row identifier and path. Constructing snippets and joining page metadata
+    // here would do that expensive work for thousands of discarded rows.
+    // Insertion order within each page is paragraph order. Do not apply a
+    // global LIMIT before removing duplicate pages.
+    let mut ranked = db.prepare(if path.is_some() {
+        "SELECT b.rowid, b.path FROM vault_search_blocks b
+         WHERE vault_search_blocks MATCH ?1 AND b.path=?2 AND b.rowid BETWEEN
+           (SELECT first_id FROM vault_search_spans WHERE path=?2) AND
+           (SELECT last_id FROM vault_search_spans WHERE path=?2)
+         ORDER BY bm25(vault_search_blocks), b.rowid LIMIT 1"
+    } else {
+        "SELECT b.rowid, b.path FROM vault_search_blocks b
+         WHERE vault_search_blocks MATCH ?1
+         ORDER BY bm25(vault_search_blocks), b.path, b.rowid"
+    })?;
+    let mut rows = if let Some(path) = path {
+        ranked.query(params![phrase, path])?
+    } else {
+        ranked.query([&phrase])?
+    };
+    let mut detail = db.prepare(
+        "SELECT n.title,n.folder,b.source_offset,
                 snippet(vault_search_blocks,3,?2,?3,'…',48)
          FROM vault_search_blocks b JOIN vault_search_notes n ON n.path=b.path
-         WHERE vault_search_blocks MATCH ?1 AND (?4 IS NULL OR b.path=?4)
-         ORDER BY bm25(vault_search_blocks),b.path,CAST(b.ordinal AS INTEGER)",
+         WHERE vault_search_blocks MATCH ?1 AND b.rowid=?4",
     )?;
-    let mut rows = statement.query(params![phrase, start, end, path])?;
     let mut hits = Vec::new();
     let mut seen = HashSet::new();
     while let Some(row) = rows.next()? {
-        let relative_path: String = row.get(0)?;
-        if !seen.insert(relative_path.clone()) {
+        let relative_path: &str = row.get_ref(1)?.as_str()?;
+        if seen.contains(relative_path) {
             continue;
         }
-        let marked: String = row.get(4)?;
-        let (excerpt, highlights) = excerpt(&marked, &start, &end);
-        hits.push(VaultSearchHit {
-            relative_path,
-            title: row.get(1)?,
-            folder: row.get(2)?,
-            paragraph_utf16_offset: row.get::<_, i64>(3)? as u64,
-            excerpt,
-            highlights,
-        });
+        let id: i64 = row.get(0)?;
+        let hit = detail.query_row(params![phrase, start, end, id], |row| {
+            let marked: String = row.get(3)?;
+            let (excerpt, highlights) = excerpt(&marked, &start, &end);
+            Ok(VaultSearchHit {
+                relative_path: relative_path.to_owned(),
+                title: row.get(0)?,
+                folder: row.get(1)?,
+                paragraph_utf16_offset: row.get::<_, i64>(2)? as u64,
+                excerpt,
+                highlights,
+            })
+        })?;
+        seen.insert(relative_path.to_owned());
+        hits.push(hit);
         if hits.len() >= limit.min(MAX_RESULTS) as usize {
             break;
         }

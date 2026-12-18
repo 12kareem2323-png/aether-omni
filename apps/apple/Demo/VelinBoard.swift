@@ -6,6 +6,7 @@ enum VelinBoardLink {
     private static let prefix = "[Whiteboard](<"
 
     static func resolve(_ line: String, in vault: URL, beside note: URL) -> URL? {
+        guard line.utf8.contains(91) else { return nil }
         let token = line.trimmingCharacters(in: .whitespaces)
         guard token.hasPrefix(prefix), token.hasSuffix(">)") else { return nil }
         let encoded = String(token.dropFirst(prefix.count).dropLast(2))

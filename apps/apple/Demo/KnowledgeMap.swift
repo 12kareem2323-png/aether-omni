@@ -106,8 +106,8 @@ struct KnowledgeMap: View {
                 if session.save() { session.connectTopics(manual: true, accepting: match.id) }
                 return
               }
-              guard let vault = session.vault else { return }
-              let link = WikiCompletion.link(to: match.page, from: note, in: WikiLinkIndex(vault: vault, notes: session.catalog.notes))
+              guard let index = session.wikiIndex, let page = session.indexedNote(match.page.url) else { return }
+              let link = WikiCompletion.link(to: page, from: note, in: index)
               session.pageCommands.send(.markup(link))
             }.buttonStyle(.borderless).labelStyle(.iconOnly)
           }

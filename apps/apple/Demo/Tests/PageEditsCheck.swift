@@ -16,6 +16,23 @@ import AppKit
     session.openVault(root, remember: false)
     session.newNote()
     let baseline = session.text
+    // macOS uses automatic event grouping by default. A completion should
+    // undo on its own even when the run loop hasn't processed another event.
+    let windowHistory = UndoManager()
+    let typed = baseline + "Δv 🛒 is 10 plus 5"
+    session.changeStructure(typed, undo: windowHistory, action: "Typing")
+    session.changeStructure(typed + " = 15", undo: windowHistory, action: "Accept Suggestion")
+    precondition(windowHistory.groupsByEvent && windowHistory.groupingLevel == 0)
+    precondition(session.undoStructure(redo: false) && session.text == typed)
+    precondition(session.undoStructure(redo: true) && session.text == typed + " = 15")
+    precondition(session.undoStructure(redo: false) && session.undoStructure(redo: false) && session.text == baseline)
+    windowHistory.groupsByEvent = false
+    windowHistory.beginUndoGrouping()
+    session.changeStructure(typed, undo: windowHistory, action: "Typing")
+    session.changeStructure(typed + ".", undo: windowHistory, action: "Insert")
+    precondition(!windowHistory.groupsByEvent && windowHistory.groupingLevel == 1)
+    windowHistory.endUndoGrouping()
+    precondition(session.undoStructure(redo: false) && session.text == baseline)
     let manager = UndoManager()
     manager.groupsByEvent = false
     session.pageEdits.connect(manager)
@@ -85,6 +102,17 @@ import AppKit
     let saved = session.text
     precondition(session.continueParagraph(in: root.appendingPathComponent("Stale.md"), undo: manager) == nil)
     precondition(session.text == saved)
+    session.changeText("a\rb\nc")
+    precondition(session.changeParagraph(in: session.note!, at: 2, original: "b", with: "",
+                                         undo: manager, action: "Edit Paragraph"))
+    precondition(session.text.utf8.elementsEqual("a\r\nc".utf8))
+    precondition(session.undoStructure(redo: false) && session.text.utf8.elementsEqual("a\rb\nc".utf8))
+    precondition(session.undoStructure(redo: true) && session.text.utf8.elementsEqual("a\r\nc".utf8))
+    session.changeText("A\n\u{301}b")
+    let delta = PageEdits.Edit(before: "\n", after: "", offset: 1)
+    session.changeStructure("A\u{301}b", undo: manager, action: "Join Paragraphs", edit: delta)
+    precondition(session.undoStructure(redo: false) && session.text.utf8.elementsEqual("A\n\u{301}b".utf8))
+    precondition(session.undoStructure(redo: true) && session.text.utf8.elementsEqual("A\u{301}b".utf8))
     print("Continue writing preserves checklist, board, YAML, Unicode and mixed line boundaries through save, undo and redo.")
     print("Reversible UTF-16 typing, Tab accept, undo after save, cross-paragraph redo and note isolation passed")
   }

@@ -39,9 +39,7 @@ struct TutorView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 10) {
-        Image(systemName: look.icon("sparkles")).font(.title2)
-          .foregroundStyle(look.accent).frame(width: 36, height: 36)
-          .background(look.accent.opacity(0.12), in: Circle())
+        StudyMark(.tutor)
         VStack(alignment: .leading, spacing: 3) {
           Text("Study tutor").font(.system(size: 18, weight: .semibold, design: look.design))
           Text(scope)

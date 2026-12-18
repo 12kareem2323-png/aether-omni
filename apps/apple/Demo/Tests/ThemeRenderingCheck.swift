@@ -27,6 +27,18 @@ import SwiftUI
     var images = Set<Data>()
     for scheme: ColorScheme in [.light, .dark] {
       let mode = scheme == .dark ? "dark" : "light"
+      for size: CGFloat in [29, 38] {
+        var logos = Set<Data>()
+        for (index, tool) in StudyMark.Tool.allCases.enumerated() {
+          let mark = StudyMark(tool, size: size).environment(\.calmNotebook, true)
+            .padding(4).background(scheme == .dark ? Color.black : Color.white)
+          let png = try render(mark, scheme: scheme, scale: 2)
+          precondition(png.count > 320 && logos.insert(Data(SHA256.hash(data: png))).inserted)
+          if let output {
+            try png.write(to: output.appendingPathComponent("mark-\(mode)-\(Int(size))-\(index).png"), options: .atomic)
+          }
+        }
+      }
       for item in NoteTheme.allCases {
         let art = ThemeIllustration(look: StudioLook(preset: item)).frame(width: 230, height: 138)
         let data = try render(art, scheme: scheme, scale: 1.5)

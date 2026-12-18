@@ -14,7 +14,8 @@ struct VaultSearchPanel: View {
   @State private var classSearch = ClassSearch()
   @State private var matches = [ClassMatch]()
   @State private var revision = 0
-  @State private var ready = false
+  @State private var loadedInventory: Inventory?
+  private var ready: Bool { loadedInventory != nil && loadedInventory == inventory }
   @State private var searchingClasses = false
   enum Scope: String, CaseIterable { case all = "All", notes = "Notes", classes = "Classes" }
   @State private var scope = Scope.all
@@ -23,7 +24,11 @@ struct VaultSearchPanel: View {
   private var showClasses: Bool { scope == .classes || (scope == .all && !model.isSearching) }
   private var total: Int { pageCount + (showClasses ? matches.count : 0) }
   private struct Inventory: Equatable { let stamp: UInt64; let revision: Int }
-  private struct Request: Equatable { let term: String; let enabled: Bool }
+  private struct Request: Equatable { let term: String; let inventory: Inventory? }
+  private var inventory: Inventory? {
+    guard scope != .notes, hasQuery else { return nil }
+    return Inventory(stamp: session.catalogRevision, revision: revision)
+  }
   @State private var isOpening = false
   @State private var openError: String?
   @State private var openingTask: Task<Void, Never>?
@@ -139,19 +144,19 @@ struct VaultSearchPanel: View {
     .frame(minWidth: 460, idealWidth: 634, maxWidth: 810, minHeight: 390, idealHeight: 546, maxHeight: 700)
     .animation(reduced ? nil : .snappy(duration: 0.20), value: question != nil)
     .background { WorkspaceBackdrop() }
-    .task(id: Inventory(stamp: session.catalogRevision, revision: revision)) {
-      ready = false
+    .task(id: inventory) {
+      loadedInventory = nil
       matches = []
-      guard let vault = session.vault else { return }
+      guard let vault = session.vault, let target = inventory else { return }
       do {
         try await classSearch.discover(session.catalog.notes, vault: vault)
-        guard !Task.isCancelled else { return }
-        ready = true
+        guard !Task.isCancelled, target == inventory else { return }
+        loadedInventory = target
       } catch is CancellationError { } catch {
-        if !Task.isCancelled { ready = true; openError = error.localizedDescription }
+        if !Task.isCancelled { openError = error.localizedDescription }
       }
     }
-    .task(id: Request(term: model.query, enabled: ready && scope != .notes)) {
+    .task(id: Request(term: model.query, inventory: ready ? inventory : nil)) {
       matches = []
       searchingClasses = false
       guard let vault = session.vault, ready, scope != .notes, hasQuery else { return }
@@ -164,6 +169,7 @@ struct VaultSearchPanel: View {
         matches = found
         searchingClasses = false
       } catch is CancellationError { } catch {
+        guard !Task.isCancelled else { return }
         searchingClasses = false
         openError = error.localizedDescription
       }

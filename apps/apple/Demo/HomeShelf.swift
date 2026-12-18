@@ -48,7 +48,7 @@ struct ChecklistProgress: Sendable {
 
   init(in blocks: [MarkdownBlock] = []) {
     for row in blocks where !row.isCode && row.source.contains("[") {
-      if let task = row.source.firstMatch(of: /^\s*[-+*]\s+\[([xX ])\]\s+(.+)$/) {
+      if let task = row.source.firstMatch(of: NotePatterns.current.checklist) {
         total += 1
         if task.output.1 != " " {
           done += 1
@@ -120,7 +120,7 @@ struct HomeShelf: View {
     VStack(alignment: .leading, spacing: layout.compact ? 6 : 13) {
       if !layout.compact {
         HStack(spacing: 9) {
-          Image(systemName: "graduationcap.fill").font(.system(size: 18)).foregroundStyle(accent)
+          StudyMark(.notebook, size: 29)
           Text("Quick Class").font(.system(size: 20, weight: .semibold, design: look.design))
           ClassOrbit(trigger: pulse)
           Spacer(minLength: 0)

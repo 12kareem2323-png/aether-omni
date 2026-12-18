@@ -16,6 +16,8 @@ struct WritingSuggestionCheck {
     check("/date", today)
     check("/", nil)
     check("assets/date", nil)
+    check("unrelated/today", nil)
+    check("Total 14 + 3 measurements", nil)
     check("https://example.org/", nil)
     check("Calculate 10 plus 5", "Calculate 10 plus 5 = 15")
     check("10+5=", "10+5= 15")
