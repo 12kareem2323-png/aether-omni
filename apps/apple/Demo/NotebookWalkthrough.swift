@@ -1,24 +1,47 @@
 import AVKit
+import Accessibility
 import SwiftUI
 
 /// Shared times with the seven chapter links on the public film.
 struct NotebookChapter: Identifiable, Equatable {
   let seconds: Double
   let title, icon: String
+  fileprivate let webStep: String
   var id: Double { seconds }
   var time: String { String(format: "0:%02d", Int(seconds)) }
 
   static let all = [
-    Self(seconds: 2.5, title: "Start a class note", icon: "graduationcap"),
-    Self(seconds: 10, title: "Capture the idea", icon: "text.alignleft"),
-    Self(seconds: 17.5, title: "Add a whiteboard", icon: "pencil.and.scribble"),
-    Self(seconds: 25, title: "Mark the forces", icon: "arrow.up.and.down.and.arrow.left.and.right"),
-    Self(seconds: 32.5, title: "Write below the sketch", icon: "text.append"),
-    Self(seconds: 40, title: "Check a link", icon: "link"),
-    Self(seconds: 47.5, title: "Explore the map", icon: "point.3.connected.trianglepath.dotted"),
+    Self(seconds: 2.5, title: "Start a class note", icon: "graduationcap", webStep: "quick-class"),
+    Self(seconds: 10, title: "Capture the idea", icon: "text.alignleft", webStep: "key-ideas"),
+    Self(seconds: 17.5, title: "Add a whiteboard", icon: "pencil.and.scribble", webStep: "whiteboard"),
+    Self(seconds: 25, title: "Mark the forces", icon: "arrow.up.and.down.and.arrow.left.and.right", webStep: "forces"),
+    Self(seconds: 32.5, title: "Write below the sketch", icon: "text.append", webStep: "writing"),
+    Self(seconds: 40, title: "Check a link", icon: "link", webStep: "auto-link"),
+    Self(seconds: 47.5, title: "Explore the map", icon: "point.3.connected.trianglepath.dotted", webStep: "vault-map"),
   ]
   static func current(at seconds: Double) -> Self {
     all.last { $0.seconds <= seconds } ?? all[0]
+  }
+}
+
+/// Only public lesson destinations can be copied. This type receives neither
+/// the user's vault nor the contents of a practice note.
+enum LessonLink {
+  case film, practice, downloads, chapter(NotebookChapter)
+
+  var address: String {
+    let site = "https://12kareem2323-png.github.io/aether-omni/"
+    switch self {
+    case .film: return site + "#tutorial"
+    case .practice: return site + "#practice"
+    case .downloads: return site + "#video-files"
+    case .chapter(let step): return site + "?step=" + step.webStep + "#tutorial"
+    }
+  }
+
+  @MainActor func copy(to board: NSPasteboard) -> Bool {
+    board.clearContents()
+    return board.setString(address, forType: .string)
   }
 }
 
@@ -176,7 +199,44 @@ struct NotebookWalkthrough: View {
   let finish: (Action?) -> Void
 
   @StateObject private var movie = WalkthroughPlayer()
+  @State private var linkNotice: String?
   @Environment(\.notebookReduceMotion) private var reduceMotion
+
+  private func copyLink(_ link: LessonLink, _ message: String) {
+    let notice = link.copy(to: .general) ? message : "Couldn’t copy the link. Try again."
+    linkNotice = notice
+    AccessibilityNotification.Announcement(notice).post()
+  }
+
+  private var shareMenu: some View {
+    Menu {
+      Button("Copy tutorial link", systemImage: "link") {
+        copyLink(.film, "Tutorial link copied")
+      }
+      Menu("Copy chapter link", systemImage: "list.number") {
+        ForEach(NotebookChapter.all) { step in
+          Button("\(step.time)  \(step.title)") {
+            copyLink(.chapter(step), "Chapter link copied · \(step.time)")
+          }
+        }
+      }
+      Button("Copy practice link", systemImage: "pencil.and.scribble") {
+        copyLink(.practice, "Practice link copied")
+      }
+      Divider()
+      if let video = URL(string: LessonLink.film.address) {
+        ShareLink(item: video) { Label("Share tutorial link…", systemImage: "square.and.arrow.up") }
+      }
+      if let files = URL(string: LessonLink.downloads.address) {
+        Link(destination: files) { Label("Get video files and captions", systemImage: "arrow.down.circle") }
+      }
+    } label: {
+      Image(systemName: "square.and.arrow.up")
+    }
+    .fixedSize()
+    .accessibilityLabel("Share tutorial")
+    .help("Share public links to the tutorial and practice exercise. Your notes stay private.")
+  }
 
   var body: some View {
     let screen = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.size
@@ -187,9 +247,16 @@ struct NotebookWalkthrough: View {
         Image(systemName: "play.rectangle.fill").font(.title).foregroundStyle(look.accent)
         VStack(alignment: .leading, spacing: 3) {
           Text("Aether in 60 seconds").font(.system(size: 21, weight: .semibold, design: look.design))
-          Text("Watch offline or choose a chapter.").font(.callout).foregroundStyle(.secondary)
+          Text(linkNotice ?? "Watch offline or choose a chapter.")
+            .font(.callout).foregroundStyle(linkNotice == nil ? look.ink.opacity(0.75) : look.accent)
+            .task(id: linkNotice) {
+              guard linkNotice != nil else { return }
+              try? await Task.sleep(for: .seconds(3))
+              if !Task.isCancelled { linkNotice = nil }
+            }
         }
         Spacer()
+        shareMenu
         Button {
           movie.togglePlayback()
         } label: {
@@ -235,6 +302,11 @@ struct NotebookWalkthrough: View {
             }.buttonStyle(.plain).disabled(movie.player == nil)
               .accessibilityAddTraits(selected ? .isSelected : [])
               .accessibilityLabel("Play " + step.title + " at " + step.time)
+              .contextMenu {
+                Button("Copy chapter link", systemImage: "link") {
+                  copyLink(.chapter(step), "Chapter link copied · \(step.time)")
+                }
+              }
           }
         }.frame(width: LessonLayout.chapters)
           .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: movie.chapter)

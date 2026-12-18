@@ -185,15 +185,33 @@ struct VaultGitHistory: Sendable {
     String(decoding: try run(arguments).data, as: UTF8.self).trimmingCharacters(in: .newlines)
   }
 
+  // The system Git launcher loads the Mac's developer tools. A translated
+  // Intel process cannot load an arm64-only libxcrun, so launch Git natively.
+  static func gitProcess(_ arguments: [String]) -> Process {
+    let process = Process()
+    let git = "/usr/bin/git"
+    #if arch(x86_64)
+      var translated: Int32 = 0
+      var size = MemoryLayout.size(ofValue: translated)
+      if sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0, translated == 1 {
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/arch")
+        process.arguments = ["-arm64", git] + arguments
+        return process
+      }
+    #endif
+    process.executableURL = URL(fileURLWithPath: git)
+    process.arguments = arguments
+    return process
+  }
+
   private func run(_ arguments: [String], useRepo: Bool = true, accepting: Set<Int32> = [0],
                    writeInput: ((FileHandle) throws -> Void)? = nil) throws -> (status: Int32, data: Data) {
-    let process = Process(), stdout = Pipe(), stdin = Pipe()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    let process = Self.gitProcess(["-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0"] +
+      (useRepo ? ["--git-dir=" + repo.path] : []) + arguments)
+    let stdout = Pipe(), stdin = Pipe()
     process.currentDirectoryURL = directory
     process.environment = ["PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
       "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_TERMINAL_PROMPT": "0"]
-    process.arguments = ["-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0"] +
-      (useRepo ? ["--git-dir=" + repo.path] : []) + arguments
     // stderr is an unlinked file so a full stderr pipe cannot block a long import.
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let fd = Darwin.open(tmp.path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)

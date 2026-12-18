@@ -1,12 +1,13 @@
 # Aether Omni for Mac
 
-## Try the 0.11.1 notebook
+## Try the 0.11.2 notebook
 
 Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Class** and press **Return** or use **⇧⌘N**. Aether places the caret beneath Key ideas. Starting a page leaves the microphone off.
 
 | What you want to do | Where to go |
 |---|---|
 | Watch the lesson | Choose **Help → Aether in 60 Seconds…** or search for **tutorial** in **⌘K**. Start with a chapter, or play the film from the beginning. It works offline and starts muted. |
+| Share one step | Open **Share tutorial → Copy chapter link** or right-click a chapter. Send a classmate straight to that part of the video. **Copy practice link** opens a fresh exercise on the website. The links leave out your notebook, answers and drawings. |
 | Practise with the diagram | Choose **Create practice note** under the film. Move one of the force arrows, then write below it. Aether saves a new note and board each time. |
 | Bring your own demo back | In the [browser notebook](https://12kareem2323-png.github.io/aether-omni/#practice), choose **Save for Mac**. On the Mac, press **⇧⌘I** and select the ZIP or its whole expanded folder. Keep the Markdown and drawings together. |
 | Draw and carry on writing | Type `/whiteboard` on a blank line. Pick a pen or open the template gallery. Click below the canvas to continue. The drawing stays linked to the note. |

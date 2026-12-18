@@ -49,6 +49,25 @@ import VelinLinked
     precondition(NotebookCue.parse(vtt.replacingOccurrences(of: "\n", with: "\r\n")) == cues)
     precondition(NotebookCue.parse("00:02:00.000 --> 00:01:30.000\nbad\n\n00:00:75 --> 00:02:00\nbad").isEmpty)
     precondition(NotebookChapter.all.count == 7)
+    // Exercise a private pasteboard so the test never replaces a student's clipboard.
+    let clipboard = NSPasteboard.withUniqueName()
+    defer { clipboard.releaseGlobally() }
+    let hostURL = "https://12kareem2323-png.github.io/aether-omni/"
+    let site = try String(contentsOfFile: "docs/index.html", encoding: .utf8)
+    let links: [(LessonLink, String)] = [(.film, "tutorial"), (.practice, "practice"), (.downloads, "video-files")]
+    for (link, anchor) in links {
+      precondition(site.contains("id=\"\(anchor)\""))
+      precondition(link.copy(to: clipboard))
+      precondition(clipboard.string(forType: .string) == hostURL + "#" + anchor)
+    }
+    let slugs = ["quick-class", "key-ideas", "whiteboard", "forces", "writing", "auto-link", "vault-map"]
+    for (step, slug) in zip(NotebookChapter.all, slugs) {
+      let seconds = step.seconds.formatted(.number.locale(Locale(identifier: "en_US_POSIX")))
+      precondition(site.contains("data-at=\"\(seconds)\" data-step=\"\(slug)\""))
+      precondition(LessonLink.chapter(step).copy(to: clipboard))
+      precondition(clipboard.string(forType: .string) == hostURL + "?step=" + slug + "#tutorial")
+      precondition(clipboard.pasteboardItems?.count == 1)
+    }
     for step in NotebookChapter.all {
       precondition(cues.contains { $0.start == step.seconds })
       precondition(NotebookChapter.current(at: step.seconds) == step)
@@ -134,6 +153,6 @@ import VelinLinked
       }
       print("The browser archive opened through NotesSession with four native Velin boards.")
     }
-    print("Chapter timing, captions, palette commands, isolated practice drawings, saved drafts and duplicate names passed.")
+    print("Chapter timing, public links, captions, palette commands, isolated practice drawings, saved drafts and duplicate names passed.")
   }
 }

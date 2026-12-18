@@ -27,9 +27,7 @@ enum VaultGitHistoryCheck {
 
     // The owner already uses Git in this vault and has staged an unrelated file.
     func git(_ args: [String]) throws {
-      let process = Process()
-      process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-      process.arguments = ["-C", vault.path] + args
+      let process = VaultGitHistory.gitProcess(["-C", vault.path] + args)
       process.standardOutput = FileHandle.nullDevice
       try process.run()
       process.waitUntilExit()
