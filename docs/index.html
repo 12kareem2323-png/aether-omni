@@ -67,7 +67,7 @@
   <link rel="preload" as="image" href="assets/northern-lights.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/dm-sans.woff2">
   <link rel="stylesheet" href="style.css?v=15">
-  <link rel="stylesheet" href="aurora.css?v=15">
+  <link rel="stylesheet" href="aurora.css?v=16">
   <link rel="stylesheet" href="vault-map.css?v=12">
   <title>Aether Omni — Notes that think with you</title>
   <script src="motion-preference.js?v=14" defer></script>
@@ -84,7 +84,7 @@
   <script src="site.js?v=11" defer></script>
   <script src="scroll-motion.js?v=11" defer></script>
   <script src="ink.js?v=11" defer></script>
-  <script src="tutorial.js?v=13" defer></script>
+  <script src="tutorial.js?v=14" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -374,7 +374,17 @@ Total time (min): 10 plus 5</textarea>
       <div id="practice">
         <div class="film-practice" hidden>
           <div class="practice-copy">
-            <span class="practice-label">Aether Omni · Physics notebook</span>
+            <div class="practice-heading">
+              <span class="practice-label">Aether Omni · Physics notebook</span>
+              <button class="practice-link" type="button" hidden aria-label="Copy exercise link" title="Copy the public exercise without your answers">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M9.5 14.5a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1L11 6M14.5 9.5a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1L13 18"/>
+                </svg>
+                <span>Copy exercise link</span>
+              </button>
+            </div>
+            <div class="practice-link-status" role="status"></div>
+            <input class="practice-url" aria-label="Copy this exercise link" readonly hidden>
             <h3>Will the trolley stop?</h3>
             <p>It’s rolling to the right when the forces balance. Mark each equal pair on the whiteboard, then write what happens next. Check your prediction under the sketch.</p>
             <div class="practice-actions">

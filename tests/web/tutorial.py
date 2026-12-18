@@ -262,6 +262,7 @@ def check_practice(browser, base, width):
 
 
 def check_share(browser, base):
+    public = "https://12kareem2323-png.github.io/aether-omni/"
     p = browser.new_page(viewport={"width":390, "height":844}, reduced_motion="reduce")
     p.set_default_timeout(20000)
     # Intercept copy inside this page to avoid touching the system clipboard.
@@ -282,7 +283,7 @@ def check_share(browser, base):
     assert not any(urlsplit(url).path.endswith(".mp4") for url in requests)
     p.locator(".film-share").click()
     expect(p.locator(".film-share-status")).to_have_text("Chapter link copied.")
-    assert p.evaluate("window.copied") == base + "?step=whiteboard#tutorial"
+    assert p.evaluate("window.copied") == public + "?step=whiteboard#tutorial"
     player.evaluate("v=>v.muted=true")
     p.locator(".film-play").click()
     p.wait_for_function("""() => {
@@ -295,17 +296,37 @@ def check_share(browser, base):
     player.evaluate("v=>v.pause()")
     p.evaluate("() => { navigator.clipboard.writeText = async () => { throw Error('Unavailable') } }")
     p.locator(".film-share").click()
-    expect(p.locator(".film-url")).to_have_value(base + "?step=vault-map#tutorial")
+    expect(p.locator(".film-url")).to_have_value(public + "?step=vault-map#tutorial")
     expect(p.locator(".film-url")).to_be_focused()
+    p.get_by_role("button", name="Copy exercise link").click()
+    expect(p.locator(".practice-url")).to_have_value(public + "#practice")
+    expect(p.locator(".practice-url")).to_be_focused()
     p.goto(base + "?step=invalid#tutorial")
     expect(p.locator(".film-play")).to_contain_text("Play tutorial")
     p.locator(".film-share").click()
     expect(p.locator(".film-share-status")).to_have_text("Tutorial link copied.")
-    assert p.evaluate("window.copied") == base + "#tutorial"
+    assert p.evaluate("window.copied") == public + "#tutorial"
+    # An existing draft and a private URL parameter must both stay on this device.
+    p.goto(base + "?user=private&step=whiteboard#practice")
+    p.locator("#practice-note").click()
+    p.locator("#personal-title").fill("My private forces answer")
+    p.get_by_role("button", name="Copy exercise link").click()
+    expect(p.locator(".practice-link-status")).to_contain_text("Exercise link copied.")
+    assert p.evaluate("window.copied") == public + "#practice"
+    expect(p.locator("#personal-title")).to_have_value("My private forces answer")
+    # Open all seven links, including the initial chapter, without hitting Play.
+    for slug in ("quick-class", "key-ideas", "whiteboard", "forces", "writing", "auto-link", "vault-map"):
+        p.goto(base + "?step=" + slug + "#tutorial")
+        expect(p.locator(f'[data-step="{slug}"]')).to_have_attribute("aria-current", "step")
+        assert player.evaluate("video => video.paused")
+        p.locator(".film-share").click()
+        expect(p.locator(".film-share-status")).to_have_text("Chapter link copied.")
+        assert p.evaluate("window.copied") == public + "?step=" + slug + "#tutorial"
     p.close()
     bare = browser.new_page(java_script_enabled=False, viewport={"width":390,"height":844})
     bare.goto(base + "#tutorial")
     expect(bare.locator(".film-share")).to_be_hidden()
+    expect(bare.locator(".practice-link")).to_be_hidden()
     expect(bare.locator(".film-play")).to_be_hidden()
     assert bare.locator("#mac-film").get_attribute("controls") is not None
     bare.locator(".film-transcript summary").click()

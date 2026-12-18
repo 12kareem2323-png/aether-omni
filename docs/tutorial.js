@@ -17,6 +17,41 @@
     }, {threshold: 0.5})
     arrival.observe(trolley)
   }
+  // A local copy can live inside a private folder. Generate every shared link
+  // from the published address, never the current file path or query string.
+  const publicSite = document.querySelector('link[rel="canonical"]')?.href
+  function enableCopy(button, status, input, anchor, currentChapter) {
+    if (!button || !status || !input || !publicSite?.startsWith("https://")) return
+    let dismissNotice
+    let attempt = 0
+    button.addEventListener("click", async () => {
+      const id = ++attempt
+      clearTimeout(dismissNotice)
+      input.hidden = true
+      const target = new URL(publicSite)
+      target.search = ""
+      target.hash = anchor
+      const step = currentChapter?.()
+      if (step) target.searchParams.set("step", step)
+      try {
+        await navigator.clipboard.writeText(target.href)
+        if (id !== attempt) return
+        status.textContent = anchor === "practice" ? "Exercise link copied. Your answer stays here." :
+          step ? "Chapter link copied." : "Tutorial link copied."
+        dismissNotice = setTimeout(() => { status.textContent = "" }, 3000)
+      } catch {
+        if (id !== attempt) return
+        status.textContent = "Select and copy this link."
+        input.value = target.href
+        input.hidden = false
+        input.focus({preventScroll: true})
+        input.select()
+      }
+    })
+    button.hidden = false
+  }
+  enableCopy(section.querySelector(".practice-link"), section.querySelector(".practice-link-status"),
+    section.querySelector(".practice-url"), "practice")
   if (!player.canPlayType("video/mp4")) return
   const times = buttons.map(button => Number(button.dataset.at))
   let pendingTime = null
@@ -31,7 +66,6 @@
   const widePoster = player.getAttribute("poster")
   const wideFilm = player.querySelector("source").getAttribute("src")
   let started = false
-  let dismissNotice
 
   // The two edits have identical chapters, audio and caption times. Keep the
   // chosen edit through rotation, pausing, seeking and replaying.
@@ -55,28 +89,7 @@
     share.textContent = step === -1 ? "Copy tutorial link" : "Copy link to " + buttons[step].querySelector("span").textContent
   }
 
-  // Construct a clean URL. Tracking parameters and a visitor's other query
-  // values have no place in a link they give to a classmate.
-  share.addEventListener("click", async () => {
-    clearTimeout(dismissNotice)
-    linkBox.hidden = true
-    const target = new URL(location.href)
-    target.search = ""
-    target.hash = "tutorial"
-    const step = lastStep
-    if (step !== -1) target.searchParams.set("step", buttons[step].dataset.step)
-    try {
-      await navigator.clipboard.writeText(target.href)
-      shareMessage.textContent = step === -1 ? "Tutorial link copied." : "Chapter link copied."
-      dismissNotice = setTimeout(() => { shareMessage.textContent = "" }, 2500)
-    } catch {
-      shareMessage.textContent = "Select and copy this link."
-      linkBox.value = target.href
-      linkBox.hidden = false
-      linkBox.focus({preventScroll: true})
-      linkBox.select()
-    }
-  })
+  enableCopy(share, shareMessage, linkBox, "tutorial", () => buttons[lastStep]?.dataset.step)
 
   function markChapter() {
     if (!started) return
@@ -148,7 +161,6 @@
     play.setAttribute("aria-label", "Play from " + clock + " · " + buttons[entry].lastChild.textContent)
   }
   play.addEventListener("click", () => start(entry === -1 ? 0 : times[entry]))
-  share.hidden = false
   play.hidden = false
   chapters.hidden = false
   player.controls = false
