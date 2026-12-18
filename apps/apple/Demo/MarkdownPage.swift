@@ -96,7 +96,7 @@ struct MarkdownPage: View {
               .anchorPreference(key: NoteRowAnchors.self, value: .bounds) { [block.id: $0] }
               .id(block.id)
           }
-          Button { continueWriting(blocks) } label: {
+          Button { continueWriting() } label: {
             HStack(spacing: 7) {
               Image(systemName: "text.cursor")
               Text("Continue writing")
@@ -475,15 +475,10 @@ struct MarkdownPage: View {
     voice.cancel()
   }
 
-  private func continueWriting(_ blocks: [MarkdownBlock]) {
-    if let last = blocks.last, last.source.isEmpty { edit(last); return }
-    let ending = lineEnding
-    let separator = session.text.isEmpty ? "" : ending + ending
-    session.changeStructure(session.text + separator, undo: undo, action: "Continue Writing")
-    draft = ""
-    activeCode = false
-    active = session.text.utf16.count
-    setCaret(NSRange(location: 0, length: 0))
+  private func continueWriting() {
+    guard !isComposing, let row = session.continueParagraph(in: note, undo: undo) else { return }
+    namingTitle = nil
+    edit(row)
   }
 
   private func applyStyle(_ style: ParagraphStyle) {

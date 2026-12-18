@@ -289,6 +289,32 @@ final class NotesSession: ObservableObject {
     updateText(updated)
   }
 
+  /// A final newline terminates a line. A second one keeps new writing out
+  /// of a preceding paragraph, checklist or quote when rendered as Markdown.
+  func continueParagraph(in page: URL, undo: UndoManager?) -> MarkdownBlock? {
+    guard page == note, !isEditing else { return nil }
+    let rows = pageSnapshot.rows
+    guard let last = rows.last else { return nil }
+    let prior = rows.dropLast().last
+    let ending = prior?.separator ?? text.first(where: \.isNewline).map(String.init) ?? "\n"
+    let padding: String
+    if last.source.isEmpty {
+      if let prior {
+        // The empty row inside a fenced example belongs to the example.
+        guard !last.isCode, !prior.source.trimmingCharacters(in: .whitespaces).isEmpty else { return last }
+      } else {
+        // Only a front matter delimiter at EOF needs terminating here.
+        guard text != "\u{feff}", text.last?.isNewline == false else { return last }
+      }
+      padding = ending
+    } else {
+      padding = last.source.trimmingCharacters(in: .whitespaces).isEmpty ? ending : ending + ending
+    }
+    let delta = PageEdits.Edit(before: "", after: padding, offset: text.utf16.count)
+    changeStructure(text + padding, undo: undo, action: "Continue Writing", edit: delta)
+    return pageSnapshot.rows.last
+  }
+
   /// Use the original row as a precondition. An edit arriving late from a
   /// reused text view must never overwrite a newer paragraph or a new note.
   @discardableResult
