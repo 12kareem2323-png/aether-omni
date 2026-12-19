@@ -4,7 +4,8 @@ on:
     branches: [trials/source-fidelity]
     paths:
       - '.github/workflows/source-trial.yml'
-      - 'tests/trials/**'
+      - 'tests/trials/replay.py'
+      - 'tests/trials/retrieval.rs'
       - 'core/aether-core/**'
   workflow_dispatch:
 permissions:
@@ -17,7 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [search, speech]
+        # Avoid repeatedly downloading the research corpus for unrelated
+        # changes to the note index. A manual run exercises both suites.
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["search","speech"]' || '["search"]') }}
     env:
       PYTHONUTF8: "1"
     steps:
