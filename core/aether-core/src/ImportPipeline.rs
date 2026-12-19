@@ -182,6 +182,7 @@ fn pdf(
     title: &str,
     source: &str,
     bytes: &[u8],
+    recognized_text: Option<&str>,
     clip: Option<&ClipContext>,
 ) -> Result<PathBuf> {
     let info = pdf_inspector::detect_pdf_type_mem(bytes)?;
@@ -204,21 +205,56 @@ fn pdf(
     let options = unpdf::RenderOptions::new()
         .with_frontmatter(false)
         .with_image_prefix("_assets/images/");
-    let md = unpdf::render::to_markdown(&doc, &options)?;
+    let original = crate::pdf_pages::hash(bytes);
+    let marked = unpdf::render::to_markdown(
+        &doc,
+        &options
+            .clone()
+            .with_page_markers(unpdf::PageMarkerStyle::Comment),
+    )?;
+    let (md, mut locations) =
+        match crate::pdf_pages::annotate(&marked, info.page_count, &original, recognized_text) {
+            Some(val) => val,
+            None => (unpdf::render::to_markdown(&doc, &options)?, vec![]),
+        };
     let body = format!(
         "{}\n\n[Original PDF](_assets/original.pdf) · {} pages · {:?}\n",
         md.trim(),
         info.page_count,
         info.pdf_type
     );
-    note(
+    let path = note(
         root,
         info.title.as_deref().unwrap_or(title),
         "pdf",
         source,
         &body,
         clip,
-    )
+    )?;
+    if !locations.is_empty() {
+        let written = fs::read_to_string(&path)?;
+        let body_start = written.len()
+            - crate::markdown_ast::Document::from_source(&written)
+                .body()
+                .len();
+        let start = body_start + written[body_start..].strip_prefix('\n').is_some() as usize;
+        ensure!(
+            written[start..].starts_with(md.trim()),
+            "Unexpected PDF note prefix"
+        );
+        for loc in &mut locations {
+            loc.start += start;
+            loc.end += start;
+        }
+        let map = crate::pdf_pages::PageMap {
+            version: 1,
+            note_sha256: crate::pdf_pages::hash(written.as_bytes()),
+            original_sha256: &original,
+            pages: &locations,
+        };
+        fs::write(assets.join("page-map.json"), serde_json::to_vec(&map)?)?;
+    }
+    Ok(path)
 }
 
 fn image(
@@ -417,7 +453,7 @@ pub fn run(
         } else {
             let bytes = read_bounded(&path, MAX_FILE)?;
             let main = match ext.as_str() {
-                "pdf" => pdf(stage.path(), title, filename, &bytes, clip)?,
+                "pdf" => pdf(stage.path(), title, filename, &bytes, recognized_text, clip)?,
                 "png" | "jpg" | "jpeg" | "webp" | "gif" | "tif" | "tiff" | "bmp" => {
                     image(stage.path(), title, filename, &bytes, recognized_text, clip)?
                 }

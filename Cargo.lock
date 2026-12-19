@@ -39,6 +39,7 @@ dependencies = [
  "comrak",
  "ed25519-dalek",
  "htmd",
+ "jiff",
  "llama-cpp-2",
  "nucleo-matcher",
  "pdf-inspector",

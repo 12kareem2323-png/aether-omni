@@ -1,12 +1,14 @@
 use anyhow::{Result, ensure};
 use std::{fs::File, io::Read, path::Path};
 pub mod capture_pipeline;
+pub mod checklist;
 #[path = "ImportPipeline.rs"]
 pub mod import_pipeline;
 pub mod index;
 pub mod markdown_ast;
 mod page_arrangement;
-mod page_search;
+pub mod page_search;
+mod pdf_pages;
 mod study_page;
 pub mod vault_search;
 

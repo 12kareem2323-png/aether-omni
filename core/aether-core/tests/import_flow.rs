@@ -229,6 +229,16 @@ fn imports_pdf_text_and_original() {
     assert!(fs::read_to_string(&path).unwrap().contains("Torque"));
     let assets = path.parent().unwrap().join("_assets");
     assert_eq!(fs::read(assets.join("original.pdf")).unwrap(), bytes);
+    let mapping: serde_json::Value =
+        serde_json::from_slice(&fs::read(assets.join("page-map.json")).unwrap()).unwrap();
+    let first = &mapping["pages"][0];
+    assert_eq!(first["page"], 1);
+    assert_eq!(first["ocr"], false);
+    let note = fs::read_to_string(&path).unwrap();
+    let start = first["start"].as_u64().unwrap() as usize;
+    let end = first["end"].as_u64().unwrap() as usize;
+    assert!(note[start..end].contains("Torque"));
+    assert!(!note[start..end].contains("Original PDF"));
     let images: Vec<_> = fs::read_dir(assets.join("images")).unwrap().collect();
     assert!(!images.is_empty(), "PDF contains an embedded raster");
     assert_eq!(index::search(&vault, "Torque").unwrap().len(), 1);

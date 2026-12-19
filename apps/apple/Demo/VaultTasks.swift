@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 struct VaultTaskItem: Identifiable, Sendable {
@@ -7,6 +8,40 @@ struct VaultTaskItem: Identifiable, Sendable {
   let title: String
   let path: String
   let checked: Bool
+  let due: String?
+  let checkDate: Bool
+  private let mark: Int
+  private let digest: [UInt8]
+
+  enum Schedule: String, CaseIterable {
+    case all = "All", today = "Due by today", dated = "Scheduled"
+  }
+
+  func matches(_ filter: Schedule, today: String) -> Bool {
+    switch filter {
+    case .all: true
+    case .today: due.map { $0 <= today } ?? false
+    case .dated: due != nil
+    }
+  }
+
+  func dueLabel(today: String) -> String? {
+    if checkDate { return "Check date" }
+    guard let due else { return nil }
+    if checked { return due }
+    if due == today { return "Due today" }
+    return due < today ? "Overdue · " + due : "Due " + due
+  }
+
+  private static func fingerprint(_ source: String) -> [UInt8] {
+    Array(SHA256.hash(data: Data(source.utf8)))
+  }
+
+  func validate(_ source: String) throws {
+    // An insertion can leave an identical task at the old offset. Check the
+    // snapshot before mutating so a stale row never ticks the wrong line.
+    guard Self.fingerprint(source) == digest else { throw NoteFileError.changed }
+  }
 
   static func scan(in vault: URL, notes: [NoteFile], current: URL?, draft: String) -> [Self] {
     var results: [Self] = []
@@ -16,10 +51,14 @@ struct VaultTaskItem: Identifiable, Sendable {
         guard let source = page.url == current ? draft : (try? NoteFiles.read(page.url, in: vault).0),
               source.contains("[") else { return }
         let path = page.url.pathComponents.dropFirst(vault.pathComponents.count).joined(separator: "/")
-        for line in MarkdownBlock.parse(source) where !line.isCode {
-          guard let m = line.source.firstMatch(of: /^\s*[-+*]\s+\[([xX ])\]\s+(.+)$/) else { continue }
-          results.append(Self(id: ID(note: page.url, offset: line.id), raw: line.source,
-            title: String(m.output.2), path: path, checked: m.output.1 != " "))
+        let entries = checklistEntries(source: source)
+        guard !entries.isEmpty else { return }
+        let digest = fingerprint(source)
+        for entry in entries {
+          if Task.isCancelled { return }
+          results.append(Self(id: ID(note: page.url, offset: Int(entry.lineUtf16)), raw: entry.raw,
+            title: entry.title, path: path, checked: entry.checked,
+            due: entry.dueIso, checkDate: entry.checkDate, mark: Int(entry.markUtf16), digest: digest))
         }
       }
     }
@@ -27,15 +66,13 @@ struct VaultTaskItem: Identifiable, Sendable {
   }
 
   func toggled(in source: String) throws -> String {
+    try validate(source)
     let text = source as NSString
     let range = NSRange(location: id.offset, length: raw.utf16.count)
-    guard NSMaxRange(range) <= text.length, text.substring(with: range) == raw,
-          let mark = raw.firstMatch(of: /^\s*[-+*]\s+\[([xX ])\]/)?.range,
-          let open = raw[mark].lastIndex(of: "[")
+    guard NSMaxRange(range) <= text.length, text.substring(with: range).utf8.elementsEqual(raw.utf8),
+          range.contains(mark), checked ? [88, 120].contains(text.character(at: mark)) : text.character(at: mark) == 32
     else { throw NoteFileError.changed }
-    let index = raw.index(after: open)
-    let offset = raw[..<index].utf16.count + id.offset
-    return text.replacingCharacters(in: NSRange(location: offset, length: 1), with: checked ? " " : "x")
+    return text.replacingCharacters(in: NSRange(location: mark, length: 1), with: checked ? " " : "x")
   }
 }
 
@@ -45,6 +82,9 @@ struct VaultTasks: View {
   @State private var rows: [VaultTaskItem] = []
   @State private var query = ""
   @State private var completed = false
+  @State private var schedule = VaultTaskItem.Schedule.all
+  @State private var today = TaskNoteRecord.day(.now)
+  @Environment(\.noteTheme) private var theme
   @State private var loading = true
   @State private var generation = 0
   @State private var problem: String?
@@ -59,13 +99,26 @@ struct VaultTasks: View {
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }
       TextField("Search task or note", text: $query).textFieldStyle(.roundedBorder)
-      Toggle("Include completed", isOn: $completed)
+      HStack {
+        Picker("Deadline", selection: $schedule) {
+          ForEach(VaultTaskItem.Schedule.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 305)
+        Spacer()
+        Toggle("Include completed", isOn: $completed)
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+        today = TaskNoteRecord.day(.now)
+      }
       if let problem { Text(problem).font(.callout).foregroundStyle(.secondary) }
       let matches = rows.filter {
-        (completed || !$0.checked) && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.path.localizedCaseInsensitiveContains(query))
+        (completed || !$0.checked) && $0.matches(schedule, today: today) &&
+          (query.isEmpty || $0.raw.localizedCaseInsensitiveContains(query) || $0.path.localizedCaseInsensitiveContains(query))
       }
       if loading { ProgressView("Reading checklists…").frame(maxWidth: .infinity, maxHeight: .infinity) }
-      else if matches.isEmpty { ContentUnavailableView("No matching tasks", systemImage: "checklist") }
+      else if matches.isEmpty {
+        ContentUnavailableView(schedule == .today ? "Nothing due" : "No matching tasks", systemImage: "checklist",
+                               description: Text("Change the filter or add a checklist in a note."))
+      }
       else {
         List(matches) { row in
           HStack(spacing: 10) {
@@ -76,12 +129,21 @@ struct VaultTasks: View {
               Text(verbatim: row.path).lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Open note", systemImage: "arrow.up.right") { dismiss(); session.openLinkedPage(row.id.note) }
+            if let label = row.dueLabel(today: today) {
+              let warning = row.checkDate || (!row.checked && (row.due ?? today) < today)
+              Label(label, systemImage: row.checkDate ? "exclamationmark.triangle" : "calendar")
+                .font(.caption.weight(.medium)).monospacedDigit()
+                .foregroundStyle(warning ? Color.orange : StudioLook(preset: theme).accent)
+                .help(row.checkDate ? "Use one final date like [due:: 2027-04-20]." : (row.due ?? label))
+            }
+            Button("Open task in note", systemImage: "arrow.up.right") { open(row) }
               .buttonStyle(.borderless).labelStyle(.iconOnly)
           }.padding(.vertical, 3)
         }.listStyle(.plain)
       }
-    }.padding(18).frame(minWidth: 460, idealWidth: 580, minHeight: 360, idealHeight: 460)
+      Label("End a task with [due:: YYYY-MM-DD] or 📅 YYYY-MM-DD.", systemImage: "info.circle")
+        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+    }.padding(18).frame(minWidth: 510, idealWidth: 630, minHeight: 360, idealHeight: 480)
     .task(id: generation) {
       guard let vault = session.vault else { loading = false; return }
       let pages = session.catalog.notes, current = session.note, draft = session.text
@@ -91,6 +153,20 @@ struct VaultTasks: View {
       guard !Task.isCancelled else { return }
       rows = result
       loading = false
+    }
+  }
+
+  private func open(_ item: VaultTaskItem) {
+    guard session.save() else { problem = session.error; return }
+    session.openLinkedPage(item.id.note)
+    do {
+      guard session.note == item.id.note else { throw NoteFileError.changed }
+      try item.validate(session.text)
+      session.searchReveal = .init(note: item.id.note, offset: item.id.offset)
+      dismiss()
+    } catch {
+      problem = "This checklist changed. Choose the task again."
+      generation += 1
     }
   }
 
