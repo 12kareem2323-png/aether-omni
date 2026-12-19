@@ -31,7 +31,12 @@ public enum ImageText {
   }
 
   private struct Scan: Encodable {
-    let original_sha256: String
+    enum CodingKeys: String, CodingKey {
+      case originalDigest = "original_sha256"
+      case pages
+    }
+
+    let originalDigest: String
     let pages: [String: String]
   }
 
@@ -84,7 +89,7 @@ public enum ImageText {
     }
     guard !pages.isEmpty else { return nil }
     let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    guard let bytes = try? JSONEncoder().encode(Scan(original_sha256: digest, pages: pages))
+    guard let bytes = try? JSONEncoder().encode(Scan(originalDigest: digest, pages: pages))
     else { return nil }
     return String(decoding: bytes, as: UTF8.self)
   }

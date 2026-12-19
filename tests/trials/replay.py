@@ -41,6 +41,12 @@ def tree(revision, work):
                 shutil.copytree(src, dest)
             else:
                 shutil.copyfile(src, dest)
+    # The old API was internal. Expose it to this disposable test binary only.
+    if revision == BASE:
+        lib = work / rel / "src/lib.rs"
+        original = lib.read_text(encoding="utf8")
+        assert "\nmod page_search;" in original
+        lib.write_text(original.replace("\nmod page_search;", "\npub mod page_search;"), encoding="utf8")
     dest = work / rel / "examples/replay.rs"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text((HERE/"retrieval.rs").read_text(encoding="utf8"), encoding="utf8")
