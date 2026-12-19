@@ -1,0 +1,77 @@
+[
+  [
+    "run-llama/llama_index",
+    "Native citation design",
+    "Check a verbatim note span, original line or transcript segment and refuse changed text. Compare the existing normalised excerpt and a guarded copy."
+  ],
+  [
+    "huggingface/sentence-transformers",
+    "Existing MiniLM · Core ML",
+    "Compare literal, paraphrased and out-of-scope questions on the same notes, with and without local semantic search."
+  ],
+  [
+    "xhluca/bm25s",
+    "Isolated lexical ranker",
+    "Score the same passage set using the actual sparse ranker. Check exact terms, paraphrases, and cases with no relevant note."
+  ],
+  [
+    "ggml-org/llama.cpp",
+    "Existing runtime · two GGUF models",
+    "Compare free text with evidence-only answers. Check unsupported numeric claims, misleading prompts, latency and peak memory."
+  ],
+  [
+    "ggml-org/whisper.cpp",
+    "Bundled engine · two models and a decoding change",
+    "Keep the base model as the control. Try a larger quantised model and greedy decoding. Score the same science and reading audio."
+  ],
+  [
+    "snakers4/silero-vad",
+    "Two pinned GGML versions",
+    "Check each VAD against the identical decoder without VAD. Count false words in pauses and caption timing errors."
+  ],
+  [
+    "kivikakk/comrak",
+    "Native task extraction",
+    "Find checkbox positions using Markdown structure. Check quoted examples, code, metadata, CRLF and nested lists against the existing scanner."
+  ],
+  [
+    "iyulab/unpdf",
+    "Page-aware import",
+    "Retain a page locator while importing documents. Verify source hash, page attribution, extracted text and scan fallbacks."
+  ],
+  [
+    "tesseract-ocr/tesseract",
+    "Isolated OCR engine",
+    "Compare the current Vision reader to Tesseract on identical rendered technical pages. Check quantities separately."
+  ],
+  [
+    "helix-editor/nucleo",
+    "Existing native matcher",
+    "Reuse a catalogue and partition the best results. Compare ranking and query time with the previous implementation."
+  ],
+  [
+    "rusqlite/rusqlite",
+    "Existing local FTS5 index",
+    "Compare full text queries and reopening matches before and after the query plan change. Recheck disk revisions."
+  ],
+  [
+    "apple/swift-algorithms",
+    "Bounded selection",
+    "Measure the previous sort, the library’s actual minimum selection and the specialised native selection for the same ordered keys."
+  ],
+  [
+    "BurntSushi/jiff",
+    "Civil calendar dates",
+    "Recognise explicit Markdown deadlines. Reject impossible dates and conflicts. Check tasks due today in local calendar time."
+  ],
+  [
+    "steveruizok/perfect-freehand",
+    "Isolated vector pen",
+    "Compare the exported stroke path and pressure outline on identical recorded input events. Check endpoint error, corners and drawing cost."
+  ],
+  [
+    "google/ink-stroke-modeler",
+    "Isolated C++ pen",
+    "Compare the live stroke filter on the same coordinates and timing. Check lag, pressure and output volume."
+  ]
+]

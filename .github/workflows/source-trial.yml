@@ -1,0 +1,38 @@
+name: Aether evidence replay
+on:
+  push:
+    branches: [trials/source-fidelity]
+    paths:
+      - '.github/workflows/source-trial.yml'
+      - 'tests/trials/**'
+      - 'core/aether-core/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [search, speech]
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm x64 runtime
+        run: python -c "import platform,sys; print(platform.machine(),sys.version); assert platform.machine().lower() in ['amd64', 'x86_64'] and sys.version_info >= (3, 12)"
+      - name: Compare the same page ranking and full-text lookups
+        if: matrix.suite == 'search'
+        run: python tests/trials/replay.py "$env:RUNNER_TEMP\replay"
+      - name: Prepare the CPU speech test
+        if: matrix.suite == 'speech'
+        run: python -m pip install --only-binary=":all:" jiwer==4.0.0 imageio-ffmpeg==0.6.0
+      - name: Compare the same public lecture and reading samples
+        if: matrix.suite == 'speech'
+        run: python tests/trials/windows_voice.py
