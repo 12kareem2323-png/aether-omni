@@ -4,6 +4,13 @@ Download the ZIP for your processor from [GitHub Releases](https://github.com/12
 
 The preview is ad hoc signed. Apple has not notarised it. Gatekeeper may block a downloaded copy. A matching checksum verifies that the bytes match the release. It does not establish an Apple-verified developer identity. If your Mac requires notarised software, use a local source build instead of disabling security protections.
 
+## Open your first notebook
+
+1. Unzip the Mac app for your processor. Start Aether and try the starter notebook. You can use **Help → Beam Lab** with a notebook open.
+2. To try the [three linked notes](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Beam-Lab.zip), unzip the sample, choose **Open Vault** and select the **Beam Lab** folder. Leave the drawing and its companion files in place. The **Mechanics** folder should show three notes.
+3. If **Opening your notes…** stays on screen, check whether macOS is waiting for your decision about access to that folder. Only allow access to a location you want Aether to use. If the folder is stored in the cloud, make sure it’s available offline in Finder. Use **Open Vault** to select the folder again.
+4. If you prefer to keep the app out of Documents, try the [browser notebook](https://12kareem2323-png.github.io/aether-omni/#notebook) or the starter notebook. Keep a backup before opening your own files with a preview build.
+
 ## Check an archive
 
 Put the ZIP and the matching `.sha256` file from [the release](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.12.0) together. In Terminal, open that folder and run the command for your Mac. Keep the original filenames. If the result does not say `OK`, stop and check the two files.
@@ -57,6 +64,14 @@ scripts/test_mac_notes.sh "$HOME/Applications/Aether Omni Intel Check.app"
 The test script reads the app's CPU architecture, selects the matching Swift bindings and links against the libraries in that bundle. Swift runs natively. The Intel tests and model workers run through Rosetta. You can also pass the extracted app from the matching release ZIP after building its bindings locally. The `--no-models` test always builds for the host Mac.
 
 Rosetta checks compatibility. Measure speed and battery life on a physical Intel Mac.
+
+### Check a release before publishing
+
+Run the following from the repository root with the two Mac ZIPs, their checksums, the two sample archives, the two tutorial videos and captions in the same folder. This also checks the sizes printed on the website against the ZIPs, in decimal megabytes.
+
+```sh
+python3 tests/web/release_links.py --archives /path/to/release-folder
+```
 
 ### Signing and notarisation
 
