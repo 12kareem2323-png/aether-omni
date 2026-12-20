@@ -30,6 +30,20 @@ import Foundation
     precondition(warm.count == 1 && warm[0].similarity == cold[0].similarity)
     let hot = try await restored.matches(passages: [query], current: note, pages: profiles)
     precondition(hot.count == 1 && hot[0].evidence == evidence)
+    // A dozen identical passages should select the same file paths even
+    // when their input order is reversed. The map still sees all matches.
+    let tied = profiles.prefix(35).reversed().map { file in
+      var copy = file
+      copy.ideaPassages = [evidence]
+      return copy
+    }
+    let entire = try await restored.matches(passages: [query], current: note, pages: tied)
+    precondition(entire.count == tied.count)
+    for limit in [0, 2, 12, 35, 65] {
+      let window = try await restored.matches(passages: [query], current: note, pages: tied, limit: limit)
+      precondition(window.map { $0.page.url } == entire.prefix(limit).map { $0.page.url })
+      precondition(window.allSatisfy { $0.evidence == evidence && $0.similarity == hot[0].similarity })
+    }
     do {
       _ = try await restored.matches(passages: [query + " Edited."], current: note, pages: profiles)
       preconditionFailure("A changed passage must never use the old embedding.")

@@ -1,0 +1,16 @@
+{
+  "durations": {
+    "press": 110,
+    "settle": 220,
+    "page": 185,
+    "confirm": 380,
+    "count": 145,
+    "reveal": 340,
+    "stagger": 45,
+    "step": 160
+  },
+  "ease": [0.18, 0.77, 0.24, 1],
+  "spring": { "bounce": 0.09 },
+  "distance": { "magnet": 4, "pageLift": 6, "countLift": 5, "reach": 11 },
+  "pressScale": 0.972
+}

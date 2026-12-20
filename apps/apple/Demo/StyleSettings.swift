@@ -13,7 +13,7 @@ struct VaultStyle: Codable, Equatable, Sendable {
   var accent: Accent = .system
   var measure: Measure = .normal
   var spacing: Spacing = .normal
-  var theme: NoteTheme?
+  var theme: NoteTheme? = .blueHour
   // Optional for existing vaults saved before font overrides.
   var face: PageTypeface?
   var readingFace: PageTypeface {

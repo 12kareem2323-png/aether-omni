@@ -57,6 +57,8 @@ const boardDiagrams = new Map([
   }]
 ]);
 
+beamStudy.register(boardDiagrams);
+
 function boardShapePath(kind, x, y, endX, endY) {
   const segment = "M" + x + " " + y + "L" + endX + " " + endY;
   switch (kind) {
@@ -110,6 +112,90 @@ function snapshotBoard(board) {
     strokes: Array.from(board.querySelectorAll(".board-lines polyline"), readStroke)};
 }
 
+// The palette is a secondary path. Ordinary colour and width controls still
+// work on constrained browsers. Create the dialog only when a student asks.
+const penRecipes = [
+  ["Line", "paper", 1.5], ["Label", "blue", 3], ["Title", "blue", 6],
+  ["Mark", "coral", 6], ["Edit", "coral", 1.5], ["Check", "green", 3]
+];
+function penWheel(trigger, active, apply) {
+  const board = trigger.closest(".inline-board");
+  const dialog = document.createElement("dialog");
+  dialog.className = "pen-wheel";
+  dialog.setAttribute("aria-label","Pen presets");
+  const wheel = document.createElement("div");
+  wheel.className = "wheel-options";
+  const done = document.createElement("button");
+  done.type = "button";
+  done.className = "wheel-close";
+  done.textContent = "Close";
+  done.addEventListener("click", () => dialog.close());
+  const choices = penRecipes.map(([name, ink, size], i) => {
+    const choice = document.createElement("button");
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    line.setAttribute("viewBox","0 0 48 20");
+    line.setAttribute("aria-hidden","true");
+    const path = document.createElementNS(line.namespaceURI,"path");
+    path.setAttribute("d","M4 13 C18 -4 28 24 44 6");
+    path.setAttribute("stroke-linecap","round");
+    path.setAttribute("stroke-width",size);
+    path.setAttribute("fill","none");
+    line.append(path);
+    choice.type = "button";
+    choice.dataset.recipe = name;
+    const swatch = board.querySelector('.board-palette [data-ink="'+ink+'"]');
+    choice.setAttribute("aria-label", name + ", " + swatch.title + ", " +
+      ({1.5:"fine",3:"medium",6:"bold"})[size]);
+    choice.title = choice.getAttribute("aria-label");
+    choice.style.setProperty("--swatch",ink === "paper" ? "var(--pen)" : "var(--"+ink+"-ink)");
+    choice.style.setProperty("--x", (Math.sin(i*Math.PI/3)*34).toFixed(3) + "%");
+    choice.style.setProperty("--y", (-Math.cos(i*Math.PI/3)*34).toFixed(3) + "%");
+    const selected = ink === active.ink && size === active.size;
+    choice.setAttribute("aria-pressed",String(selected));
+    if (selected) choice.autofocus = true;
+    choice.append(line,name);
+    choice.addEventListener("click",() => {
+      dialog.close();
+      if (!selected) apply(ink,size);
+    });
+    wheel.append(choice);
+    return choice;
+  });
+  wheel.append(done);
+  dialog.append(wheel);
+  dialog.addEventListener("click", e => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+  });
+  dialog.addEventListener("keydown", e => {
+    if (!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) return;
+    const index = choices.indexOf(document.activeElement);
+    const by = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+    e.preventDefault();
+    choices[index < 0 ? 0 : (index+by+choices.length)%choices.length].focus();
+  });
+  dialog.addEventListener("close", () => {
+    deskMotion.finish(wheel);
+    dialog.remove();
+    if (!document.querySelector("dialog.pen-wheel[open]") && trigger.isConnected &&
+        (document.activeElement === document.body || document.activeElement === trigger)) {
+      trigger.focus({preventScroll:true});
+    }
+  }, {once:true});
+  board.append(dialog);
+  // WebKit can leave focus on the expand button after a pointer press.
+  // Give the nested dialog a stable opener for Escape and VoiceOver.
+  trigger.focus({preventScroll:true});
+  dialog.showModal();
+  // Keep every hit area stationary. Animate just the stroke samples.
+  for (const choice of choices) {
+    deskMotion.play(choice.firstChild, [{transform:"scale(.76)",opacity:.48},
+      {transform:"scale(1.04)",offset:.7},{transform:"scale(1)",opacity:1}],
+      deskMotion.timing.durations.settle);
+  }
+}
+
 function createInlineBoard(saved = [], redoStack = []) {
   const board = document.querySelector("#inline-board-template").content.firstElementChild.cloneNode(true);
   const surface = board.querySelector(".board-surface");
@@ -153,6 +239,10 @@ function createInlineBoard(saved = [], redoStack = []) {
   }
 
   function showGuide(key) {
+    const title = boardDiagrams.get(key)?.name;
+    if (title && !Array.from(select.options).some(option => option.value === key)) {
+      select.add(new Option(title, key));
+    }
     select.value = boardDiagrams.has(key) ? key : "";
     surface.querySelector(".board-guide")?.remove();
     const guide = makeBoardGuide(board, select.value);
@@ -184,6 +274,17 @@ function createInlineBoard(saved = [], redoStack = []) {
   for (const record of strokes) appendLine(record);
   applyPen(saved.pen, saved.width);
   syncHistory();
+  const picker = board.querySelector(".pen-presets");
+  if (window.HTMLDialogElement?.prototype.showModal) {
+    picker.hidden = false;
+    picker.addEventListener("click", () => {
+      finish();
+      penWheel(picker, {ink:nib.dataset.ink, size:Number(width.value)}, (ink, size) => {
+        applyPen(ink, size);
+        changed();
+      });
+    });
+  }
   palette.addEventListener("click", event => {
     const pen = event.target.closest("button[data-ink]");
     if (!pen || pen.dataset.ink === nib.dataset.ink) return;
@@ -289,6 +390,13 @@ function createInlineBoard(saved = [], redoStack = []) {
     }
     const focused = document.activeElement;
     syncHistory();
+    const mark = (forward ? redo : undo).querySelector("svg");
+    deskMotion.finish((forward ? undo : redo).querySelector("svg"));
+    const turn = forward ? 1 : -1;
+    deskMotion.play(mark, [
+      {transform:"rotate(0)"}, {transform:"rotate(" + 22 * turn + "deg)", offset:0.42},
+      {transform:"rotate(0)"}
+    ], deskMotion.timing.durations.settle);
     if (focused === undo && undo.disabled) redo.focus({preventScroll: true});
     if (focused === redo && redo.disabled) undo.focus({preventScroll: true});
     changed();

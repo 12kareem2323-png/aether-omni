@@ -37,6 +37,22 @@ import Foundation
     guard let answer = reply.answer?.lowercased() else { fatalError(reply.message ?? "No answer") }
     print("Answer from personal notebook:", answer)
     precondition(answer.contains("light") || answer.contains("plant") || answer.contains("sugar"))
+    // Discovery is a separate decision from giving the model a passage.
+    precondition(StudySearch.offersConnection(best: 0.44, next: 0.31, termCount: 4))
+    precondition(!StudySearch.offersConnection(best: 0.44, next: 0.40, termCount: 4))
+    precondition(!StudySearch.offersConnection(best: 0.39, next: nil, termCount: 5))
+    precondition(!StudySearch.offersConnection(best: 0.45, next: 0.20, termCount: 1))
+    var discovery = best
+    discovery.possibleConnection = true
+    precondition(!discovery.canExplain)
+    let refused = try await all.answer(question, using: [discovery], engine: AssistantEngine(package: nil))
+    precondition(refused.answer == nil && refused.followUp == nil && refused.message?.contains("related") == true)
+    let exact = try await all.answer("What was the recorded voltage?", using: [best], engine: AssistantEngine(package: nil))
+    precondition(exact.answer == nil && exact.followUp == nil && exact.message?.contains("couldn’t find") == true)
+    let quoted = try await all.retrieve("Quote photosynthesis")
+    precondition(quoted.first?.lookupMode == .wording && !quoted.contains(where: { $0.canExplain }))
+    let quotedReply = try await all.answer("Quote photosynthesis", using: quoted, engine: AssistantEngine(package: nil))
+    precondition(quotedReply.answer == nil && quotedReply.message?.contains("Copy with source") == true)
     let semantic = try await search(true, false).retrieve("Vegetation uses sunlight to make glucose.")
     precondition(semantic.first?.page == note && semantic.first?.semantic == true)
     let spoken = try await search(false, true).retrieve("What is evaporation?")

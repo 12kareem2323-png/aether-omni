@@ -75,6 +75,7 @@ final class NotesSession: ObservableObject {
   @Published private(set) var homeNote: URL?
   @Published var showingQuickAdd = false
   @Published var showingWalkthrough = false
+  @Published var showingBeam = false
   enum FilePanel { case openVault, importFiles }
   @Published var filePanel: FilePanel?
   @Published var isImporting = false
@@ -832,19 +833,26 @@ final class NotesSession: ObservableObject {
   }
 
   private let descriptions = SavedPageDescriptions()
+  private var descriptionJobs: [URL: Task<Void, Never>] = [:]
 
   private func updateCatalogueEntry(_ note: URL) {
     // The comparison limit is unrelated to how much Markdown fits in a
     // frame. Apply small checklist edits immediately, and compute previews,
     // passages, links and task counts for longer notes on the serial worker.
+    // Never drain a queue of superseded previews after a burst of saves.
+    // Jobs are per URL so switching pages still publishes the previous note.
+    descriptionJobs.removeValue(forKey: note)?.cancel()
     guard let vault, let stamp = CatalogFileStamp(note) else { return }
     if stamp.size <= 4096 {
       applyDescription(NoteFiles.describe(note, modified: .now))
       return
     }
-    Task(priority: .utility) { [weak self, descriptions] in
-      guard let record = await descriptions.read(note, vault: vault, expected: stamp),
-            let self, self.vault == vault, CatalogFileStamp(note) == stamp else { return }
+    descriptionJobs[note] = Task(priority: .medium) { [weak self, descriptions] in
+      let record = await descriptions.read(note, vault: vault, expected: stamp)
+      // A replacement owns this dictionary entry after cancellation.
+      guard !Task.isCancelled, let self else { return }
+      self.descriptionJobs[note] = nil
+      guard let record, self.vault == vault, CatalogFileStamp(note) == stamp else { return }
       self.applyDescription(record)
     }
   }
@@ -945,6 +953,8 @@ final class NotesSession: ObservableObject {
       return
     }
     linkRefresh?.cancel()
+    for job in descriptionJobs.values { job.cancel() }
+    descriptionJobs.removeAll()
     externalRevision = nil
     if remember { UserDefaults.standard.set(root.path, forKey: "AetherNotes.lastVault") }
     previewNote = nil
@@ -1334,14 +1344,19 @@ final class NotesSession: ObservableObject {
 
   func newNote() { createPage(name: "Untitled", source: "# \n\n") }
 
-  func startForcePractice(dark: Bool) {
-    guard let vault, save() else { return }
+  @discardableResult
+  func startForcePractice(dark: Bool, beam: BeamBalance? = nil) -> Bool {
+    guard let vault, save() else { return false }
     do {
-      let url = try VelinBoardLink.practiceNote(in: vault, folder: folder ?? vault, dark: dark)
+      let url = try VelinBoardLink.practiceNote(in: vault, folder: folder ?? vault, dark: dark, beam: beam)
       search = ""
       indexNewPage(url)
       openNote(url)
-    } catch { self.error = error.localizedDescription }
+      return true
+    } catch {
+      self.error = error.localizedDescription
+      return false
+    }
   }
 
   func quickClass(_ subject: String = "") {

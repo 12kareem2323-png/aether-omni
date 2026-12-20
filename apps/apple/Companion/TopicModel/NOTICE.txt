@@ -1,0 +1,7 @@
+Aether • Connections
+
+This directory can contain sentence-transformers/all-MiniLM-L6-v2, Apache License 2.0.
+Original weights https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+Core ML conversion https://huggingface.co/haihengh/all-MiniLM-L6-v2-coreml/tree/c683f20435a63c9884472f5de9f56865e865fd99
+
+To include the model in a local build, run python3 scripts/stage_mobile_model.py from the project root. The prepared build includes the Apache license next to the weights. Without the model, explicit note links and search are still available. No model downloads happen inside the app.

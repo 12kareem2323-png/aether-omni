@@ -8,8 +8,18 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   case alpine = "Alpine", letterpress = "Letterpress", terminal = "Terminal", lavender = "Lavender"
   case coral = "Coral Reef", slate = "Slate Studio", brass = "Brass Ledger", glacier = "Glacier"
   case observatory = "Observatory", herbarium = "Herbarium", drafting = "Drafting Room", zine = "Print Studio"
+  case blueHour = "Blue Hour", stickerBook = "Sticker Book"
+
+  var studio: StudyStudio? {
+    switch self {
+    case .blueHour: .blue
+    case .stickerBook: .sticker
+    default: nil
+    }
+  }
   var emblem: String? {
     switch self {
+    case .blueHour: "🌃"; case .stickerBook: "🏷️"
     case .halo: "🪐"; case .dusk: "🌆"; case .fjord: "🌠"; case .koi: "🪷"
     case .observatory: "🌙"; case .herbarium: "🌿"; case .drafting: "📐"; case .zine: "🖋️"
     case .manuscript: "📜"; case .blueprint: "📏"; case .field: "🧭"; case .graphite: "✏️"
@@ -75,6 +85,12 @@ enum NoteTheme: String, CaseIterable, Codable, Sendable, Identifiable {
   // Preserve the original case names and raw values for existing vaults.
   var design: Design {
     switch self {
+    case .blueHour:
+      Design(0xEDEDF3, 0x171721, 0x313E90, 0x47475C, 0x171721, 0xEDEDF3, 0xC3C3CC, 0xE2E3ED,
+             .sky, .soft, 12, .sans, .plain, .normal, .normal)
+    case .stickerBook:
+      Design(0xFFFFFF, 0x000000, 0x100F18, 0x5C4ADE, 0x171527, 0xFFFFFF, 0xE9CCFF, 0x55DB9C,
+             .play, .soft, 22, .round, .dots, .generous, .relaxed)
     case .halo:
       Design(0xF8F8FF, 0x1B2040, 0x5244C4, 0x007275, 0x12142C, 0xF4F2FF, 0xB6A6FF, 0x5BE0D5,
              .sky, .soft, 27, .round, .plain, .normal, .relaxed)

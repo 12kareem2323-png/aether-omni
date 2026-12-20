@@ -171,26 +171,57 @@ struct MarkdownBlock: Identifiable {
     var offset = document.utf16.count - text.utf16.count
     var lines: [MarkdownBlock] = []
     var fence: (character: Character, count: Int)?
-    for raw in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-      let line = String(raw)
-      let suffix = raw.endIndex < text.endIndex ? String(text[raw.endIndex]) : ""
-      let trimmed = line.trimmingCharacters(in: .whitespaces)
-      let leading = trimmed.prefix { $0 == trimmed.first }
-      let marker = leading.count >= 3 && (trimmed.first == "\u{60}" || trimmed.first == "~")
-      let fenced = fence != nil || marker
-      if let current = fence {
-        if marker, leading.first == current.character, leading.count >= current.count,
-          trimmed.dropFirst(leading.count).trimmingCharacters(in: .whitespaces).isEmpty
-        {
-          fence = nil
+    // Read UTF-8 line boundaries once. All outputs still use TextKit's
+    // UTF-16 ranges. Keep original separators, including a final empty row.
+    var storage = text
+    storage.withUTF8 { bytes in
+      var start = 0
+      while true {
+        var end = start
+        var width = 0
+        // UTF-8 continuation bytes cannot start a newline. Recognise LF,
+        // VT, FF, CR, CRLF, U+0085 (NEL), U+2028 and U+2029 as Swift does.
+        findBreak: while end < bytes.count {
+          switch bytes[end] {
+          case 10...13:
+            width = bytes[end] == 13 && end + 1 < bytes.count && bytes[end + 1] == 10 ? 2 : 1
+            break findBreak
+          case 0xc2 where end + 1 < bytes.count && bytes[end + 1] == 0x85:
+            width = 2
+            break findBreak
+          case 0xe2 where end + 2 < bytes.count && bytes[end + 1] == 0x80
+            && (bytes[end + 2] == 0xa8 || bytes[end + 2] == 0xa9):
+            width = 3
+            break findBreak
+          default: end += 1
+          }
         }
-      } else if marker, let first = leading.first {
-        fence = (first, leading.count)
+        let line = String(decoding: bytes[start..<end], as: UTF8.self)
+        let suffix = String(decoding: bytes[end..<(end + width)], as: UTF8.self)
+        // A fence can only begin at an indented or unindented marker.
+        // Check the first byte before invoking the Unicode whitespace rules.
+        var fenced = fence != nil
+        if let byte = line.utf8.first, byte == 96 || byte == 126 || byte <= 32 || byte >= 128 {
+          let trimmed = line.trimmingCharacters(in: .whitespaces)
+          if let first = trimmed.first, first == "\u{60}" || first == "~" {
+            let count = trimmed.prefix { $0 == first }.count
+            if count >= 3 {
+              fenced = true
+              if let current = fence {
+                if first == current.character, count >= current.count,
+                  trimmed.dropFirst(count).trimmingCharacters(in: .whitespaces).isEmpty {
+                  fence = nil
+                }
+              } else { fence = (first, count) }
+            }
+          }
+        }
+        let length = line.utf16.count
+        lines.append(MarkdownBlock(id: offset, source: line, length: length, isCode: fenced, separator: suffix))
+        if width == 0 { break }
+        offset += length + suffix.utf16.count
+        start = end + width
       }
-      lines.append(
-        MarkdownBlock(
-          id: offset, source: line, length: raw.utf16.count, isCode: fenced, separator: suffix))
-      offset += raw.utf16.count + suffix.utf16.count
     }
     return lines
   }
@@ -217,27 +248,54 @@ struct MarkdownBlock: Identifiable {
     return offsets
   }
 
-  var ideaText: String? {
+  private var ideaCandidate: String? {
     guard !isCode, (16...4000).contains(length) else { return nil }
     let text = source.trimmingCharacters(in: .whitespaces)
-    guard let first = text.first, !"#>|<!".contains(first), !text.contains("]("), !text.contains("[["),
-          !text.contains("`"), !text.contains("://"), text.split(whereSeparator: \.isWhitespace).count >= 4 else { return nil }
-    // The default Quick Class task and datestamp are the same on many pages.
-    // They must never be the reason to add a permanent reference.
-    guard text.firstMatch(of: NotePatterns.current.taskPrefix) == nil,
-          text.firstMatch(of: NotePatterns.current.dayFirst) == nil,
-          text.firstMatch(of: NotePatterns.current.monthFirst) == nil else { return nil }
-    return String(text.prefix(560))
+    guard let first = text.first, !"#>|<!".contains(first) else { return nil }
+    let bytes = text.utf8
+    guard !bytes.contains(96), !(bytes.contains(93) && text.contains("](")),
+          !(bytes.contains(91) && text.contains("[[")),
+          !(bytes.contains(58) && text.contains("://")) else { return nil }
+
+    // Stop after four words. Splitting the full paragraph into substrings is
+    // costly when picking just six passages from a long lecture.
+    var words = 0, inWord = false
+    for letter in text {
+      if letter.isWhitespace { inWord = false }
+      else if !inWord {
+        words += 1
+        if words == 4 { break }
+        inWord = true
+      }
+    }
+    guard words >= 4 else { return nil }
+
+    // Dates and default tasks in the Quick Class scaffold are not evidence
+    // that two lessons are about the same thing. Only run a regex when its
+    // required punctuation or leading digit could actually be present.
+    if bytes.contains(91), text.firstMatch(of: NotePatterns.current.taskPrefix) != nil { return nil }
+    if (!first.isASCII || first.isNumber), text.firstMatch(of: NotePatterns.current.dayFirst) != nil { return nil }
+    if bytes.contains(44), text.firstMatch(of: NotePatterns.current.monthFirst) != nil { return nil }
+    return text
   }
+
+  var ideaText: String? { ideaCandidate.map { String($0.prefix(560)) } }
 
   /// Keep source offsets for insertion and sample throughout longer documents.
   static func ideaBlocks(in blocks: [Self], limit: Int = 6) -> [Self] {
     guard limit > 0 else { return [] }
     let scaffold = classScaffold(in: blocks)
-    let prose = blocks.filter { !scaffold.contains($0.id) && $0.ideaText != nil }
-    if limit == 1 { return Array(prose.prefix(1)) }
-    guard prose.count > limit else { return prose }
-    return (0..<limit).map { prose[$0 * (prose.count - 1) / (limit - 1)] }
+    // Keep indexes only. Retaining a second array of every paragraph makes
+    // large note saves compete with the editor for memory.
+    var positions = [Int]()
+    for index in blocks.indices {
+      if !scaffold.contains(blocks[index].id), blocks[index].ideaCandidate != nil {
+        if limit == 1 { return [blocks[index]] }
+        positions.append(index)
+      }
+    }
+    guard positions.count > limit else { return positions.map { blocks[$0] } }
+    return (0..<limit).map { blocks[positions[$0 * (positions.count - 1) / (limit - 1)]] }
   }
 
   static let semanticMarker = "> Same idea · "

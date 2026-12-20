@@ -1,4 +1,5 @@
 import AppKit
+import PencilKit
 
 @main
 enum LinkedBoardCheck {
@@ -90,7 +91,49 @@ enum LinkedBoardCheck {
         print("Velin viewport, paper, eight editable diagrams, dark paper contrast, undo/redo, out-of-sheet ink and PNG round trips passed.")
     }
 
+    @MainActor private static func checkPencilDrawing() throws {
+        var controls: [PKStrokePoint] = []
+        for x in stride(from: 0, through: 120, by: 6) {
+            controls.append(PKStrokePoint(location: .init(x: x, y: 10), timeOffset: Double(x) / 120,
+                size: .init(width: 4, height: 4), opacity: 1, force: Double(x) / 240, azimuth: 0, altitude: .pi / 2))
+        }
+        let path = PKStrokePath(controlPoints: controls, creationDate: Date(timeIntervalSince1970: 10))
+        let marker = PKInk(.marker, color: .systemOrange)
+        let pen = PKInk(.pen, color: .systemBlue)
+        // An eraser cut out the middle. Don't connect the two surviving sides.
+        let mask = NSBezierPath(rect: CGRect(x: -8, y: 0, width: 45, height: 22))
+        mask.appendRect(CGRect(x: 79, y: 0, width: 50, height: 22))
+        let first = PKStroke(ink: pen, path: path, transform: .identity, mask: mask)
+        let second = PKStroke(ink: marker, path: path, transform: CGAffineTransform(
+            translationX: 150, y: 37).rotated(by: .pi / 2).scaledBy(x: 1.5, y: 1.5))
+        let portable = PKDrawing(strokes: [first, second]).dataRepresentation()
+        let bytes = try VelinLinked.pencilBoard(from: portable, title: "Bending moment", paper: .dots)
+        let board = try BoardFile.decode(bytes)
+        precondition(board.title == "Bending moment" && board.background == .dots)
+        precondition(board.elements.count == 3)
+        let a = board.elements[0], b = board.elements[1], c = board.elements[2]
+        precondition(a.kind == .stroke && b.kind == .stroke && c.pen == .highlighter)
+        precondition(b.points.first!.x - a.points.last!.x > 34)
+        precondition(abs(c.points.first!.x - c.points.last!.x) < 0.5)
+        precondition(abs(c.points.last!.y - c.points.first!.y - 180) < 0.5)
+        precondition(abs(c.width - 6) < 0.1 && abs(c.points.last!.pressure - 0.5) < 0.01)
+        let editor = DrawingSession(board: board, storesPreferences: false)
+        editor.selectedIDs = [a.id]
+        editor.deleteSelection()
+        precondition(editor.board.elements.map(\.id) == [b.id, c.id])
+        editor.undo()
+        precondition(editor.board.elements == board.elements)
+        editor.redo()
+        let reopened = try BoardFile.decode(BoardFile.encode(editor.board))
+        precondition(reopened.elements == [b, c])
+        for data in [Data(), Data("not ink".utf8), PKDrawing().dataRepresentation()] {
+            precondition((try? VelinLinked.pencilBoard(from: data, title: "", paper: .blank)) == nil)
+        }
+        print("PencilKit split strokes, lasso transform, pressure, native editing, undo and reopen passed.")
+    }
+
     @MainActor static func main() throws {
+        try checkPencilDrawing()
         let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("VelinLinkedCheck-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)

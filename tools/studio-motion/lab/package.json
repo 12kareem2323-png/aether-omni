@@ -1,0 +1,20 @@
+{
+  "name": "aether-animation-lab",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Local motion comparisons for maintainers. This folder is excluded from the native and Pages builds.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "overrides": { "classy-solid": "0.4.3" },
+  "devDependencies": {
+    "@tweenjs/tween.js": "25.0.0",
+    "esbuild": "0.28.2",
+    "konva": "10.14.0",
+    "two.js": "0.8.26",
+    "lume": "0.3.0-alpha.46",
+    "shifty": "3.0.9",
+    "ola": "1.2.2"
+  }
+}

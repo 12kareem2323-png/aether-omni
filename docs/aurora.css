@@ -288,6 +288,13 @@ button, a { -webkit-tap-highlight-color:transparent; }
 .download-section img { display:block; margin-bottom:16px; }
 .download-section .install-note { font-size:.89rem; max-width:500px; line-height:1.65; }
 .install-note a { text-decoration:underline; text-underline-offset:3px; }
+.download-check { max-width:500px; margin-top:6px; font-size:.91rem; line-height:1.55; }
+.download-check summary { width:fit-content; padding:11px 0; font-weight:620; color:#ddf4ff; }
+.download-check summary::marker { color:#9befff; }
+.download-check a { text-decoration:underline; text-underline-offset:3px; color:#e5f6ff; }
+.download-check a:hover, .download-check summary:hover { color:#9befff; }
+.download-check div { display:flex; flex-wrap:wrap; gap:0 20px; }
+.download-check div a { padding:11px 0; font-weight:600; }
 .download-links { flex:none; min-width:278px; }
 .download-links .button { padding:14px 18px; border-radius:14px; display:flex; gap:10px; justify-content:flex-start; width:100%; margin-bottom:9px; font-size:.98rem; }
 .download-links .button small { margin-left:auto; font-weight:520; }
@@ -310,8 +317,6 @@ button, a { -webkit-tap-highlight-color:transparent; }
   .hero-copy h1 { animation-delay:.075s; }
   .hero-copy .lead { animation-delay:.13s; }
   .hero-copy .actions, .hero-copy > .compatibility { animation-delay:.18s; }
-  .hero-grid > .notebook:not(:target) { animation:desk-arrive .66s .2s var(--ease) backwards; }
-  @keyframes desk-arrive { from { opacity:.2; } to { opacity:1; } }
   @keyframes float-in { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
   .hero-download, .repo-link, .edition, .download-links .button { transition:transform .32s var(--ease); }
   .hero-download:hover, .repo-link:hover, .edition:hover, .download-links .button:hover { transform:translateY(-2px); }

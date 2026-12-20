@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// Read the parent's proposal directly. Feeding measured widths back into
+/// the root view through @State can make the inspector change its own
+/// available width while the document is reflowing.
+struct DeskPanels: Equatable {
+  let dockTools: Bool
+  let browserWidth: CGFloat?
+  let popoverHeight: CGFloat
+
+  init(_ size: CGSize, tools: Bool, browsing: Bool) {
+    let width = size.width
+    dockTools = width >= 744
+    let requested: CGFloat = browsing ? (width * 0.46 / 8).rounded() * 8 : 320
+    browserWidth = width >= 640 ? min(540, max(320, requested)) : nil
+    popoverHeight = tools && !dockTools ? min(420, max(250, size.height - 80)) : 420
+  }
+}
+
 struct WritingDesk: View {
   @ObservedObject var session: NotesSession
   let note: URL
@@ -38,7 +55,10 @@ struct WritingDesk: View {
     let page = writingPage
     let tools = session.inspectorOpen && !session.writingFocus
       ? WritingInspector(session: session, note: note, typeface: $typeface, paper: $paper, wide: $wide) : nil
+    let usingTools = tools != nil
+    let browsing = session.researchTab != nil
     return GeometryReader { available in
+      let panels = DeskPanels(available.size, tools: usingTools, browsing: browsing)
       HStack(spacing: 11) {
         page.frame(minWidth: 0, maxWidth: .infinity)
           .clipShape(RoundedRectangle(cornerRadius: session.writingFocus ? 0 : radius, style: .continuous))
@@ -48,12 +68,12 @@ struct WritingDesk: View {
                 .strokeBorder(.primary.opacity(0.09)).allowsHitTesting(false)
             }
           }
-        if let tab = session.researchTab, available.size.width >= 640 {
-          research(tab).frame(width: min(540, max(320, available.size.width * 0.46)))
+        if let tab = session.researchTab, let width = panels.browserWidth {
+          research(tab).frame(width: width)
             .clipShape(session.vaultStyle.look.tile(18))
             .transition(panelTransition)
-        } else if let tools, available.size.width >= 744 {
-          tools.frame(width: min(298, max(263, available.size.width - 450)))
+        } else if let tools, panels.dockTools {
+          tools.frame(width: 298)
             .transition(panelTransition)
         }
       }
@@ -61,12 +81,12 @@ struct WritingDesk: View {
       .padding(session.writingFocus ? 0 : 11)
       .background { WorkspaceBackdrop(windowPane: true).ignoresSafeArea(.container, edges: .vertical) }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        if let tools, available.size.width < 744 {
+        if let tools, !panels.dockTools {
           HStack {
             Button("Page Tools", systemImage: "slider.horizontal.3") { compactTools.toggle() }
               .buttonStyle(StudioActionStyle(small: true))
               .popover(isPresented: $compactTools) {
-                tools.frame(width: 276, height: min(420, max(250, available.size.height - 80)))
+                tools.frame(width: 276, height: panels.popoverHeight)
               }
             Spacer()
             Button("Ask tutor", systemImage: session.vaultStyle.look.icon("sparkles")) { session.openTutor() }
@@ -74,10 +94,14 @@ struct WritingDesk: View {
           }.padding(.horizontal, 12).padding(.bottom, 8)
         }
       }
-      .sheet(isPresented: Binding(get: { available.size.width < 640 && session.researchTab != nil }, set: { if !$0 && available.size.width < 640 { session.closeResearch() } })) {
+      .sheet(isPresented: Binding(
+        get: { panels.browserWidth == nil && session.researchTab != nil },
+        set: { if !$0 && panels.browserWidth == nil { session.closeResearch() } }
+      )) {
         if let tab = session.researchTab { research(tab).frame(minWidth: 370, minHeight: 310) }
       }
       .frame(width: available.size.width, height: available.size.height, alignment: .leading)
+
     }
   }
 
@@ -95,8 +119,15 @@ struct WritingDesk: View {
       if showTabs && session.openPages.count > 1 && !session.writingFocus {
         NoteTabStrip(session: session, selected: note)
       }
-      MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle),
-                   wide: wide, ink: colors.ink, paper: colors.paper)
+      // Size the text from the page slot, outside the scroll view. During an
+      // inspector transition, containerRelativeFrame inside a lazy stack can
+      // cycle through intermediate measurements and repeatedly refit drawings.
+      GeometryReader { slot in
+        let width = ReadingMeasure.column(available: slot.size.width,
+                                          maximum: wide ? nil : session.vaultStyle.measure.points)
+        MarkdownPage(session: session, note: note, typeface: typeface.resolved(in: session.vaultStyle),
+                     columnWidth: width, ink: colors.ink, paper: colors.paper)
+      }
         .modifier(PageArrival())
         .foregroundStyle(colors.ink)
         .environment(\.colorScheme, paper == .midnight ? .dark : scheme)

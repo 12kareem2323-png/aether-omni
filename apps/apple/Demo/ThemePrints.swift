@@ -73,6 +73,30 @@ struct ThemePrints {
 
     switch theme {
     case .halo, .dusk, .fjord, .marine, .sakura, .blueprint: return false
+    case .blueHour:
+      fill(circle(164 + motion, 40, 18), .white)
+      fill(circle(171 + motion, 35, 17), Color(red: 0.17, green: 0.17, blue: 0.22))
+      for (i, color) in [b, a, ink].enumerated() {
+        let y = CGFloat(69 + 17 * i)
+        let x0 = CGFloat(22 + 22 * i) + motion
+        var peaks = path([point(-6, y + 41), point(x0 + 73, y - 20), point(x0 + 121, y + 8),
+                          point(211, y - 5), point(238, y + 11), point(238, 148), point(-6, 148)])
+        peaks.closeSubpath()
+        fill(peaks, color.opacity(0.3 + Double(i) * 0.16))
+      }
+    case .stickerBook:
+      var ribbon = Path()
+      ribbon.move(to: point(65, 143))
+      ribbon.addCurve(to: point(x + 39, 91), control1: point(131, -42), control2: point(222, 4))
+      ribbon.addCurve(to: point(237, 55), control1: point(x - 30, 174), control2: point(88, 17))
+      stroke(ribbon, StudyStudio.rgb(0x4da2ff), 19)
+      for (cx, cy, color) in [(x - 31, 57.0, UInt32(0xffd731)), (x + 49, 91.0, 0x55db9c)] {
+        let spot = circle(cx, cy, 20)
+        fill(spot, StudyStudio.rgb(color))
+        stroke(spot, .black, 2)
+        line(point(cx - 9, cy), point(cx - 3, cy + 6), .black, 3)
+        line(point(cx - 3, cy + 6), point(cx + 10, cy - 7), .black, 3)
+      }
     case .observatory:
       for i in 0..<25 {
         spark(CGFloat(35 + i * 43 % 201), CGFloat(6 + i * i * 7 % 127), i % 4 == 0 ? 4 : 1.6, b)

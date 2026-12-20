@@ -15,9 +15,9 @@ struct StudioLook {
 
   var motif: StudioMotif {
     switch preset {
-    case .alpine, .field, .herbarium, .nord, .fjord: .ridge
+    case .blueHour, .alpine, .field, .herbarium, .nord, .fjord: .ridge
     case .marine, .glacier, .slate, .coral: .water
-    case .sakura, .koi, .lavender, .mulberry, .citrus: .blossom
+    case .stickerBook, .sakura, .koi, .lavender, .mulberry, .citrus: .blossom
     case .blueprint, .drafting, .graphite, .terminal, .brass, .arcade: .drafting
     case .letterpress, .espresso, .dusk, .manuscript, .desert, .zine: .sunset
     default: .orbit
@@ -35,6 +35,7 @@ struct StudioLook {
     case .mulberry: "tree.fill"; case .desert: "sun.haze.fill"; case .alpine: "mountain.2.fill"
     case .letterpress: "newspaper.fill"; case .terminal: "terminal.fill"; case .lavender: "wind"
     case .coral: "water.waves"; case .slate: "square.stack.3d.up.fill"; case .brass: "music.note"
+    case .blueHour: "moon.stars"; case .stickerBook: "star.square.on.square"
     case .glacier: "drop.fill"; case nil: "scribble.variable"
     }
   }
@@ -89,8 +90,11 @@ struct StudioSurface: ViewModifier {
     let dark = scheme == .dark
     let paper = theme?.paper ?? NotebookPalette.paper
     let glaze = tint ?? (theme?.accent ?? NotebookPalette.accent)
+    let studio = theme?.studio
     return content.background {
-      if reduced || high || solid {
+      if let studio {
+        shape.fill(studio.scheme == scheme ? studio.card : paper)
+      } else if reduced || high || solid {
         shape.fill(paper)
       } else {
         shape.fill(.ultraThinMaterial)
@@ -99,12 +103,17 @@ struct StudioSurface: ViewModifier {
                                                startPoint: .topLeading, endPoint: .bottomTrailing)) }
       }
     }.overlay {
-      shape.strokeBorder(LinearGradient(colors: [
-        .white.opacity(dark ? 0.25 : 0.92), (high ? Color.primary : glaze).opacity(high ? 0.6 : 0.14),
-        .white.opacity(dark ? 0.09 : 0.4)
-      ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: high ? 1.4 : 0.85)
-      .allowsHitTesting(false)
-    }.shadow(color: .black.opacity(high ? 0 : dark ? 0.12 : 0.055), radius: 12, y: 5)
+      if let studio {
+        shape.strokeBorder(high ? Color.primary : studio.outline, lineWidth: high ? 1.5 : 1)
+          .allowsHitTesting(false)
+      } else {
+        shape.strokeBorder(LinearGradient(colors: [
+          .white.opacity(dark ? 0.25 : 0.92), (high ? Color.primary : glaze).opacity(high ? 0.6 : 0.14),
+          .white.opacity(dark ? 0.09 : 0.4)
+        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: high ? 1.4 : 0.85)
+        .allowsHitTesting(false)
+      }
+    }.shadow(color: .black.opacity(high || studio != nil ? 0 : dark ? 0.12 : 0.055), radius: 12, y: 5)
   }
 }
 
@@ -132,11 +141,15 @@ struct StudioActionStyle: ButtonStyle {
       let fill = scheme == .dark ? Color(red: 0.07, green: 0.075, blue: 0.125) : Color.white
       return configuration.label
         .font(.system(size: small ? 12 : 13, weight: .semibold, design: look.controlDesign))
-        .foregroundStyle(prominent ? fill : look.ink)
+        .foregroundStyle(prominent ? (theme?.studio != nil ? Color.white : fill) : look.ink)
         .padding(.vertical, small ? 6 : 9).padding(.horizontal, small ? 10 : 15)
         .contentShape(outline)
         .background {
-          if prominent {
+          if let studio = theme?.studio {
+            Capsule().fill(prominent ? studio.action :
+               (scheme == studio.scheme ? (hovered ? studio.interactive : studio.card) : look.paper))
+              .overlay { Capsule().strokeBorder(prominent ? studio.outline : look.ink) }
+          } else if prominent {
             outline.fill(accent.gradient)
               .overlay { outline.strokeBorder(.white.opacity(0.23)) }
               .shadow(color: accent.opacity(hovered ? 0.23 : 0.10), radius: 8, y: 3)
@@ -146,10 +159,10 @@ struct StudioActionStyle: ButtonStyle {
           }
         }
         .opacity(enabled ? 1 : 0.46)
-        .scaleEffect(reduced ? 1 : configuration.isPressed ? 0.956 : hovered ? 1.025 : 1)
+        .scaleEffect(reduced ? 1 : configuration.isPressed ? StudioTiming.pressScale : hovered ? 1.018 : 1)
         .onHover { hovered = $0 }
-        .animation(reduced ? nil : .spring(duration: 0.24, bounce: 0.24), value: hovered)
-        .animation(reduced ? nil : .spring(duration: 0.19, bounce: 0.14), value: configuration.isPressed)
+        .animation(reduced ? nil : StudioTiming.spring, value: hovered)
+        .animation(reduced ? nil : (configuration.isPressed ? StudioTiming.out(StudioTiming.press) : StudioTiming.spring), value: configuration.isPressed)
     }
   }
 }
@@ -218,7 +231,9 @@ struct ToolLabel: View {
 
   var body: some View {
     let look = StudioLook(preset: theme)
-    let vivid = colours && contrast != .increased
+    // Existing explicit choices always win. New Blue Hour vaults
+    // keep the sidebar quiet while Sticker Book uses coloured glyphs.
+    let vivid = (colours ?? (theme != .blueHour)) && contrast != .increased
     let active = enabled && hovered
     let color = vivid ? tone.color(in: look) : look.ink
     Label {
@@ -232,7 +247,7 @@ struct ToolLabel: View {
         .background(color.opacity(vivid ? active ? 0.24 : 0.115 : 0), in: look.tile(7))
         .scaleEffect(active && !reduced ? 1.10 : 1)
         .offset(y: active && !reduced ? -1 : 0)
-        .animation(reduced ? nil : .spring(duration: 0.26, bounce: 0.24), value: active)
+        .animation(reduced ? nil : StudioTiming.spring, value: active)
     }
     .contentShape(Rectangle())
     .onHover { hovered = $0 }
@@ -264,13 +279,13 @@ struct WorkspaceBadge: View {
     .frame(width: 38, height: 38)
     .rotationEffect(.degrees(still ? 0 : lifted ? -4 : entered ? 0 : 6))
     .scaleEffect(still ? 1 : lifted ? 1.055 : entered ? 1 : 0.87)
-    .animation(still ? nil : .spring(duration: 0.26, bounce: 0.16), value: hover)
+    .animation(still ? nil : StudioTiming.spring, value: hover)
     .overlay {
       if !still && !opaque {
         LinearGradient(colors: [.clear, .white.opacity(0.36), .clear], startPoint: .leading, endPoint: .trailing)
           .frame(width: 18, height: 54).rotationEffect(.degrees(26))
           .offset(x: hover ? 40 : -40)
-          .animation(.easeInOut(duration: 0.42), value: hover)
+          .animation(StudioTiming.out(StudioTiming.confirm), value: hover)
           .allowsHitTesting(false)
       }
     }

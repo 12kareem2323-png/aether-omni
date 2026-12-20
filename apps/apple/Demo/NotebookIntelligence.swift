@@ -55,22 +55,12 @@ struct WritingTopicIndex: Sendable {
     func ahead(_ a: Match, _ b: Match) -> Bool {
       a.score == b.score ? a.path < b.path : a.score > b.score
     }
-    let small = limit <= 64 && limit < scores.count
-    var best = [Match]()
-    best.reserveCapacity(small ? limit : scores.count)
+    var best = RankedPrefix<Match>(limit: limit, estimate: scores.count, by: ahead)
     for (id, score) in scores {
       guard let path = pages[id]?.path else { continue }
-      let candidate: Match = (score, path, id)
-      guard small else { best.append(candidate); continue }
-      if best.count == limit {
-        guard ahead(candidate, best[limit - 1]) else { continue }
-        best.removeLast()
-      }
-      let offset = best.firstIndex { ahead(candidate, $0) } ?? best.endIndex
-      best.insert(candidate, at: offset)
+      best.insert((score, path, id))
     }
-    if !small { best.sort(by: ahead) }
-    return best.prefix(limit).compactMap { pages[$0.id]?.url }
+    return best.ordered().compactMap { pages[$0.id]?.url }
   }
 }
 

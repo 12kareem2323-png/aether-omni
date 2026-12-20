@@ -5,10 +5,20 @@ import Foundation
 struct BlockDestination: Equatable {
   let offset: Int?
   let replacing: String?
+  let imageLine: String?
 
   init(at offset: Int?, replacing slash: String? = nil) {
     self.offset = offset
     replacing = slash
+    imageLine = nil
+  }
+
+  // A standalone image is rendered as its own editor row. CommonMark can
+  // group the next line of prose into the very same source paragraph.
+  init(belowImageAt offset: Int, original line: String) {
+    self.offset = offset
+    replacing = nil
+    imageLine = line
   }
 }
 
@@ -35,6 +45,11 @@ struct BlockPlacement {
       guard let row, !row.isCode, slash.hasPrefix("/"), row.source.utf8.elementsEqual(slash.utf8) else { return nil }
       range = row.range
       prefix = ""
+    } else if let image = anchor.imageLine {
+      guard let row, !row.isCode, row.source.utf8.elementsEqual(image.utf8),
+            image.hasPrefix("!["), image.hasSuffix(")") else { return nil }
+      range = NSRange(location: NSMaxRange(row.range), length: 0)
+      prefix = ending + ending
     } else if let row {
       // Place the new block outside a table, a group of tasks or a fence,
       // including an empty code line inside that fence.

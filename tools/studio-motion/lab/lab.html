@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self' file:; connect-src 'none'; base-uri 'none'; object-src 'none'">
+<title>Aether Omni · Motion library</title>
+<style>
+:root{color-scheme:dark;--bg:#171721;--surface:#1e1e2a;--fill:#272735;--text:#ededf3;--muted:#c3c3cc;--edge:transparent;--r:12px;--cta:#5266eb}
+:root.paper{color-scheme:light;--bg:#dceeff;--surface:white;--fill:#e9ccff;--text:black;--muted:#242433;--edge:#000;--r:22px;--cta:#000}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}
+main{max-width:1248px;padding:28px 32px 72px;margin:auto}header,.row,.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wordmark{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.02em}
+button,input,select{font:inherit;color:inherit;background:var(--fill);padding:10px 16px;border:1px solid var(--edge);border-radius:40px;max-width:100%;min-width:0}
+button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+button:hover{outline:1px solid currentColor}input{flex:1 1 220px;min-height:46px}input::placeholder{color:var(--muted)}
+h1{font-size:clamp(42px,6vw,72px);line-height:1.07;letter-spacing:-.03em;font-weight:490;margin:52px 0 12px}
+.paper h1{font-weight:850;letter-spacing:-.055em}.paper input,.paper select{background:white}
+p{color:var(--muted);margin:0 0 16px}.lead{max-width:620px;font-size:18px;margin:0 0 32px}
+.filters{display:flex;flex-wrap:wrap;gap:10px}a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+#count{display:block;margin:20px 0;color:var(--muted)}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+article{display:flex;flex-direction:column;min-width:0;padding:26px;background:var(--surface);border-radius:var(--r);border:1px solid var(--edge)}
+article h2{font-size:26px;font-weight:520;letter-spacing:-.015em;margin:18px 0 0}
+.paper article h2{font-weight:750}.group{font-size:12px;letter-spacing:.055em;text-transform:uppercase}
+.badge{padding:4px 10px;font-size:11px;letter-spacing:.05em;border-radius:32px;background:var(--fill);border:1px solid var(--edge);font-weight:570}
+.paper [data-kind="CORE"] .badge{background:#55db9c}.paper [data-kind="FEATURE-SCOPED"] .badge{background:#ffd731}
+.paper [data-kind="DEFER"] .badge{background:#e9e9e9}.paper article:nth-child(3n) .open{background:#4da2ff}
+.meta{font-size:13px;color:var(--muted);padding:2px 0 20px;overflow-wrap:anywhere}
+.role{display:block;font-size:17px;line-height:1.3;margin-bottom:8px;font-weight:500}
+.description{font-size:15px}.row{margin-top:auto;font-size:14px}.row .open{padding:7px 13px}
+dialog{padding:24px;width:min(calc(100vw - 16px),476px);border-radius:var(--r);border:1px solid var(--edge);color:inherit;background:var(--surface)}
+dialog::backdrop{background:rgba(8,8,15,.74)}dialog h2{margin:0 0 8px;font-weight:520}dialog p{font-size:14px}
+iframe{display:block;width:100%;height:188px;border:none;margin-bottom:14px;border-radius:var(--r);background:#171721}
+dialog form{text-align:right}dialog button{background:var(--cta);color:white}
+@media(max-width:620px){main{padding:22px 16px 40px}.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filters input,.filters select:first-of-type{grid-column:1/-1}
+.filters>*{font-size:14px;padding:10px 12px}article{padding:22px}dialog{padding:16px}.lead{font-size:16px}h1{margin-top:36px}}
+@media(prefers-reduced-motion:no-preference){button{transition:transform .17s ease}button:active{transform:scale(.97)}}
+</style>
+<main>
+<header><div class="wordmark"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><ellipse cx="14" cy="14" rx="12" ry="5.5" transform="rotate(-45 14 14)"/><ellipse cx="14" cy="14" rx="12" ry="5.5" transform="rotate(45 14 14)"/><circle cx="14" cy="14" r="1"/></svg>Aether Omni</div><button id="style">Sticker Book</button></header>
+<h1>Motion library</h1>
+<p class="lead">Compare all 15 tools by purpose, cost and fit. Six local experiments use the same beam and load. Opening one leaves your notebook untouched.</p>
+<div class="filters" role="search" aria-label="Filter tools">
+<input type="search" aria-label="Find a tool or purpose" placeholder="Find a tool or purpose">
+<select id="verdict" aria-label="Decision"><option value="">All decisions</option></select>
+<select id="runtime" aria-label="Runtime"><option value="">All runtimes</option></select>
+<select id="sort" aria-label="Order"><option value="id">Catalogue</option><option value="score">Best fit</option><option value="group">Purpose</option></select>
+<button id="only" aria-pressed="false">Previews only</button><button id="clear">Reset</button>
+</div>
+<output id="count"></output><section id="list" aria-label="Tools"></section>
+</main>
+<dialog aria-labelledby="title"><h2 id="title"></h2><p id="intro"></p><div id="example"></div><p id="details"></p><form method="dialog"><button>Close preview</button></form></dialog>
+<template><article><div class="top"><span class="group"></span><span class="badge"></span></div>
+<h2></h2><div class="meta"></div><span class="role"></span><p class="description"></p><div class="row"></div></article></template>
+<script>/*catalogue*/
+/*interactive*/</script>
+</html>

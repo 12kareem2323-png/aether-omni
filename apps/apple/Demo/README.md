@@ -1,6 +1,10 @@
 # Aether Omni for Mac
 
-## Try the 0.11.2 notebook
+## Try Blue Hour and Sticker Book
+
+In build 41, select the palette above the note grid to change the vault style. Sidebars can follow the style or keep the colours you choose in Settings. **Help → Beam Lab** opens an adjustable 120 N load. Select a position, read the calculation and choose **Keep in a new note**. The note includes an editable Velin board, two tasks and the working. Open **Drawings** to find it again. See the [motion guide](../../../docs/Studio-motion.md) for a walkthrough.
+
+## Try the 0.12.0 notebook
 
 Press **⌘N** to write a blank note. For a lesson, type a subject in **Quick Class** and press **Return** or use **⇧⌘N**. Aether places the caret beneath Key ideas. Starting a page leaves the microphone off.
 

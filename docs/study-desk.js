@@ -50,6 +50,7 @@
   }
   function showTool(name, moveFocus) {
     const changed = name !== activeTool;
+    const previous = tools.querySelector('[data-tool][aria-pressed="true"]');
     activeTool = name;
     setPane(true);
     for (const button of tools.querySelectorAll("[data-tool]")) {
@@ -58,10 +59,12 @@
     for (const panel of tools.querySelectorAll("[data-tool-panel]")) {
       panel.hidden = panel.dataset.toolPanel !== name;
       if (!panel.hidden && changed && !motionSetting.matches) {
-        panel.animate?.([{opacity: .2, transform: "translateY(5px)"}, {opacity: 1, transform: "none"}],
-          {duration: 175, easing: "cubic-bezier(.18,.76,.32,1)"});
+        const t = deskMotion.timing;
+        deskMotion.play(panel, [{opacity:.45, transform:"translateY("+t.distance.pageLift+"px)"},
+          {opacity:1, transform:"translateY(0)"}],t.durations.page);
       }
     }
+    if (changed) deskMotion.slide(previous, tools.querySelector('[data-tool][aria-pressed="true"]'));
     if (name === "find") {
       search();
       if (moveFocus) find.focus({preventScroll: true});
@@ -131,6 +134,34 @@
 
   const words = text => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
   const stop = new Set("how what did do of and me it is a are where when was which for the does were in from on my to".split(" "));
+  const scope = document.querySelector("#desk-scope");
+  // Inspect the plain text of prose blocks, skipping matching fenced examples.
+  // A real drawing always sits between two text blocks, even when empty.
+  function accepts(parts) {
+    const mode = scope.value;
+    if (mode === "all") return true;
+    if (mode === "drawings") return parts.length > 1;
+    for (const {line} of notebookSyntax.prose(parts)) {
+      if (mode === "tasks" && notebookSyntax.marker.exec(line)?.[2] === " ") return true;
+      if (mode === "links" && /(?<!!)(?:\[\[[^\]\n]+\]\]|\[[^\]]+\]\([^)]+\))/.test(line.replace(/`[^`]*`/g,""))) return true;
+    }
+    return false;
+  }
+  scope.addEventListener("change", () => {
+    search();
+    // Move only the first few snippets after an explicit filter selection.
+    // Typing in the search field should never make the matches jump around.
+    if (!deskMotion.allow.matches) return;
+    const {durations, distance} = deskMotion.timing;
+    for (const [i, item] of [...list.children].slice(0,4).entries()) {
+      const line = item.querySelector("span");
+      const start = {transform:"translateY("+distance.pageLift+"px)", opacity:.6};
+      const delay = i * durations.stagger;
+      const time = durations.page + delay;
+      deskMotion.play(line, [start, {...start,offset:delay/time},
+        {transform:"translateY(0)",opacity:1}], time);
+    }
+  });
   function jump(match) {
     if (!pages[match.key]) return;
     switchPage(match.key);
@@ -153,18 +184,24 @@
     online.hidden = !term || /^(\/|~|[a-z]:\\|file:|data:|javascript:)/i.test(term);
     if (online.hidden) online.removeAttribute("href");
     else online.href = "https://www.google.com/search?" + new URLSearchParams({q: term});
-    if (!needles.length) {
+    if (!needles.length && scope.value === "all") {
       info.textContent = "This demo matches words in your pages. The Mac app also understands related ideas.";
       return;
     }
     const results = [];
     for (const key of Object.keys(pages)) {
       if (pages[key].source && !drafts.has(key) && key !== currentPage) continue;
+      const parts = notebookTextParts(key);
+      if (!accepts(parts)) continue;
       let best;
       const title = displayTitle(pages[key]);
+      if (!needles.length) {
+        results.push({key, index:0, title, start:0, end:0, text:"", score:0});
+        continue;
+      }
       const titleTerms = new Set(words(title));
       const titleScore = needles.filter(word => titleTerms.has(word)).length;
-      notebookTextParts(key).forEach((part, index) => {
+      parts.forEach((part, index) => {
         for (const match of part.slice(0, 100000).matchAll(/[^\r\n]+/g)) {
           const line = match[0].trim();
           if (!line) continue;
@@ -181,8 +218,10 @@
       if (best) results.push(best);
     }
     results.sort((a, b) => b.score - a.score);
-    info.textContent = results.length ? "Matching passages · select to open" : "No matching words. Try a shorter question.";
-    for (const result of results.slice(0, 5)) {
+    info.textContent = results.length
+      ? (needles.length ? "Matching passages · select to open" : "Matching notes · " + results.length)
+      : (scope.value === "all" ? "No matching words. Try a shorter question." : "No matching notes. Change the filter or clear the search.");
+    for (const result of results.slice(0, needles.length ? 5 : 50)) {
       const button = document.createElement("button");
       button.type = "button";
       const label = document.createElement("strong");
@@ -220,6 +259,6 @@
     }
   }
   for (const event of ["input", "pagechange", "librarychange"]) notebook.addEventListener(event, e => {
-    if (e.target !== find) refreshResults();
+    if (e.target !== find && e.target !== scope && !tools.contains(e.target)) refreshResults();
   });
 })();

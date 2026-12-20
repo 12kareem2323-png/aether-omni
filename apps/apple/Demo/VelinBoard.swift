@@ -5,16 +5,25 @@ import VelinLinked
 enum VelinBoardLink {
     private static let prefix = "[Whiteboard](<"
 
-    static func resolve(_ line: String, in vault: URL, beside note: URL) -> URL? {
+    /// Cheap syntax check for the library. Only opening a drawing resolves
+    /// its path and verifies containment in the vault.
+    static func drawingPath(_ line: String) -> String? {
         guard line.utf8.contains(91) else { return nil }
         let token = line.trimmingCharacters(in: .whitespaces)
         guard token.hasPrefix(prefix), token.hasSuffix(">)") else { return nil }
         let encoded = String(token.dropFirst(prefix.count).dropLast(2))
         guard let path = encoded.removingPercentEncoding, !path.isEmpty,
               !path.contains("\\"), !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
-              !path.hasPrefix("/"), let file = NoteFiles.localAttachment(path, beside: note, in: vault),
-              ["kadboard", "engboard"].contains(file.pathExtension.lowercased())
+              !path.hasPrefix("/"),
+              ["kadboard", "engboard"].contains((path as NSString).pathExtension.lowercased())
         else { return nil }
+        return path
+    }
+
+    static func resolve(_ line: String, in vault: URL, beside note: URL) -> URL? {
+        guard let path = drawingPath(line),
+              let file = NoteFiles.localAttachment(path, beside: note, in: vault),
+              ["kadboard", "engboard"].contains(file.pathExtension.lowercased()) else { return nil }
         return file
     }
 
@@ -41,14 +50,18 @@ enum VelinBoardLink {
 
     /// Build the sketch first so the new note can never refer to a missing board.
     /// Its sibling name is only an anchor for relative paths, never an overwrite target.
-    static func practiceNote(in vault: URL, folder: URL, dark: Bool) throws -> URL {
+    static func practiceNote(in vault: URL, folder: URL, dark: Bool, beam: BeamBalance? = nil) throws -> URL {
         try NoteFiles.validate(folder, in: vault)
-        let title = "Balanced forces — Practice"
+        let title = beam?.title ?? "Balanced forces — Practice"
         let anchor = folder.appendingPathComponent(title + ".md")
         let file = try newFile(in: vault, beside: anchor)
-        try VelinLinked.create(at: file, title: title, paper: dark ? .dark : .blank, showingForces: true)
+        if let beam {
+            try VelinLinked.createBeam(at: file, title: title, step: beam.step, dark: dark)
+        } else {
+            try VelinLinked.create(at: file, title: title, paper: dark ? .dark : .blank, showingForces: true)
+        }
         let stamp = CatalogFileStamp(file)
-        let source = """
+        let source = beam?.markdown(drawing: token(file, beside: anchor)) ?? """
         # \(title)
 
         A trolley is already moving. The forces on it balance, so its acceleration is zero.
@@ -92,6 +105,13 @@ enum VelinBoardLink {
         let target = try newFile(in: vault, beside: note)
         try data.write(to: target, options: .withoutOverwriting)
         return token(target, beside: note)
+    }
+
+    static func saveCopy(_ data: Data, in vault: URL, beside note: URL) throws -> MobileInkReader.Copy {
+        let url = try newFile(in: vault, beside: note)
+        try data.write(to: url, options: .withoutOverwriting)
+        guard let stamp = CatalogFileStamp(url) else { throw NoteFileError.changed }
+        return .init(file: url, stamp: stamp, token: token(url, beside: note))
     }
 
     private static func newFile(in vault: URL, beside note: URL) throws -> URL {
@@ -149,11 +169,11 @@ struct VelinBoardEmbed: View {
                 Button(expanded ? "Compact board" : "Expand board",
                        systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                     withAnimation(reduced ? nil : .smooth(duration: 0.31)) { expanded.toggle() }
-                }.buttonStyle(.borderless).font(.caption)
+                }.buttonStyle(.borderless).font(.caption).fixedSize()
                 Spacer(minLength: 4)
                 ViewThatFits(in: .horizontal) {
                     Text("⌥ Scroll to pan  ·  Pinch to zoom").font(.caption).fixedSize().foregroundStyle(.secondary)
-                    EmptyView()
+                    Color.clear.frame(width: 0, height: 0)
                 }
                 Spacer(minLength: 4)
                 Button("Open in Velin", systemImage: "arrow.up.right.square") {
@@ -162,12 +182,12 @@ struct VelinBoardEmbed: View {
                     NSWorkspace.shared.open([url], withApplicationAt: companion, configuration: configuration) { _, error in
                         Task { @MainActor in openError = error?.localizedDescription }
                     }
-                }.buttonStyle(.borderless).font(.caption)
+                }.buttonStyle(.borderless).font(.caption).fixedSize()
             }.padding(.vertical, 6).padding(.horizontal, 10)
         }
         .background(look.paper, in: look.tile(19))
         .clipShape(look.tile(19))
         .overlay { look.tile(19).strokeBorder(look.accent.opacity(0.24)).allowsHitTesting(false) }
-        .shadow(color: look.accent.opacity(0.07), radius: 8, y: 3)
+        .shadow(color: theme?.studio == nil ? look.accent.opacity(0.07) : .clear, radius: 8, y: 3)
     }
 }

@@ -9,7 +9,16 @@ struct StudyIntent: Sendable {
   let terms: [String]
 
   init(_ question: String) {
-    let raw = StudySearch.terms(question)
+    let all = StudySearch.terms(question)
+    // Interrogative words can otherwise become the only hit ("how long"
+    // matching "a long wire" in a question about the duration of a race).
+    let raw: [String]
+    if StudyLookup(question) == .quantity {
+      let topic = all.filter { !["many", "long", "much", "far", "take", "took", "give", "actually"].contains($0) }
+      raw = topic.isEmpty ? all : topic
+    } else {
+      raw = all
+    }
     let words = Set(question.lowercased().split { !$0.isLetter }.map(String.init))
     let relationship = ["related","relationship","relate","relates","depends","depend","affect","affects",
                         "proportional","link","linked","connection","equation","formula","calculate"]

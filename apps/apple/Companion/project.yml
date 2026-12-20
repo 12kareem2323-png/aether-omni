@@ -1,0 +1,130 @@
+name: Aether
+options:
+  bundleIdPrefix: local.aetheromni
+  createIntermediateGroups: true
+  groupSortPosition: top
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    AETHER_PHONE_ID: local.aetheromni.mobile$(AETHER_TEST_SUFFIX)
+    MARKETING_VERSION: 0.12.0
+    CURRENT_PROJECT_VERSION: 41
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_TESTABILITY: YES
+    CLANG_ENABLE_MODULES: YES
+targets:
+  Aether:
+    platform: iOS
+    type: application
+    sources:
+      - Shared
+      - Phone
+      - Assets.xcassets
+      - ../Demo/StudyStudio.swift
+      - ../Demo/StudioTiming.swift
+      - ../Demo/StudioMotion.swift
+      - path: ../../../docs/assets/studio
+        type: folder
+        buildPhase: resources
+      - ../Demo/QuickClassPage.swift
+      - ../Demo/SentenceEncoder.swift
+      - path: TopicModel
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(AETHER_PHONE_ID)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: Aether
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_FILE: Aether-Info.plist
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: AetherWatch
+        embed: true
+  AetherWatch:
+    platform: watchOS
+    type: application
+    sources: [Shared, Watch, Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(AETHER_PHONE_ID).watchkitapp
+        INFOPLIST_KEY_CFBundleDisplayName: Aether
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(AETHER_PHONE_ID)
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+  AetherTests:
+    platform: iOS
+    type: bundle.unit-test
+    sources:
+      - Tests
+      - path: ../../../tests/trials/study-cases.json
+        buildPhase: resources
+      - path: ../../../tests/trials/study-holdout.json
+        buildPhase: resources
+    dependencies:
+      - target: Aether
+  AetherUITests:
+    platform: iOS
+    type: bundle.ui-testing
+    # AppIntentsTesting is a newer test-only framework. The app still targets iOS 18.
+    deploymentTarget: "26.4"
+    sources: [UITests]
+    settings:
+      base:
+        INFOPLIST_FILE: IntentTests-Info.plist
+    dependencies:
+      - target: Aether
+  AetherWatchTests:
+    platform: watchOS
+    type: bundle.unit-test
+    sources: [Tests]
+    dependencies:
+      - target: AetherWatch
+  AetherWatchUITests:
+    platform: watchOS
+    type: bundle.ui-testing
+    sources: [WatchUITests]
+    dependencies:
+      - target: AetherWatch
+schemes:
+  Aether:
+    build:
+      targets:
+        Aether: all
+        AetherTests: [test]
+        AetherUITests: [test]
+    run:
+      config: Debug
+    test:
+      targets:
+        - name: AetherTests
+        - name: AetherUITests
+  AetherWatch:
+    build:
+      targets:
+        AetherWatch: all
+        AetherWatchTests: [test]
+        AetherWatchUITests: [test]
+    run:
+      config: Debug
+    test:
+      targets:
+        - name: AetherWatchTests
+        - name: AetherWatchUITests

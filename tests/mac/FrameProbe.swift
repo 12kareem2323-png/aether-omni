@@ -5,6 +5,7 @@ import SwiftUI
 import AppKit
 import QuartzCore
 import ImageIO
+import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 @main @MainActor
@@ -16,6 +17,12 @@ struct FrameProbe {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let driver = Driver()
+    // A synchronous layout cycle can starve even the main-actor timeout.
+    // Bound the diagnostic independently of the window's run loop.
+    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 100) {
+      FileHandle.standardError.write(Data("FrameProbe stalled waiting for the main run loop\n".utf8))
+      Darwin._exit(124)
+    }
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(90))
       driver.finish("notebook setup or display clock timed out")
@@ -59,6 +66,11 @@ struct FrameProbe {
   func finish(_ error: String? = nil) -> Never {
     display?.invalidate()
     timer?.invalidate()
+    if let vault = session.vault {
+      for key in ["AetherNotes.vaultStyle.", "AetherNotes.recents."] {
+        UserDefaults.standard.removeObject(forKey: key + vault.path)
+      }
+    }
     try? FileManager.default.removeItem(at: root)
     if let error { record(["error": error]) }
     exit(error == nil ? 0 : 1)
@@ -96,11 +108,32 @@ struct FrameProbe {
       lines.append(value)
       lines.append("")
     }
-    let page = try NoteFiles.create(vault, in: vault, name: "Lesson", text: lines.joined(separator: "\n"))
+    let page: URL
+    // Use the synthetic PencilKit ZIP attached by NoteExportTests. No other
+    // archive is a valid visual fixture. Import into this disposable vault.
+    if let archive = env["AETHER_PROBE_SKETCH_ZIP"], env["AETHER_PROBE_IMAGES"] != nil {
+      let receipt = try importDrop(vault: vault.path, folder: "From iPad", source: archive,
+                                   lecture: nil, renderedHtml: nil, recognizedText: nil)
+      guard receipt.notes.count == 1, let relative = receipt.notes.first else { finish("expected one mobile note") }
+      page = vault.appendingPathComponent(relative)
+      let markdown = try NoteFiles.read(page, in: vault).0
+      guard markdown.hasPrefix("# Café / Beam: A → B\n\n"), markdown.components(separatedBy: "\n").count == 12
+        else { finish("use only the NoteExportTests fixture") }
+    } else {
+      page = try NoteFiles.create(vault, in: vault, name: "Lesson", text: lines.joined(separator: "\n"))
+    }
     for n in 1...notes {
       _ = try NoteFiles.create(vault, in: vault, name: "Example \(n)", text: "# Example \(n)\n\nCheck the units of force.")
     }
     session.openVault(vault, remember: false)
+    #if !LEGACY_PROBE
+    if let name = env["AETHER_PROBE_STYLE"] {
+      guard let selected = NoteTheme(rawValue: name) else { finish("Unknown study style") }
+      var style = session.vaultStyle
+      style.choose(selected)
+      session.setVaultStyle(style)
+    }
+    #endif
     if env["AETHER_PROBE_TRACE"] == "1" { record(["stage": "index"]) }
     while session.isIndexing { try await Task.sleep(for: .milliseconds(25)) }
     if env["AETHER_PROBE_TABS"] == "1" {
@@ -114,7 +147,34 @@ struct FrameProbe {
       try await testSaves(in: page)
       finish()
     }
+    #if LEGACY_PROBE
     session.firstClassNote = session.note
+    #else
+    if env["AETHER_PROBE_FOLDER"] == "1", env["AETHER_PROBE_IMAGES"] != nil, env["AETHER_PROBE_SKETCH_ZIP"] != nil {
+      guard let container = session.catalog.folders.first(where: { $0.title == "From iPad" }) else {
+        finish("import folder missing")
+      }
+      let totals = session.libraryIndex.noteCount(in: container.url)
+      guard totals.direct == 0, totals.total == 1, session.libraryIndex.pagesBelow(container.url) == [page] else {
+        finish("expected a single note inside the imported subfolder")
+      }
+      session.showFolder(container.url)
+    } else {
+      session.firstClassNote = session.note
+    }
+    #endif
+    #if !LEGACY_PROBE
+    if env["AETHER_PROBE_IMAGES"] != nil, let view = env["AETHER_PROBE_STUDIO"] {
+      switch view {
+      case "shelf": session.showFolder(nil)
+      case "note":
+        guard session.startForcePractice(dark: session.vaultStyle.theme?.studio != .sticker, beam: BeamBalance(5))
+          else { finish("unable to create the beam example") }
+        session.firstClassNote = session.note
+      default: finish("choose shelf or note")
+      }
+    }
+    #endif
     session.inspectorOpen = env["AETHER_PROBE_INSPECTOR"] == "1"
     if env["AETHER_PROBE_FOCUS"] == "1" { session.toggleWritingFocus() }
     let view = NotesWorkspace(session: session)
@@ -135,6 +195,8 @@ struct FrameProbe {
     window.title = "Aether • temporary performance test"
     window.isReleasedWhenClosed = false
     window.animationBehavior = .none
+    // The driver synthesises all input. Never intercept a real click or scroll.
+    window.ignoresMouseEvents = true
     if env["AETHER_PROBE_TITLEBAR"] == "1" {
       window.styleMask.formUnion([.fullSizeContentView, .closable, .miniaturizable])
       window.titlebarAppearsTransparent = true
@@ -257,6 +319,50 @@ struct FrameProbe {
     try await Task.sleep(for: pause)
     guard first === window.firstResponder, !session.text.contains("= 15"), session.text.contains(words),
           first.suffix == " = 15" else { finish("preview changed text or focus") }
+    #if !LEGACY_PROBE
+    if env["AETHER_PROBE_PANELS"] == "1" {
+      // The same text view must survive split and compact layouts. Do not
+      // refocus it or move the selection in the test to make this pass.
+      let caret = first.selectedRange()
+      let before = session.text
+      // Sweep one point at a time across the inspector and note-list cutoffs
+      // when requested. Exact thresholds depend on the visible sidebar width.
+      var widths = [1320, 1000, 890, 790, 680, 620, 680, 828, 925, 1110, 1280, 1180]
+      if env["AETHER_PROBE_SWEEP"] == "1" {
+        for centre in [850, 905, 985, 1000] {
+          widths.append(contentsOf: (centre - 6)...(centre + 6))
+          widths.append(contentsOf: stride(from: centre + 5, through: centre - 6, by: -2))
+        }
+        widths.append(1180)
+      }
+      var transitions = 0
+      for tools in [true, false] {
+        session.inspectorOpen = tools
+        for width in widths {
+          let start = CACurrentMediaTime()
+          if env["AETHER_PROBE_TRACE"] == "1" { record(["width":width, "tools":tools, "stage":"start", "time":start]) }
+          window.setContentSize(NSSize(width: width, height: 736))
+          let resized = CACurrentMediaTime()
+          try await Task.sleep(for: .milliseconds(170))
+          let overrun = max(0, CACurrentMediaTime() - resized - 0.17)
+          if env["AETHER_PROBE_TRACE"] == "1" || overrun >= 0.08 {
+            record(["width":width,"tools":tools,"resizeMs":1000*(resized-start),"lateMs":1000*overrun])
+          }
+          guard overrun + resized - start < 1 else { finish("main thread stalled at width \(width) while resizing") }
+          let actual = window.firstResponder
+          guard actual === first, first.window === window, !first.visibleRect.isEmpty,
+                first.selectedRange() == caret, first.string == words, session.text == before else {
+            record(["width": width, "tools":tools, "firstResponder":String(describing: type(of: actual ?? window)),
+                    "attached":first.window === window,"visible":!first.visibleRect.isEmpty,
+                    "caret": first.selectedRange().location,"expected":caret.location])
+            finish("paragraph lost its cursor while switching panes")
+          }
+          transitions += 1
+        }
+      }
+      record(["resizesWithCaret": transitions, "inspectorRoundTrip": true])
+    }
+    #endif
     let priorHeight = first.frame.height
     let manager = session.pageEdits.manager
     record(["beforeTab": manager.undoActionName, "event": manager.groupsByEvent,
@@ -316,14 +422,47 @@ struct FrameProbe {
   }
 
   // Render just the synthetic notebook. Never capture the desktop or another app.
+  private func saveCompositedWindow(to url: URL) async throws {
+    // An offscreen NSView snapshot omits composited sidebar layers. The optional
+    // window capture only targets this driver's own window. Never request access
+    // from a test or fall back to capturing the desktop.
+    guard CGPreflightScreenCaptureAccess(), window.isVisible, window.windowNumber > 0 else {
+      finish("window preview requires existing screen capture permission and a visible test window")
+    }
+    let windows = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+    guard let target = windows.windows.first(where: {
+      $0.windowID == CGWindowID(window.windowNumber)
+        && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+    }) else { finish("synthetic window was not found") }
+    let filter = SCContentFilter(desktopIndependentWindow: target)
+    let config = SCStreamConfiguration()
+    config.width = Int((filter.contentRect.width * CGFloat(filter.pointPixelScale)).rounded())
+    config.height = Int((filter.contentRect.height * CGFloat(filter.pointPixelScale)).rounded())
+    config.showsCursor = false
+    config.ignoreShadowsSingleWindow = true
+    config.shouldBeOpaque = false
+    let output = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    guard let png = NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:]) else {
+      finish("encode window")
+    }
+    try png.write(to: url, options: .atomic)
+  }
+
   func savePreviews(to folder: URL, content: NSView) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     for (width, tools, dark) in [(1180, false, false), (1320, true, true), (860, true, true), (680, false, false)] {
-      session.inspectorOpen = tools
-      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      session.inspectorOpen = tools && env["AETHER_PROBE_STUDIO"] != "shelf"
+      let darkMode = env["AETHER_PROBE_DARK"].map { $0 == "1" } ?? dark
+      window.appearance = NSAppearance(named: darkMode ? .darkAqua : .aqua)
       window.setContentSize(NSSize(width: width, height: 736))
       try await Task.sleep(for: .milliseconds(650))
       content.layoutSubtreeIfNeeded()
+      if env["AETHER_PROBE_WINDOW"] == "1" {
+        let url = folder.appendingPathComponent("window-\(width).png")
+        try await saveCompositedWindow(to: url)
+        record(["width": width, "image": url.lastPathComponent])
+        continue
+      }
       guard let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { finish("render") }
       content.cacheDisplay(in: content.bounds, to: image)
       let path = folder.appendingPathComponent("desk-\(width).png")
@@ -388,9 +527,13 @@ struct FrameProbe {
       } else if name == "resize" {
         window.setContentSize(NSSize(width: 1180, height: 736))
       } else if name == "type" {
-        guard session.text.contains(String(letters.prefix(edits))), edits > 32, session.save() else {
-          finish("keystrokes missing")
+        guard edits > 32 else { finish("insufficient typing samples") }
+        guard session.text.contains(String(letters.prefix(edits))) else {
+          record(["typed":edits,"paragraphLength":editor?.string.utf16.count ?? -1,
+                  "focused":editor === window.firstResponder])
+          finish("typed characters differ from the live document")
         }
+        guard session.save() else { finish("save rejected at the end of the typing test") }
         timer?.invalidate()
         display?.invalidate()
         Task { @MainActor in await checkNavigation() }
@@ -412,11 +555,29 @@ struct FrameProbe {
       let wave = (1 - cos(2 * Double.pi * t / 1.75)) * 0.5
       window.setContentSize(NSSize(width: 1180 - (wave * 320).rounded(),height: 736 - (wave * 104).rounded()))
     } else if name == "type", edits < letters.count, t >= Double(edits) * 0.075 {
-      guard let editor = window.contentView.flatMap({ allViews($0).compactMap { $0 as? BlockTextView }.first }) else {
-        finish("live paragraph missing after scroll")
+      // The lazy stack can replace an offscreen text view while scrolling.
+      // Reacquire the empty paragraph once, then type into the actual responder.
+      // Never redirect keys to a different view by walking the tree every frame.
+      if edits == 0 {
+        let fields = window.contentView.map { allViews($0).compactMap { $0 as? BlockTextView } } ?? []
+        guard let target = fields.first(where: { $0.window === window && $0.string.isEmpty && !$0.visibleRect.isEmpty }),
+              window.makeFirstResponder(target) else { finish("initial paragraph could not take focus") }
+        editor = target
+        target.setSelectedRange(NSRange(location: 0, length: 0))
+      }
+      guard let editor, window.firstResponder === editor else {
+        record(["typed":edits, "firstResponder":String(describing:type(of:window.firstResponder ?? window)),
+                "attached":editor?.window === window, "visible":window.occlusionState.contains(.visible),
+                "inNote":session.text.contains(String(letters.prefix(edits))),
+                "fieldLength":editor?.string.utf16.count ?? -1])
+        finish("typing focus moved to another control")
       }
       editor.insertText(String(letters[edits]), replacementRange: NSRange(location: NSNotFound, length: 0))
       edits += 1
+      guard editor.string == String(letters.prefix(edits)) else {
+        record(["typed":edits,"fieldLength":editor.string.utf16.count,"selection":editor.selectedRange().location])
+        finish("text field diverged during typing")
+      }
     }
     workSamples.append(CACurrentMediaTime() - now)
   }

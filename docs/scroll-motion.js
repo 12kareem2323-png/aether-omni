@@ -79,26 +79,51 @@
     }
   }
 
+  // Move only the label inside a stationary hit target. Cache its bounds
+  // until scroll / resize and coalesce high-rate pointer samples.
+  let magnetFrame = 0, bounds = null, pointX = 0, pointY = 0;
+  const magnet = matchMedia("(any-hover:hover) and (any-pointer:fine)");
+  function renderMagnet() {
+    magnetFrame = 0;
+    const rect = bounds ||= launch.getBoundingClientRect();
+    if (!rect.width || !motion.matches || document.hidden) return;
+    const radius = deskMotion.timing.distance.magnet;
+    const dx = (clamp((pointX-rect.left)/rect.width)*2-1) * radius;
+    const dy = (clamp((pointY-rect.top)/rect.height)*2-1) * radius;
+    launch.style.setProperty("--pull-x", dx.toFixed(2)+"px");
+    launch.style.setProperty("--pull-y", dy.toFixed(2)+"px");
+  }
   function pullLaunch(event) {
-    if (event.pointerType === "touch") return;
-    const rect = launch.getBoundingClientRect();
-    launch.style.setProperty("--pull-x", ((event.clientX - rect.left) / rect.width - .5) * 12 + "px");
-    launch.style.setProperty("--pull-y", ((event.clientY - rect.top) / rect.height - .5) * 8 + "px");
+    if (!magnet.matches || event.pointerType !== "mouse" || event.buttons) return;
+    pointX = event.clientX;
+    pointY = event.clientY;
+    if (!magnetFrame) magnetFrame = requestAnimationFrame(renderMagnet);
   }
   function resetLaunch() {
+    cancelAnimationFrame(magnetFrame);
+    magnetFrame = 0;
+    bounds = null;
     launch.style.removeProperty("--pull-x");
     launch.style.removeProperty("--pull-y");
   }
+  for (const evt of ["blur","resize","scroll"]) addEventListener(evt, () => {
+    if (bounds || magnetFrame) resetLaunch();
+  }, {passive:true});
+  launch.addEventListener("pointercancel",resetLaunch);
+  document.addEventListener("aetherstudio",resetLaunch);
 
   // Smoothed pointer response on a decorative layer. Never transform the
   // text editor or a pointer hit target while the student is typing.
   const sky = hero.querySelector(".starfield");
-  let parallax = 0, x = 0, y = 0, tx = 0, ty = 0;
-  function follow() {
+  let parallax = 0, x = 0, y = 0, tx = 0, ty = 0, lastFrame = 0;
+  function follow(time) {
     parallax = 0;
     if (!visible.has(hero) || !motion.matches || document.hidden) return;
-    x += (tx-x)*.13;
-    y += (ty-y)*.13;
+    const step = lastFrame ? Math.min(40,time-lastFrame) : 1000/60;
+    lastFrame = time;
+    const gain = 1-Math.pow(.87,step/(1000/60));
+    x += (tx-x)*gain;
+    y += (ty-y)*gain;
     sky.style.transform = "translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0)";
     hero.style.setProperty("--vista-x",(-.31*x).toFixed(2)+"px");
     if (Math.abs(tx-x)+Math.abs(ty-y)>.08) parallax=requestAnimationFrame(follow);
@@ -126,7 +151,7 @@
       hero.removeEventListener("pointermove", tilt);
       hero.removeEventListener("pointerleave", tilt);
       cancelAnimationFrame(parallax);
-      parallax=0; x=0; y=0; tx=0; ty=0;
+      parallax=0; lastFrame=0; x=0; y=0; tx=0; ty=0;
       sky.style.removeProperty("transform");
       hero.style.removeProperty("--vista-x");
       launch.removeEventListener("pointermove", pullLaunch);

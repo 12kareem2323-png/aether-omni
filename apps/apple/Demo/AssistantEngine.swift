@@ -93,7 +93,8 @@ enum AssistantFailure: LocalizedError {
 actor AssistantEngine {
   static let shared = AssistantEngine()
   private var busy = false
-  private var completingWord = false
+  private(set) var runningInBackground = false
+  private var foregroundWaiting = false
   private let package: URL?
 
   init(package: URL? = Bundle.main.resourceURL?.appendingPathComponent("LocalAssistant")) {
@@ -288,13 +289,19 @@ actor AssistantEngine {
 
   private func generate(prompt: String, contextSize: Int, tokens: Int, grammar: String? = nil,
                         prediction: Bool = false) async throws -> AssistantReply {
-    // A background recap or completion can finish just as someone asks a question
-    // or ends a lecture. Let it drain while checking task cancellation.
-    if !prediction && completingWord {
+    try Task.checkCancellation()
+    // A question takes precedence over speculative typing and ranking. Reserve
+    // the next slot while the earlier worker exits and releases its RAM ticket.
+    // A second foreground request cannot displace the first one.
+    guard !foregroundWaiting else { throw AssistantFailure.busy }
+    if !prediction && runningInBackground {
+      foregroundWaiting = true
+      defer { foregroundWaiting = false }
       let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-      while completingWord && ContinuousClock.now < deadline {
-        try await Task.sleep(for: .milliseconds(35))
+      while runningInBackground && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(12))
       }
+      try Task.checkCancellation()
     }
     guard !busy else { throw AssistantFailure.busy }
     guard let package else { throw AssistantFailure.unavailable }
@@ -310,8 +317,8 @@ actor AssistantEngine {
 
     try Task.checkCancellation()
     busy = true
-    completingWord = prediction
-    defer { busy = false; completingWord = false }
+    runningInBackground = prediction
+    defer { busy = false; runningInBackground = false }
 
     // Anonymous files let the worker seek the prompt without exposing it in the process
     // list or leaving named note copies on disk when the application is interrupted.
@@ -327,7 +334,7 @@ actor AssistantEngine {
     child.executableURL = runner
     child.currentDirectoryURL = runner.deletingLastPathComponent()
     child.environment = ["LC_ALL": "en_US.UTF-8", "PATH": "/usr/bin:/bin"]
-    child.qualityOfService = .utility
+    child.qualityOfService = prediction ? .utility : .userInitiated
     child.standardInput = input
     child.standardOutput = output
     child.standardError = FileHandle.nullDevice
@@ -356,6 +363,8 @@ actor AssistantEngine {
     var peakTotal = base
     while child.isRunning {
       try Task.checkCancellation()
+      // A background recap has a source-only fallback for a busy model.
+      if prediction && foregroundWaiting { throw AssistantFailure.busy }
       guard clock.now < end else { throw AssistantFailure.timeout }
       if let worker = Self.memoryBytes(pid: child.processIdentifier), let editor = Self.memoryBytes(pid: getpid()) {
         peakModel = max(peakModel, worker)

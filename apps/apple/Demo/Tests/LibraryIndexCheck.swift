@@ -25,7 +25,14 @@ import Foundation
         let ordered = source.notes.map(\.url).filter { $0.deletingLastPathComponent().path == group.url.path }
         precondition((index.pages[group.url.path] ?? []) == ordered)
         precondition(index.counts[group.url.path, default: 0] == ordered.count)
+        let nested = source.notes.map(\.url).filter { $0.path.hasPrefix(group.url.path + "/") }
+        let tally = index.noteCount(in: group.url)
+        precondition(tally.direct == ordered.count && tally.total == nested.count)
+        precondition(tally.nested == nested.count - ordered.count)
+        let all = index.pagesBelow(group.url)
+        precondition(Set(all) == Set(nested) && all.count == nested.count)
       }
+      precondition(index.noteCount(in: root).total == source.notes.count)
       precondition(index.tasks.total == source.notes.count)
       precondition(index.tasks.done == source.notes.reduce(0) { $0 + $1.tasks.done })
     }
@@ -47,6 +54,13 @@ import Foundation
       if source.notes.count.isMultiple(of: 13) { compare() }
     }
     precondition(index.counts.isEmpty && index.pages.isEmpty)
-    print("PASS nested outline order, inherited colours, counts, 45 prepends, 45 saves and 146 removals.")
+    let deep = page(4, done: false)
+    index.prepend(deep)
+    precondition(index.noteCount(in: groups[2].url).description == "1 note in subfolders")
+    precondition(index.noteCount(in: groups[4].url).description == "1 note")
+    index.remove(deep)
+    index.remove(deep)
+    precondition(index.noteCount(in: root).total == 0)
+    print("PASS nested outline order, direct and recursive counts, inherited colours, inserts, saves and removals.")
   }
 }

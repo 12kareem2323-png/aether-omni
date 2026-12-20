@@ -1,35 +1,74 @@
 # Aether Omni
 
-Aether opens a folder of Markdown files as a notebook. Use the [Mac notebook](apps/apple/Demo/README.md) to write, sketch with Velin, find a phrase in a recording or ask a question about a passage. Your pages remain editable with a text editor.
+[![Aether Omni 0.12.0 showing a beam diagram on Mac and Beam Lab in the iPhone simulator](docs/assets/screens/aether-0.12.0.jpg)](https://12kareem2323-png.github.io/aether-omni/)
 
-[Try the notebook](https://12kareem2323-png.github.io/aether-omni/#notebook) · [Watch one minute](https://12kareem2323-png.github.io/aether-omni/#tutorial) · [Download for Mac](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.11.1) · [Design decisions](docs/Notebook-design.md)
+## A notebook for class
 
-[![Watch a one-minute walkthrough of the Mac app, from a class note to a force diagram and a linked mind map.](docs/assets/tutorial-poster.webp)](https://12kareem2323-png.github.io/aether-omni/#tutorial)
+Write in Markdown, sketch between paragraphs and follow links between notes. Aether opens a normal folder on your Mac. You can read the files in another editor and use the study tools offline.
+
+**[Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)** · [See the app on four devices](https://12kareem2323-png.github.io/aether-omni/#screens) · [Watch the walkthrough](https://12kareem2323-png.github.io/aether-omni/#tutorial)
+
+### Download the Mac preview
+
+**0.12.0 · Build 41 · macOS 15 or later**
+
+| Processor | Download | Check the file |
+| --- | --- | --- |
+| Apple silicon (M series) | [Mac app for Apple silicon](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-arm64.zip) | [SHA-256](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-arm64.zip.sha256) |
+| Intel | [Mac app for Intel](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-x86_64.zip) | [SHA-256](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-x86_64.zip.sha256) |
+
+Each ZIP includes local models for speech, note matching and study help. The preview has an ad hoc signature and hasn’t been notarised by Apple. Gatekeeper may block it. [Verify a download](docs/Mac-release.md#check-an-archive) or [build from source](docs/Mac-release.md).
+
+### What’s new in Blue Hour
+
+[![Blue Hour on the Mac. A notebook, load diagram, working and a searchable Insert panel in one window.](docs/assets/screens/mac.webp)](https://12kareem2323-png.github.io/aether-omni/#screens)
+
+- **Try a worked example.** Open [Beam Lab](https://12kareem2323-png.github.io/aether-omni/#beam) or choose **Help → Beam Lab** on Mac. Move the 120 N force to 0.5 m. The left support carries 90 N and the right carries 30 N. Keep the result in a note and draw your explanation. The website can also export the animation as a GIF.
+- **Start with local notes.** Unzip [three linked Beam Lab notes](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Beam-Lab.zip), choose **Open Vault** and select the **Beam Lab** folder. Open *Balancing a beam*, then follow the example in *Moving the load*.
+- **Change the feel of the notebook.** New notebooks use Blue Hour. Switch to [Sticker Book](docs/assets/screens/mac-sticker.webp) for light paper and bolder controls. Choose **Settings → Workspace → Reduce motion in Aether** or use the motion button at the top of the website.
+- **Keep your place while resizing.** The writing area now takes its width from the space beside the inspector. This fixes a freeze when a note with drawings switched between the bottom toolbar and the side panel.
+- **Check a source.** Compare related passages, open the original note and check a quote in context. [See the accuracy trials](docs/research/Trial-results.md) and [performance checks](docs/Performance.md).
+
+### iPhone, iPad and Apple Watch
+
+The companion apps are available as [Xcode source](docs/Mobile.md). The images below come from Simulator. On iPhone or iPad you can sketch inside a note, set a pen preset and tick off tasks. The Watch saves a note or task locally and shows how many items are waiting for delivery.
+
+<p>
+  <img src="docs/assets/screens/pad.webp" width="38%" alt="iPad showing the library beside a calculation">
+  <img src="docs/assets/screens/phone.webp" width="25%" alt="iPhone note with a sketch and reactions">
+  <img src="docs/assets/screens/watch-note.webp" width="19%" alt="Note saved on Watch">
+</p>
+
+[Mac notebook guide](apps/apple/Demo/README.md) · [Design decisions](docs/Notebook-design.md) · [Motion tools, setup and benchmarks](docs/Studio-motion.md) · [Release notes](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.12.0)
 
 ### Follow the physics lesson
 
 [Start the exercise in your browser](https://12kareem2323-png.github.io/aether-omni/#practice). Mark the matching forces and write your prediction below the sketch. Open **Check your prediction** to compare it with the explanation. Only your own work goes into the download. Click **Resume practice** to revisit the exercise in this browser.
 
-- **Save for Mac** packages the open note and its editable Velin drawings. In Aether Omni 0.11.1, choose **File → Import Notes and Files…** (⇧⌘I) and select the ZIP or the entire expanded folder. You can also drag it onto **All Notes**. If your browser supports sharing ZIP files, **Share ZIP…** opens the system picker. You can move arrows, change labels and add strokes. The import is a separate local copy.
+- **Save for Mac** packages the open note and its editable Velin drawings. In Aether Omni 0.12.0, choose **File → Import Notes and Files…** (⇧⌘I) and select the ZIP or the entire expanded folder. You can also drag it onto **All Notes**. If your browser supports sharing ZIP files, **Share ZIP…** opens the system picker. You can move arrows, change labels and add strokes. The import is a separate local copy.
 - **Save note + drawings** keeps a Markdown page and SVG images for other apps. For a text-only note choose **Save .md**.
 
-To practise offline, choose **Help → Aether in 60 Seconds…** on your Mac. Use Space to pause or continue. **Create practice note** gives you a fresh whiteboard.
+To practise offline, choose **Help → Aether in 60 Seconds…** on your Mac. Use Space to pause or continue. **Create practice note** gives you a fresh whiteboard. Use **Share tutorial → Copy chapter link** to send one of the seven steps. **Copy practice link** on the Mac and **Copy exercise link** on the website both send the public exercise. Your answer and drawing stay with you.
+
+**Continue writing** starts a new paragraph below a checklist, quote or drawing. Undo the last text change to revise your answer. Undo again to remove the new paragraph.
 
 To explore the full notebook from the film, follow these steps.
 
-1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
+1. Download the [Physics Studio sample](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Physics-Studio.zip). Unzip it and use **Open Vault** to select the **Physics Studio** folder.
 2. Open **Balanced forces** to see the finished sketch. Click **Why?** beside **Newton’s first law** to compare both passages.
 3. For a fresh page, start **Quick Class**, type a sentence under **Key ideas**, then enter `/whiteboard` on its own line. Press Return and click the grid in the board toolbar to insert a diagram. Click below it to keep writing.
 
 Jump to [the whiteboard](https://12kareem2323-png.github.io/aether-omni/?step=whiteboard#tutorial), [the link between two notes](https://12kareem2323-png.github.io/aether-omni/?step=auto-link#tutorial) or [the vault map](https://12kareem2323-png.github.io/aether-omni/?step=vault-map#tutorial). The website shows a closer view on phones. Use **Copy link** during playback to share the current step.
 
-[Save the portrait video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-60s-Feed.mp4) · [Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.mp4) · [English captions](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.11.1/Aether-Omni-in-60-seconds.srt)
+[Save the portrait video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-60s-Feed.mp4) · [Save the full 1080p video](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-in-60-seconds.mp4) · [English captions](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-in-60-seconds.srt)
 
 The film was recorded in Aether Omni 0.11.0 using sample notes.
 
-## Mac preview
+## macOS settings and connections
 
-Aether Omni 0.11.1 (build 35) is available for macOS 15 or later on Apple silicon and Intel. Local builds use an ad hoc signature. Gatekeeper can block downloaded copies without Apple notarisation.
+This build keeps the surrounding paragraphs in place while you type. Longer notes refresh their previews in the background. Choose **Settings → Workspace → Use lighter effects** to keep glass behind the top controls and simplify the large panels. Turn off **Keep glass on top bars** for solid surfaces. Move a single task by its six-dot handle, or move the entire list with **Arrange Blocks**. [See the Mac performance tests and what still needs work](docs/Performance.md).
+
+The Intel preview also fixes a note history issue under Rosetta. If your Mac has an M-series chip, choose the Apple silicon download.
 
 - Choose **Linked folders** for a folder kept offline in Google Drive, OneDrive, iCloud Drive, Dropbox or another local sync service. Review a copy before transferring a notebook.
 - Pick **Vault Map** for a brain-shaped overview. Select a dot, drag it, zoom in or use **1 hop** to see its closest neighbours. **Network** spreads the same notes out by their links.

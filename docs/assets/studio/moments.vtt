@@ -1,0 +1,24 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.250 line:10%
+A simply supported beam spans 2 m.
+Ignore its own weight.
+
+00:00:02.250 --> 00:00:04.500 line:10%
+Place 120 N downwards, 0.5 m from A.
+
+00:00:04.750 --> 00:00:07.500 line:10%
+Moment about A equals 120 N × 0.5 m,
+which gives 60 N·m clockwise.
+
+00:00:07.750 --> 00:00:10.500 line:10%
+To balance it, B pushes upwards
+with 60 N·m ÷ 2 m, or 30 N.
+
+00:00:10.750 --> 00:00:14.000 line:10%
+A pushes upwards with 120 N − 30 N,
+which gives 90 N.
+
+00:00:14.250 --> 00:00:17.000 line:10%
+90 N + 30 N balances the load.
+Which reaction is larger at 1.5 m?

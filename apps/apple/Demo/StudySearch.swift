@@ -12,6 +12,10 @@ struct StudySource: Identifiable, Sendable {
   let lesson: ClassMatch?
   let semantic: Bool
   let lookup: String?
+  var evidence: StudyEvidence?
+  var possibleConnection = false
+  var lookupMode: StudyLookup?
+  var canExplain: Bool { !possibleConnection && lookupMode == nil && evidence != nil }
 
   var id: String { path + "|" + (lesson?.id.uuidString ?? String(offset)) }
   var kind: String { lesson?.label ?? (semantic ? "Similar idea" : "Note") }
@@ -20,6 +24,7 @@ struct StudySource: Identifiable, Sendable {
     try NoteFiles.validate(page, in: vault)
     guard stamp == CatalogFileStamp(page) else { throw NoteFileError.changed }
     try lesson?.validate(in: vault)
+    try evidence?.validate(in: vault)
   }
 }
 
@@ -55,24 +60,36 @@ struct StudySearch: Sendable {
   let writing: Bool
   let recordings: Bool
 
+  /// A weak but distinctive result can help someone find an earlier lesson.
+  /// Do not create an answer or a link from it. Thresholds are cosine
+  /// similarities, not probabilities of a correct answer.
+  static func offersConnection(best: Float, next: Float?, termCount: Int) -> Bool {
+    termCount >= 3 && best >= 0.40 && best < 0.49 && best >= (next ?? 0.30) + 0.10
+  }
+
   func retrieve(_ query: String) async throws -> [StudySource] {
     let text = AssistantContext.prefix(String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(440)), bytes: 1800)
     let intent = StudyIntent(text)
+    let lookupMode = StudyLookup(text)
     let words = intent.terms
     guard !text.isEmpty, !words.isEmpty || text.count < 5 else { return [] }
     var candidates = [(score: Double, source: StudySource)]()
     let root = vault.path.hasSuffix("/") ? vault.path : vault.path + "/"
     func add(_ page: URL, title: String, passage: String, offset: Int = 0, lesson: ClassMatch? = nil,
-             meaning: Float? = nil, exact: Bool = false, lookup: String? = nil) {
+             meaning: Float? = nil, exact: Bool = false, lookup: String? = nil, lead: Bool = false) {
       guard page.path.hasPrefix(root), !passage.isEmpty,
             let stamp = CatalogFileStamp(page) else { return }
       let visible = String(passage.prefix(500))
       let overlap = Double(words.filter { visible.localizedCaseInsensitiveContains($0) }.count)
         / Double(max(1, words.count))
-      guard exact || overlap >= 0.32 || (meaning ?? 0) >= 0.49 else { return }
-      let source = StudySource(page: page, stamp: stamp, title: title,
+      let strong = exact || (meaning ?? 0) >= 0.49 ||
+        (overlap >= 0.32 && (meaning ?? 1) >= IdeaMatch.previewThreshold)
+      guard strong || lead else { return }
+      var source = StudySource(page: page, stamp: stamp, title: title,
         path: String(page.path.dropFirst(root.count)), excerpt: visible, offset: offset, lesson: lesson,
         semantic: meaning != nil, lookup: lookup)
+      source.possibleConnection = !strong
+      source.lookupMode = lookupMode
       // A very similar revision question rarely explains the answer. Keep it
       // reachable, below passages with a statement or a worked example.
       let questionOnly = visible.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
@@ -99,20 +116,25 @@ struct StudySearch: Sendable {
     }
     try Task.checkCancellation()
     if let notebook {
+      let considerLead = candidates.isEmpty && words.count >= 3
       let hits = (try? await notebook.matches(passages: [text], current: vault,
-        pages: notes, privateQuery: true, includeWriting: writing, includeClasses: recordings)) ?? []
+        pages: notes, privateQuery: true, includeWriting: writing, includeClasses: recordings,
+        limit: 12, includeSearchLeads: considerLead)) ?? []
       try Task.checkCancellation()
-      for hit in hits.prefix(12) {
+      for (index, hit) in hits.enumerated() {
+        let lead = considerLead && index == 0 && Self.offersConnection(
+          best: hit.similarity, next: hits.dropFirst().first?.similarity, termCount: words.count)
+        guard lead || hit.similarity >= IdeaMatch.previewThreshold else { break }
         let page = hit.page
         guard let stamp = page.catalogStamp, CatalogFileStamp(page.url) == stamp else { continue }
         if let point = hit.targetClass {
           if let mark = try? point.destination(page: page.url, title: page.title, vault: vault) {
-            add(page.url, title: page.title, passage: hit.evidence, lesson: mark, meaning: hit.similarity)
+            add(page.url, title: page.title, passage: hit.evidence, lesson: mark, meaning: hit.similarity, lead: lead)
           }
         } else if let file = try? NoteFiles.read(page.url, in: vault),
                   let range = file.0.range(of: hit.evidence, options: .literal) {
           add(page.url, title: page.title, passage: hit.evidence,
-              offset: range.lowerBound.utf16Offset(in: file.0), meaning: hit.similarity)
+              offset: range.lowerBound.utf16Offset(in: file.0), meaning: hit.similarity, lead: lead)
         }
       }
     }
@@ -126,6 +148,7 @@ struct StudySearch: Sendable {
       let textKey = item.excerpt.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
       guard !seen.contains(identity), !excerpts.contains(textKey), pages[item.page, default: 0] < 2,
             (try? item.validate(in: vault)) != nil else { continue }
+      var verified = item
       if let lookup = item.lookup {
         // Index text is plain text (even for bold, links, tables and wrapped
         // lines). Resolve using the same parser against a stable read of the
@@ -135,10 +158,18 @@ struct StudySearch: Sendable {
               checked.hit.excerpt == item.excerpt,
               checked.hit.title == item.title,
               CatalogFileStamp(item.page) == item.stamp else { continue }
+        verified.evidence = try? StudyEvidence.note(item, text: checked.text, in: vault)
+      } else if let lesson = item.lesson {
+        verified.evidence = try? StudyEvidence.lecture(lesson, in: vault)
+      } else if let content = try? NoteFiles.read(item.page, in: vault) {
+        verified.evidence = try? StudyEvidence.note(item, text: content.0, in: vault)
       }
+      try Task.checkCancellation()
+      guard !verified.possibleConnection || verified.evidence != nil,
+            (try? verified.validate(in: vault)) != nil else { continue }
       seen.insert(identity)
       excerpts.insert(textKey)
-      result.append(item)
+      result.append(verified)
       pages[item.page, default: 0] += 1
       if result.count >= 5 { break }
     }
@@ -148,22 +179,42 @@ struct StudySearch: Sendable {
   func answer(_ query: String, using sources: [StudySource], engine: AssistantEngine = .shared) async throws -> Reply {
     guard !sources.isEmpty else { return Reply(sources: [], answer: nil, followUp: nil, message: nil) }
     try sources.forEach { try $0.validate(in: vault) }
-    let match = sources.prefix(3)
+    // Direct requests for figures and verbatim wording never enter the generative path,
+    // including callers that retain sources while the user edits the question.
+    if let mode = StudyLookup(query) ?? sources.first?.lookupMode {
+      return Reply(sources: sources, answer: nil, followUp: nil,
+                   message: mode.guidance(passages: sources.compactMap { $0.evidence?.text }))
+    }
+    let match = sources.prefix(3).filter { $0.canExplain }
+    if match.isEmpty && sources.contains(where: { $0.possibleConnection }) {
+      return Reply(sources: sources, answer: nil, followUp: nil,
+                   message: "This page might be related. Check the passage before using it.")
+    }
+    guard !match.isEmpty else {
+      return Reply(sources: sources, answer: nil, followUp: nil,
+                   message: "I couldn’t trace a full passage to its source. Open the matches to check them.")
+    }
     guard match.contains(where: { !$0.excerpt.hasSuffix("?") }) else {
       return Reply(sources: sources, answer: nil, followUp: nil,
                    message: "I found other questions, but no explanation. Ask the tutor or try a web search.")
     }
-    let context = match.map { AssistantContext.prefix($0.excerpt, bytes: 330) }.joined(separator: "\n")
+    let context = match.compactMap { $0.evidence?.text }
+      .map { StudyClaimCheck.passage($0, budget: 330) }
+      .filter { !$0.isEmpty }.joined(separator: "\n")
+    guard !context.isEmpty else {
+      return Reply(sources: sources, answer: nil, followUp: nil, message: "Open the original to read the full passage.")
+    }
     do {
       let answer = try await TutorTurn.make(question: query, context: context, previous: nil, grounded: true, engine: engine)
       try Task.checkCancellation()
       try sources.forEach { try $0.validate(in: vault) }
-      let numbers = { (text: String) in Set(text.matches(of: /[+\-−]?\d+(?:\.\d+)?/).map { String($0.0) }) }
-      guard numbers(answer.answer).isSubset(of: numbers(context + "\n" + query)) else {
+      guard StudyClaimCheck.accepts(answer.answer, context: answer.excerpts) else {
         return Reply(sources: sources, answer: nil, followUp: nil,
-                     message: "I couldn’t verify the numbers in the answer. Check the original passages below.")
+                     message: "I couldn’t verify the wording or quantities in the answer. Check the passages below.")
       }
-      return Reply(sources: sources, answer: answer.answer, followUp: answer.check, message: nil)
+      let check = StudyClaimCheck.accepts(answer.check, context: answer.excerpts)
+        ? answer.check : "How would you explain this in your own words?"
+      return Reply(sources: sources, answer: answer.answer, followUp: check, message: nil)
     } catch let error as AssistantFailure {
       return Reply(sources: sources, answer: nil, followUp: nil, message: error.localizedDescription)
     }

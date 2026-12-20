@@ -1,6 +1,6 @@
 # Aether Omni for Mac • Notebook design
 
-16 December 2026 • Version 0.11.1
+20 December 2026 • Version 0.12.0
 
 ## What makes a notes app useful in class?
 
@@ -31,7 +31,13 @@ The [trolley exercise](https://12kareem2323-png.github.io/aether-omni/#practice)
 
 On the Mac, **File → Import Notes and Files…** accepts that ZIP or its whole expanded folder. Importing twice creates two independent copies. If an import finishes while the student is typing elsewhere, Aether updates the notebook and keeps the current page open.
 
-For an offline example, choose **Help → Aether in 60 Seconds…** on the Mac. Each **Create practice note** action makes a fresh page and drawing, so repeating the lesson leaves a previous attempt intact.
+For an offline example, choose **Help → Aether in 60 Seconds…** on the Mac. Each **Create practice note** action makes a fresh page and drawing, so repeating the lesson leaves a previous attempt intact. **Continue writing** keeps the paragraph below the checklist separate when the file is opened in another Markdown editor. It preserves the note’s line endings and an existing blank line.
+
+### Sharing the question or the answer
+
+To give a classmate the same starting point, use **Copy exercise link** in the browser or **Share tutorial → Copy practice link** on the Mac. To point out a step, copy a chapter link. These links use the public website address with a fixed exercise or chapter identifier. They exclude draft text, board data, local paths and unrelated query parameters. A classmate who already started the exercise will see their own saved attempt.
+
+To send work you have actually done, use **Save for Mac** and review the ZIP before sharing it. The ZIP contains the text and drawings of your open note.
 
 ## How local connections work
 

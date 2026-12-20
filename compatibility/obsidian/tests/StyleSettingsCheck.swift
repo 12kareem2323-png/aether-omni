@@ -19,7 +19,7 @@ import Foundation
     let migrated = try! JSONDecoder().decode(VaultStyle.self, from: legacy)
     precondition(migrated.theme == nil && migrated.accent == .indigo)
     let all = NoteTheme.allCases
-    precondition(all.count == 28 && Set(all.map { $0.design.lightPaper }).count == all.count)
+    precondition(all.count == 30 && Set(all.map { $0.design.lightPaper }).count == all.count)
     precondition(Set(all.map { $0.design.darkPaper }).count == all.count)
     precondition(Set(all.map { StudioLook(preset: $0).badge }).count == all.count)
     precondition(Set(all.map { StudioLook(preset: $0).icon("books.vertical") }).count == 6)
@@ -32,7 +32,10 @@ import Foundation
     precondition(NoteTheme.matching("mono grid") == [.blueprint])
     precondition(NoteTheme.matching("stars") == [.observatory])
     for family in NoteTheme.Collection.allCases {
-      precondition(NoteTheme.matching("", in: family).count == 4, family.rawValue)
+      let members = NoteTheme.matching("", in: family)
+      precondition(members.filter { $0.studio == nil }.count == 4, family.rawValue)
+      let additions: [NoteTheme] = family == .sky ? [.blueHour] : (family == .play ? [.stickerBook] : [])
+      precondition(members.filter { $0.studio != nil } == additions, family.rawValue)
     }
     for preset in all {
       let palette = preset.design
@@ -62,6 +65,6 @@ import Foundation
     precondition(VaultStyle.load(for: other, defaults: first) == VaultStyle())
     VaultStyle().save(for: vault, defaults: first)
     precondition(VaultStyle.load(for: vault, defaults: first) == VaultStyle())
-    print("PASS obsidian-style-settings 28 themes, contrast, native symbols, vault-scoped tokens, reload and reset")
+    print("PASS obsidian-style-settings \(all.count) themes, contrast, native symbols, vault-scoped tokens, reload and reset")
   }
 }

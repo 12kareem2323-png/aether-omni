@@ -3,6 +3,7 @@
 import AppKit
 
 let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let mobile = CommandLine.arguments.dropFirst(2).contains("--mobile")
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
 func rgb(_ value: Int) -> NSColor {
@@ -21,7 +22,9 @@ func render(_ pixels: Int) -> Data {
   cg.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
   let p: (CGFloat, CGFloat) -> NSPoint = NSPoint.init(x:y:)
   let tile = NSRect(x: 84, y: 84, width: 856, height: 856)
-  let plate = NSBezierPath(roundedRect: tile, xRadius: 198, yRadius: 198)
+  // The phone, tablet and watch apply their own mask. Supply opaque artwork.
+  let plate = mobile ? NSBezierPath(rect: NSRect(x: 0, y: 0, width: 1024, height: 1024))
+                     : NSBezierPath(roundedRect: tile, xRadius: 198, yRadius: 198)
   let small = pixels <= 32
   func stroke(_ path: NSBezierPath, _ tone: Int, _ width: CGFloat, _ opacity: CGFloat) {
     path.lineWidth = width
@@ -57,17 +60,19 @@ func render(_ pixels: Int) -> Data {
   light(636, 56, 0x0D073A, 0.65, 300)
   if !small {
     let horizon = NSBezierPath()
-    horizon.move(to: p(60,95))
-    horizon.curve(to: p(969,674), controlPoint1: p(239,450), controlPoint2: p(797,230))
-    horizon.line(to:p(975,20))
-    horizon.line(to:p(60,20))
+    horizon.move(to: p(mobile ? -15 : 60,95))
+    horizon.curve(to: p(mobile ? 1040 : 969,674), controlPoint1: p(239,450), controlPoint2: p(797,230))
+    horizon.line(to:p(mobile ? 1040 : 975,mobile ? -10 : 20))
+    horizon.line(to:p(mobile ? -15 : 60,mobile ? -10 : 20))
     horizon.close()
     NSGradient(starting: NSColor.white.withAlphaComponent(0.155), ending: NSColor.white.withAlphaComponent(0.006))!.draw(in:horizon, angle:-72)
     stroke(horizon, 0x80D7FF, 3.5, 0.16)
     light(626, 917, 0xECEBFF, 0.27, 110)
-    stroke(plate, 0x232458, 32, 0.15)
-    stroke(plate, 0xA8E3FF, 17, 0.19)
-    stroke(plate, 0xC4D5FF, 5, 0.75)
+    if !mobile {
+      stroke(plate, 0x232458, 32, 0.15)
+      stroke(plate, 0xA8E3FF, 17, 0.19)
+      stroke(plate, 0xC4D5FF, 5, 0.75)
+    }
   }
   cg.restoreGState()
 
@@ -137,9 +142,24 @@ func render(_ pixels: Int) -> Data {
   cg.restoreGState()
   paint(star,[0xFFFFFF,0x91FFDE],-78)
   NSGraphicsContext.restoreGraphicsState()
+  if mobile {
+    let flat = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8,
+      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    flat.draw(bitmap.cgImage!, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+    let result = NSMutableData()
+    let target = CGImageDestinationCreateWithData(result, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(target, flat.makeImage()!, nil)
+    precondition(CGImageDestinationFinalize(target))
+    return result as Data
+  }
   return bitmap.representation(using: .png, properties: [:])!
 }
 
+if mobile {
+  try render(1024).write(to: output.appendingPathComponent("Aether.png"))
+  exit(0)
+}
 for points in [16, 32, 128, 256, 512] {
   for scale in [1, 2] {
     let name = "icon_\(points)x\(points)" + (scale == 2 ? "@2x" : "") + ".png"

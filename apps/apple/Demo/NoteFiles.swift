@@ -28,6 +28,7 @@ struct NoteFile: Identifiable, Sendable {
   var classPassages: [ClassPassage] = []
   var semanticReferences: [String] = []
   var tasks = ChecklistProgress()
+  var hasDrawing = false
 
   var id: URL { url }
 }
@@ -230,7 +231,15 @@ enum NoteFiles {
       catalogStamp: stamp == CatalogFileStamp(url) ? stamp : nil,
       ideaPassages: MarkdownBlock.ideaBlocks(in: blocks).compactMap(\.ideaText),
       semanticReferences: blocks.filter { $0.source.hasPrefix(MarkdownBlock.semanticMarker) }.compactMap(\.generatedReference),
-      tasks: ChecklistProgress(in: blocks))
+      tasks: ChecklistProgress(in: blocks),
+      hasDrawing: blocks.contains { block in
+        guard !block.isCode, block.source.utf8.contains(91) else { return false }
+        if VelinBoardLink.drawingPath(block.source) != nil { return true }
+        guard block.source.hasPrefix("!["),
+              let image = PageImageReference(block.source, note: url, vault: url.deletingLastPathComponent())
+        else { return false }
+        return MobileSketch.recognizes(image)
+      })
   }
 
   // Recognize ordinary Obsidian tags and simple scalar/list topic fields.

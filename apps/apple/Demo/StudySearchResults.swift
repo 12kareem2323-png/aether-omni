@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct StudySearchResults: View {
@@ -10,6 +11,9 @@ struct StudySearchResults: View {
   @State private var reply: StudySearch.Reply?
   @State private var error: String?
   @State private var running = true
+  @State private var copied: String?
+  @State private var explaining = false
+  @State private var copyWarning: String?
   @Environment(\.noteTheme) private var theme
   @Environment(\.notebookReduceMotion) private var reduced
 
@@ -22,7 +26,7 @@ struct StudySearchResults: View {
           Spacer()
           Label("On this Mac", systemImage: "lock").font(.caption).foregroundStyle(.secondary)
         }
-        if running {
+        if running || explaining {
           HStack(spacing: 10) {
             ProgressView().controlSize(.small)
             Text(!ready ? "Updating your index…" : sources.isEmpty ? "Looking for passages…" : "Reading the sources…")
@@ -43,9 +47,23 @@ struct StudySearchResults: View {
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if !sources.isEmpty {
-          Text("Matching passages").font(.headline)
-          if reply?.answer != nil && sources.count > 3 {
-            Text("The answer uses the first three matches.").font(.caption).foregroundStyle(.secondary)
+          ViewThatFits {
+            HStack { sourceTitle }
+            VStack(alignment: .leading) { sourceTitle }
+          }
+          if let mode = sources.first?.lookupMode {
+            Label(mode.guidance(passages: sources.compactMap { $0.evidence?.text }), systemImage: "text.quote")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          } else if sources.first?.possibleConnection == true {
+            Text("I couldn’t find a direct answer. This page might be about the same idea.")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          }
+          if reply?.answer != nil {
+            Text("The explanation uses available excerpts from the first three results. Copy the source to quote it.")
+              .font(.caption).foregroundStyle(.secondary)
+          }
+          if let copyWarning {
+            Label(copyWarning, systemImage: "exclamationmark.triangle").font(.callout)
           }
           ForEach(Array(sources.enumerated()), id: \.element.id) { index, item in
             Button { open(item) } label: {
@@ -57,13 +75,35 @@ struct StudySearchResults: View {
                   Text(item.title).font(.headline).lineLimit(1)
                   Text(item.kind + " · " + item.path).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
-                  Text(verbatim: item.excerpt).font(.callout).lineSpacing(1).lineLimit(4)
+                  Text(verbatim: item.evidence?.text ?? item.excerpt).font(.callout).lineSpacing(1).lineLimit(item.lookupMode == nil ? 5 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
               }.padding(10).background(look.paper.opacity(0.68), in: look.tile(14))
                 .contentShape(Rectangle())
             }.buttonStyle(.plain).help("Open " + item.path)
+            if let exact = item.evidence {
+              HStack(spacing: 8) {
+                Text(verbatim: exact.locator).font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                if let pdf = exact.pdf {
+                  Button("Open PDF", systemImage: "doc.richtext") {
+                    do {
+                      try item.validate(in: search.vault)
+                      if !NSWorkspace.shared.open(pdf) { copyWarning = "Couldn’t open the original PDF." }
+                    } catch { copyWarning = "The original changed. Search again to refresh it." }
+                  }.buttonStyle(.link)
+                }
+                Button(copied == item.id ? "Copied" : "Copy with source",
+                       systemImage: copied == item.id ? "checkmark" : "doc.on.doc") {
+                  copy(item)
+                }.buttonStyle(.link).fixedSize()
+                  .accessibilityLabel("Copy passage and source from " + item.title)
+              }.font(.caption).padding(.horizontal, 10)
+            } else {
+              Text("Search preview only. Open the original to check the wording.")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
+            }
           }
         }
         if let followUp = reply?.followUp {
@@ -79,6 +119,9 @@ struct StudySearchResults: View {
     }
     .task(id: ready) {
       running = true
+      explaining = false
+      copied = nil
+      copyWarning = nil
       sources = []
       reply = nil
       error = nil
@@ -87,9 +130,6 @@ struct StudySearchResults: View {
         let found = try await search.retrieve(question)
         try Task.checkCancellation()
         sources = found
-        let result = try await search.answer(question, using: found)
-        try Task.checkCancellation()
-        reply = result
         running = false
       } catch is CancellationError { }
       catch {
@@ -98,6 +138,53 @@ struct StudySearchResults: View {
           sources = []
           running = false
         }
+      }
+    }
+    .task(id: explaining) {
+      guard explaining, ready, !running else { return }
+      error = nil
+      do {
+        let result = try await search.answer(question, using: sources)
+        try Task.checkCancellation()
+        reply = result
+      } catch {
+        guard !Task.isCancelled else { return }
+        self.error = error.localizedDescription
+        sources = []
+      }
+      explaining = false
+    }
+  }
+
+  @ViewBuilder private var sourceTitle: some View {
+    if let mode = sources.first?.lookupMode {
+      Label(mode.heading, systemImage: "text.magnifyingglass").font(.headline)
+    } else if sources.first?.possibleConnection == true {
+      Label("Possible connection", systemImage: "link").font(.headline)
+    } else {
+      Text("Matching passages").font(.headline)
+    }
+    if !running && reply?.answer == nil && sources.prefix(3).contains(where: { $0.canExplain }) {
+      Button(explaining ? "Stop" : "Explain locally", systemImage: explaining ? "stop.circle" : "sparkles") {
+        explaining.toggle()
+      }.buttonStyle(StudioActionStyle(small: true))
+    }
+  }
+
+  private func copy(_ item: StudySource) {
+    copied = nil
+    copyWarning = nil
+    let root = search.vault
+    Task {
+      do {
+        let citation = try await Task.detached(priority: .userInitiated) { try item.citation(in: root) }.value
+        try item.validate(in: root)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if pasteboard.setString(citation, forType: .string) { copied = item.id }
+        else { copyWarning = "The clipboard is busy. Try again." }
+      } catch {
+        copyWarning = "This passage changed. Search again before copying it."
       }
     }
   }

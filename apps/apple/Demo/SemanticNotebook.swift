@@ -1,113 +1,7 @@
 import Accelerate
-import CoreML
 import CryptoKit
 import Foundation
 import SQLite3
-
-/// The model and its mutable buffers only run on the owning notebook actor.
-final class SentenceEncoder {
-  private var model: MLModel
-  private let modelURL: URL
-  private(set) var prefersNeuralEngine = false
-  private var attemptedAcceleration = false
-  private let tokens: [String: Int]
-  private let input: MLMultiArray
-  private let attention: MLMultiArray
-  private let features: MLDictionaryFeatureProvider
-
-  init(resources: URL) throws {
-    let configuration = MLModelConfiguration()
-    configuration.computeUnits = .cpuOnly
-    modelURL = resources.appendingPathComponent("MiniLM.mlmodelc")
-    model = try MLModel(contentsOf: modelURL, configuration: configuration)
-    let vocabulary = try String(contentsOf: resources.appendingPathComponent("minilm-vocab.txt"), encoding: .utf8)
-    let parts = vocabulary.split(whereSeparator: \.isNewline)
-    guard parts.count == 30_522, parts[101] == "[CLS]", parts[102] == "[SEP]" else { throw CocoaError(.fileReadCorruptFile) }
-    tokens = Dictionary(parts.enumerated().map { (String($0.element), $0.offset) }, uniquingKeysWith: min)
-    input = try MLMultiArray(shape: [1, 256], dataType: .int32)
-    attention = try MLMultiArray(shape: [1, 256], dataType: .int32)
-    let types = try MLMultiArray(shape: [1, 256], dataType: .int32)
-    for i in 0..<256 { types[i] = 0 }
-    features = try MLDictionaryFeatureProvider(dictionary: ["input_ids": input, "attention_mask": attention, "token_type_ids": types])
-  }
-
-  /// BERT uncased basic tokenization and longest-match WordPiece for English passages.
-  private func pieces(_ text: String) -> [Int] {
-    let normalized = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX")).lowercased()
-    var ids = [101], word = ""
-    func flush() {
-      defer { word.removeAll(keepingCapacity: true) }
-      guard !word.isEmpty, ids.count < 255 else { return }
-      if let id = tokens[word] { ids.append(id); return }
-      if word.count > 100 { ids.append(100); return }
-      var local: [Int] = [], start = word.startIndex
-      while start < word.endIndex {
-        var end = word.endIndex
-        while start < end {
-          let part = (start == word.startIndex ? "" : "##") + word[start..<end]
-          if let id = tokens[part] { local.append(id); break }
-          word.formIndex(before: &end)
-        }
-        guard end != start else { ids.append(100); return }
-        start = end
-      }
-      ids.append(contentsOf: local.prefix(255 - ids.count))
-    }
-    for char in normalized {
-      if char.isWhitespace { flush() }
-      else if char.isPunctuation || (char.isASCII && char.isSymbol) {
-        flush()
-        if ids.count < 255 { ids.append(tokens[String(char)] ?? 100) }
-      } else if !char.unicodeScalars.allSatisfy({ CharacterSet.controlCharacters.contains($0) }) { word.append(char) }
-      if ids.count >= 255 { break }
-    }
-    flush(); ids.append(102)
-    return ids
-  }
-
-  /// A short question is cheaper to launch on the CPU. Only pay Core ML's
-  /// device preparation cost for sustained work on an uncached collection.
-  func prepareForBulkIndexing() {
-    #if arch(arm64)
-      guard !attemptedAcceleration else { return }
-      attemptedAcceleration = true
-      let configuration = MLModelConfiguration()
-      configuration.computeUnits = .cpuAndNeuralEngine
-      if let accelerated = try? MLModel(contentsOf: modelURL, configuration: configuration) {
-        model = accelerated
-        prefersNeuralEngine = true
-      }
-    #endif
-  }
-
-  private func predict() throws -> MLFeatureProvider {
-    do { return try model.prediction(from: features) }
-    catch {
-      guard prefersNeuralEngine else { throw error }
-      let configuration = MLModelConfiguration()
-      configuration.computeUnits = .cpuOnly
-      model = try MLModel(contentsOf: modelURL, configuration: configuration)
-      prefersNeuralEngine = false
-      return try model.prediction(from: features)
-    }
-  }
-
-  func vector(_ text: String) throws -> [Float] {
-    let ids = pieces(text)
-    for i in 0..<256 {
-      input[i] = NSNumber(value: i < ids.count ? ids[i] : 0)
-      attention[i] = i < ids.count ? 1 : 0
-    }
-    let prediction = try predict()
-    guard let output = prediction.featureValue(for: "div_1")?.multiArrayValue, output.count == 384 else {
-      throw CocoaError(.fileReadCorruptFile)
-    }
-    let v = (0..<384).map { output[$0].floatValue }
-    let norm = sqrt(vDSP.dot(v, v))
-    guard norm.isFinite, norm > 0 else { throw CocoaError(.fileReadCorruptFile) }
-    return vDSP.divide(v, norm)
-  }
-}
 
 /// A cache miss can always be rebuilt from Markdown. Only content hashes and vectors go to disk.
 private final class PassageCache {
@@ -223,9 +117,14 @@ actor SemanticNotebook {
 
   func matches(passages: [String], current: URL, pages: [NoteFile], excluding: Set<URL> = [],
                classes: [ClassPassage] = [], privateQuery: Bool = false,
-               includeWriting: Bool = true, includeClasses: Bool = true) async throws -> [IdeaMatch] {
+               includeWriting: Bool = true, includeClasses: Bool = true,
+               limit: Int? = nil, includeSearchLeads: Bool = false) async throws -> [IdeaMatch] {
     try Task.checkCancellation()
+    if let limit, limit <= 0 { return [] }
     guard !passages.isEmpty || !classes.isEmpty, includeWriting || includeClasses else { return [] }
+    // Only the private question view may compare weaker results against a
+    // runner-up. Never promote them to mind map edges or automatic links.
+    let minimum: Float = privateQuery && includeSearchLeads ? 0.30 : IdeaMatch.previewThreshold
     func selectedCount(_ page: NoteFile) -> Int {
       (includeWriting ? page.ideaPassages.count : 0) + (includeClasses ? page.classPassages.count : 0)
     }
@@ -247,7 +146,13 @@ actor SemanticNotebook {
       if privateQuery { return try embed(passage) }
       return try cache.vector(for: passage) { try embed($0) }
     }
-    var hits: [IdeaMatch] = []
+    // Study Search reads twelve passages and the tutor uses two. Link
+    // discovery still needs the complete ordered set. Compute each path
+    // once for deterministic ties across identical excerpts.
+    typealias Entry = (match: IdeaMatch, path: String)
+    var hits = RankedPrefix<Entry>(limit: limit) { a, b in
+      a.match.similarity == b.match.similarity ? a.path < b.path : a.match.similarity > b.match.similarity
+    }
     for (i, page) in pages.enumerated() where page.url != current && !excluding.contains(page.url) {
       if i.isMultiple(of: 4) { await Task.yield() }
       try Task.checkCancellation()
@@ -263,15 +168,16 @@ actor SemanticNotebook {
         }
         for (j, query) in queries.enumerated() {
           let score = vDSP.dot(query, vector)
-          if score >= IdeaMatch.previewThreshold && score > (best?.similarity ?? 0) {
+          if score >= minimum && score > (best?.similarity ?? 0) {
             best = IdeaMatch(page: page, source: inputs[j], evidence: excerpt, similarity: score,
                              sourceClass: j < passages.count ? nil : classes[j - passages.count],
                              targetClass: k < page.ideaPassages.count ? nil : page.classPassages[k - page.ideaPassages.count])
           }
         }
       }
-      if let best { hits.append(best) }
+      if let best { hits.insert((best, best.page.url.path)) }
     }
-    return hits.sorted { $0.similarity == $1.similarity ? $0.page.url.path < $1.page.url.path : $0.similarity > $1.similarity }
+    try Task.checkCancellation()
+    return hits.ordered().map(\.match)
   }
 }

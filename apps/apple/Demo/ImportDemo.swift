@@ -4,11 +4,11 @@ import UniformTypeIdentifiers
 
 @main
 struct AetherNotesApp: App {
-  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
+  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.style
   @AppStorage("AetherNotes.reduceMotion") private var calm = false
   @AppStorage("AetherNotes.simpleSurfaces") private var simpleSurfaces = false
   @AppStorage("AetherNotes.keepTopGlass") private var keepTopGlass = true
-  @AppStorage("AetherNotes.colourfulTools") private var colours = true
+  @AppStorage("AetherNotes.colourfulTools") private var colours: Bool?
   @StateObject private var session = NotesSession()
   @NSApplicationDelegateAdaptor(NotesAppDelegate.self) private var appDelegate
 
@@ -22,7 +22,7 @@ struct AetherNotesApp: App {
         .environment(\.colourfulTools, colours)
         .tint(session.vaultStyle.effectiveAccent)
         .environment(\.noteTheme, session.vaultStyle.theme)
-        .preferredColorScheme(theme.scheme)
+        .preferredColorScheme(theme.scheme(for: session.vaultStyle.theme))
         .onAppear {
           appDelegate.session = session
           session.start()
@@ -44,6 +44,8 @@ struct AetherNotesApp: App {
           .disabled(session.vault == nil)
       }
       CommandGroup(replacing: .help) {
+        Button("Beam Lab…", systemImage: "ruler") { session.showingBeam = true }
+          .disabled(session.vault == nil)
         Button("Aether in 60 Seconds…", systemImage: "play.rectangle") { session.showingWalkthrough = true }
       }
       CommandMenu("Vault Tools") {
@@ -158,6 +160,34 @@ final class NotesAppDelegate: NSObject, NSApplicationDelegate {
   }
 }
 
+// Sidebar widths change at useful breakpoints. A continuously resized
+// native List remeasures every visible excerpt and moves the text caret
+// even when no new row would fit. Keep the editor as a stable second child.
+enum NotebookColumn {
+  static func width(at available: CGFloat) -> CGFloat {
+    guard available.isFinite, available >= 610 else { return 0 }
+    if available < 654 { return 170 }
+    return available < 704 ? 194 : 214
+  }
+}
+
+private struct NotePair<ListPane: View, DetailPane: View>: View {
+  let list: ListPane?
+  let editor: DetailPane
+  var body: some View {
+    GeometryReader { area in
+      let width = NotebookColumn.width(at: area.size.width)
+      HStack(spacing: 0) {
+        if let list, width > 0 {
+          list.frame(width: width)
+          Divider()
+        }
+        editor.frame(minWidth: 0, maxWidth: .infinity)
+      }
+    }
+  }
+}
+
 private struct NotesWorkspace: View {
   @ObservedObject var session: NotesSession
   @AppStorage("AetherNotes.paperRuling") private var showRuling = true
@@ -208,21 +238,8 @@ private struct NotesWorkspace: View {
             return true
           }
       } else {
-        // Construct the two panes once. Only their bounds depend on the
-        // window geometry, so resizing need not reconstruct their content.
-        let document = detail
-        let showList = !hideNoteList
-        let pages = showList ? noteList : nil
-        GeometryReader { area in
-          HStack(spacing: 0) {
-            if let pages, area.size.width >= 610 {
-              pages.frame(width: min(214, max(170, area.size.width - 470)))
-              Divider()
-            }
-            document.frame(minWidth: 0, maxWidth: .infinity)
-          }
-        }
-        .navigationTitle(session.title)
+        NotePair(list: hideNoteList ? nil : noteList, editor: detail)
+          .navigationTitle(session.title)
       }
     }
     .background { AdaptiveWindowGlass().ignoresSafeArea() }
@@ -387,6 +404,12 @@ private struct NotesWorkspace: View {
       case .importFiles: chooseImports()
       }
     }
+    .sheet(isPresented: $session.showingBeam) {
+      BeamStudio(studio: session.vaultStyle.theme?.studio ?? .blue,
+                 calm: UserDefaults.standard.bool(forKey: "AetherNotes.reduceMotion")) { beam in
+        session.startForcePractice(dark: colourScheme == .dark, beam: beam)
+      }
+    }
     .sheet(isPresented: $session.showingWalkthrough, onDismiss: {
       let action = afterTour
       afterTour = nil
@@ -508,7 +531,6 @@ private struct NotesWorkspace: View {
     let selection = Binding<URL?>(
       get: { session.folder ?? session.vault },
       set: { session.showFolder($0 == session.vault ? nil : $0) })
-    let folderCounts = session.folderCounts
     let pinned = session.pinnedNotes
     let recent = showRecents ? session.recentNotes : []
     let look = session.vaultStyle.look
@@ -592,11 +614,13 @@ private struct NotesWorkspace: View {
         Section {
           if session.vault != nil {
             OutlineGroup(session.libraryIndex.tree, children: \.children) { entry in
+              let count = session.libraryIndex.noteCount(in: entry.folder.url)
               Label {
                 HStack {
                   Text(entry.folder.title).lineLimit(1)
                   Spacer()
-                  Text(String(folderCounts[entry.folder.url.path, default: 0]))
+                  Text(String(count.total))
+                    .accessibilityLabel(count.description).help(count.description)
                     .font(.caption).foregroundStyle(look.ink.opacity(0.64)).monospacedDigit()
                 }
               } icon: {

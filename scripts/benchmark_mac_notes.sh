@@ -29,6 +29,12 @@ if [[ -e "$work/libAetherBenchSubject.dylib" || -e "$work/FrameProbe" ||
   echo 'Use a fresh AETHER_PROBE_DIR, or run FrameProbe from the previous build directly.' >&2
   exit 2
 fi
+# An unbundled executable resolves resources beside the binary. Keep the
+# design check local to this scratch directory and use the app’s exact bytes.
+if [[ -d "$app/Contents/Resources/studio" ]]; then
+  if [[ -e "$work/studio" ]]; then echo "Use a fresh probe directory." >&2; exit 2; fi
+  ditto "$app/Contents/Resources/studio" "$work/studio"
+fi
 src="$(mktemp -d "$work/subject.XXXXXXXX")"
 if [[ -n "${AETHER_PROBE_COMMIT:-}" ]]; then
   git archive "$(git rev-parse --verify "$AETHER_PROBE_COMMIT^{commit}")" apps/apple/Demo apps/apple/Sources/AetherWorkspace | tar -xf - -C "$src"
@@ -39,14 +45,14 @@ else
 fi
 # Only make the container visible to the harness in the isolated copy.
 sed -i '' 's/^private struct NotesWorkspace: View/struct NotesWorkspace: View/' "$src/apps/apple/Demo/ImportDemo.swift"
-swiftc "${flags[@]}" -j 4 -enable-testing -emit-library -emit-module -module-name AetherBenchSubject \
+swiftc "${flags[@]}" -j "${AETHER_SWIFT_JOBS:-4}" -enable-testing -emit-library -emit-module -module-name AetherBenchSubject \
   -emit-module-path "$work/AetherBenchSubject.swiftmodule" "$base/bindings/aether_core.swift" \
   "$src"/apps/apple/Sources/AetherWorkspace/{ImportDestination,ImageText}.swift \
   "$src"/apps/apple/Demo/*.swift -o "$work/libAetherBenchSubject.dylib"
 if [[ -n "${AETHER_PROBE_COMMIT:-}" ]]; then flags+=(-D LEGACY_PROBE); fi
 checks=(FrameProbe)
 if [[ "${AETHER_PROBE_WORKLOADS:-0}" == 1 ]]; then
-  checks+=(NotebookWorkloads VaultWorkloads SearchWorkloads)
+  checks+=(NotebookWorkloads VaultWorkloads SearchWorkloads LineTiming)
 fi
 for check in "${checks[@]}"; do
   swiftc "${flags[@]}" -I "$work" -L "$work" -lAetherBenchSubject -Xlinker -rpath -Xlinker "$work" \

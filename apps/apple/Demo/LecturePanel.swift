@@ -21,6 +21,7 @@ struct LecturePanel: View {
   @State private var scriptIssue: String?
   @State private var selectedSource: LectureEvidence?
   @State private var addedToNote = false
+  @AppStorage(LectureTranscriber.skipDetectionKey) private var skipDetection = false
 
   private var files: LectureFiles { LectureFiles(note: noteURL) }
   private var recordingHere: Bool { capture.recording == noteURL }
@@ -237,6 +238,10 @@ struct LecturePanel: View {
             makeBrief()
           }.disabled(text.isEmpty && document.script.isEmpty && document.transcript.isEmpty)
         }.disabled(inUse)
+        Toggle("Detect speech in class recordings", isOn: Binding(
+          get: { !skipDetection }, set: { skipDetection = !$0 }
+        )).toggleStyle(.switch).controlSize(.small).disabled(inUse)
+          .help("Reduces false words during pauses. If a quiet voice is missing, turn this off and transcribe again. The recording stays unchanged.")
         if capture.occupied && !isPreparing {
           Text("Finish the class session in the toolbar to start another.").font(.caption).foregroundStyle(.secondary)
         }

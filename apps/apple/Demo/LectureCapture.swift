@@ -24,6 +24,9 @@ enum LectureError: LocalizedError {
 }
 
 enum LectureTranscriber {
+  static let skipDetectionKey = "AetherNotes.transcribeWithoutSpeechDetection"
+  static let detectorFile = "ggml-silero-v5.1.2.bin"
+
   private struct Payload: Decodable {
     struct Segment: Decodable {
       struct Times: Decodable { let from: Double }
@@ -35,11 +38,15 @@ enum LectureTranscriber {
 
   /// Decode fixed-duration chunks. The two-hour recording never enters memory as one buffer.
   static func read(_ audio: URL, package: URL?, resuming: LectureCheckpoint? = nil,
+                   detectSpeech: Bool = false,
                    checkpoint: @Sendable (LectureCheckpoint) async throws -> Void = { _ in },
                    progress: @Sendable (Double) async -> Void) async throws -> [LectureUtterance] {
     guard let package else { throw LectureError.unavailable }
     let runner = package.appendingPathComponent("runtime/whisper-cli")
     let model = package.appendingPathComponent("ggml-base.en-q5_1.bin")
+    let detector = package.appendingPathComponent(detectorFile)
+    let detecting = detectSpeech && FileManager.default.isReadableFile(atPath: detector.path)
+    let recognitionID = model.lastPathComponent + (detecting ? "+" + detectorFile : "")
     guard FileManager.default.isExecutableFile(atPath: runner.path), FileManager.default.fileExists(atPath: model.path) else {
       throw LectureError.unavailable
     }
@@ -49,7 +56,7 @@ enum LectureTranscriber {
     guard source.length > 0 else { throw LectureError.noSavedAudio }
     func identity() throws -> String {
       let v = try audio.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-      return "\(model.lastPathComponent):\(v.fileSize ?? 0):\(v.contentModificationDate?.timeIntervalSince1970 ?? 0)"
+      return "\(recognitionID):\(v.fileSize ?? 0):\(v.contentModificationDate?.timeIntervalSince1970 ?? 0)"
     }
     let fingerprint = try identity()
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("AetherSpeech-\(UUID())")
@@ -113,6 +120,7 @@ enum LectureTranscriber {
       let worker = Process()
       worker.executableURL = runner
       worker.arguments = ["-m", model.path, "-f", chunkFile.path, "-of", output.path, "-oj", "-ng", "-l", "en", "-t", "2"]
+      if detecting { worker.arguments?.append(contentsOf: ["--vad", "-vm", detector.path]) }
       worker.environment = ["PATH": "/usr/bin:/bin", "LC_ALL": "en_US.UTF-8"]
       worker.standardInput = FileHandle.nullDevice
       worker.standardOutput = FileHandle.nullDevice
@@ -135,10 +143,14 @@ enum LectureTranscriber {
       }
       guard worker.terminationStatus == 0 else { throw LectureError.recognition }
       let parts = try JSONDecoder().decode(Payload.self, from: Data(contentsOf: json))
+      let chunkEnd = Double(source.framePosition) / format.sampleRate
       for part in parts.transcription {
         let text = part.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty, !["[BLANK_AUDIO]", "[MUSIC]", "[SILENCE]", "(silence)"].contains(text) {
-          transcript.append(.init(start: min(duration, start + max(0, part.offsets.from) / 1_000), text: text))
+          let timestamp = start + part.offsets.from / 1_000
+          guard timestamp.isFinite, timestamp >= start, timestamp <= min(duration, chunkEnd),
+                timestamp >= (transcript.last?.start ?? 0) else { throw LectureError.recognition }
+          transcript.append(.init(start: timestamp, text: text))
         }
       }
       try FileManager.default.removeItem(at: json)
@@ -457,6 +469,7 @@ extension LectureRecording {
         }
         let audio = try files.playableAudio(for: pending)
         let utterances = try await LectureTranscriber.read(audio, package: workerPackage, resuming: pending.checkpoint,
+          detectSpeech: !UserDefaults.standard.bool(forKey: LectureTranscriber.skipDetectionKey),
           checkpoint: { checkpoint in
             try await self.checkpoint(checkpoint, files: files, id: document.id)
           }) { value in

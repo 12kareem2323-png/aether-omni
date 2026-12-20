@@ -62,11 +62,51 @@ bindings="$build_dir/bindings"
 flags=(-swift-version 6 -parse-as-library -sdk "$sdk" -target "$architecture-apple-macos15.0"
   -I "$build_dir/velin" -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap"
   -L "$frameworks" -lVelinLinked -laether_core -Xlinker -rpath -Xlinker "$frameworks")
+# Reuse the same Swift sources for optional, isolated accuracy trials.
+# The caller supplies a NEW directory outside the checkout. No test vault,
+# recordings or models are copied into it.
+module_dir="$scratch"
+if [[ -n "${AETHER_TRIAL_TOOLS_DIR:-}" ]]; then
+  if [[ "$AETHER_TRIAL_TOOLS_DIR" != /* ]] || ! mkdir "$AETHER_TRIAL_TOOLS_DIR"; then
+    echo "Choose a new absolute directory for AETHER_TRIAL_TOOLS_DIR." >&2
+    exit 2
+  fi
+  module_dir="$(cd "$AETHER_TRIAL_TOOLS_DIR" && pwd -P)"
+fi
 # Compile production sources as one shared test module. Every executable retains its own @main.
 swiftc "${flags[@]}" -whole-module-optimization -Onone -enable-testing -emit-module -emit-library \
-  -module-name AetherTestable -emit-module-path "$scratch/AetherTestable.swiftmodule" \
+  -module-name AetherTestable -emit-module-path "$module_dir/AetherTestable.swiftmodule" \
   "$bindings/aether_core.swift" apps/apple/Sources/AetherWorkspace/{ImportDestination,ImageText}.swift \
-  apps/apple/Demo/*.swift -o "$scratch/libAetherTestable.dylib"
+  apps/apple/Demo/*.swift -o "$module_dir/libAetherTestable.dylib"
+# Give PencilKit a bundle identifier for its replica preferences even when
+# these checks run as standalone executables outside the .app wrapper.
+pencil_identity() {
+  local info="$scratch/$1-Info.plist"
+  cat >"$info" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.aetheromni.checks.$1</string>
+<key>CFBundleName</key><string>$1</string>
+<key>CFBundleExecutable</key><string>$1</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>
+PLIST
+  identity=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$info")
+}
+compile_check() {
+  local -a identity=()
+  case "${2##*/}" in
+    MobileSketchCheck|MobilePackage) pencil_identity "${2##*/}" ;;
+  esac
+  swiftc "${flags[@]}" -I "$module_dir" -L "$module_dir" -lAetherTestable \
+    -Xlinker -rpath -Xlinker "$module_dir" ${identity[@]+"${identity[@]}"} "$1" -o "$2"
+}
+if [[ -n "${AETHER_TRIAL_TOOLS_DIR:-}" ]]; then
+  for trial in Documents StudyTrial MobilePackage; do
+    { echo '@testable import AetherTestable'; cat "tests/trials/$trial.swift"; } >"$scratch/$trial.swift"
+    compile_check "$scratch/$trial.swift" "$module_dir/$trial"
+  done
+fi
 if "$with_models"; then
   say -v Samantha -o "$scratch/sample.aiff" "The class measured the temperature of the water at twenty degrees Celsius. The experiment used glass containers. Remember to prepare a graph by Friday."
   afconvert -f WAVE -d LEI16@16000 -c 1 "$scratch/sample.aiff" "$scratch/speech.wav"
@@ -79,8 +119,7 @@ for test in apps/apple/Demo/Tests/*Check.swift compatibility/obsidian/tests/*Che
   if [[ -n "${AETHER_CHECK_PATTERN:-}" && ! "$name" =~ $AETHER_CHECK_PATTERN ]]; then continue; fi
   echo "Checking $name"
   { echo '@testable import AetherTestable'; cat "$test"; } >"$scratch/$name.swift"
-  if ! swiftc "${flags[@]}" -I "$scratch" -L "$scratch" -lAetherTestable \
-       -Xlinker -rpath -Xlinker "$scratch" "$scratch/$name.swift" -o "$scratch/$name"; then
+  if ! compile_check "$scratch/$name.swift" "$scratch/$name"; then
     failures=$((failures+1))
     continue
   fi
@@ -110,9 +149,10 @@ done
 if [[ -z "${AETHER_CHECK_PATTERN:-}" || LinkedBoardCheck =~ $AETHER_CHECK_PATTERN ]]; then
   echo "Checking LinkedBoardCheck"
   velin=apps/apple/VelinBridge
+  pencil_identity LinkedBoardCheck
   if swiftc -parse-as-library -target "$architecture-apple-macos15.0" -swift-version 5 -sdk "$sdk" \
      -whole-module-optimization "$velin"/Upstream/*.swift "$velin"/LinkedBoard*.swift \
-     "$velin"/Tests/LinkedBoardCheck.swift -o "$scratch/LinkedBoardCheck" && "$scratch/LinkedBoardCheck"; then
+     "${identity[@]}" "$velin"/Tests/LinkedBoardCheck.swift -o "$scratch/LinkedBoardCheck" && "$scratch/LinkedBoardCheck"; then
     count=$((count+1))
   else
     failures=$((failures+1))

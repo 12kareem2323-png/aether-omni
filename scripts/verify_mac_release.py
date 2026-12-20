@@ -81,8 +81,20 @@ def run(options):
     if int(info["CFBundleVersion"]) >= 35:
         verify(resources / "aether-in-60-seconds.mp4", "8c702b1b9ebe414e1b62c25a16bc765471e7d8e1472ad081ef2ceba7f877c079")
         verify(resources / "aether-in-60-seconds.vtt", "d84f2d01b042685586cba03f99ed818de38d48764e28b730be1a05ac2ab8f740")
+    if int(info["CFBundleVersion"]) >= 40:
+        for name, digest in {
+            "blue-hour.webp": "7472fe7b91971207940460942a396dea8ac70b1d7dbcc0729f31a1e3e781a03e",
+            "ribbon.webp": "d993011981c23255d0fc6017bebba85a93dc630db1ec4e575e481b79310727ca",
+            "moments.mp4": "d0615003cb137d964bbd5c950e5806ad6fd78b1db3e070b7bf39e130ab9f737d",
+            "moments.vtt": "007aac9c6afd313bf92a163f3d0132b665e8d46492ea4bd8eb82205483166776",
+        }.items():
+            verify(resources / "studio" / name, digest)
     assistant = resources / "LocalAssistant"
     runtime = assistant / "runtime"
+    if int(info["CFBundleVersion"]) >= 39:
+        verify(assistant / "ggml-silero-v5.1.2.bin",
+               "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf")
+        require((assistant / "Silero-MIT.txt").stat().st_size > 100, "Missing Silero notice")
     for file, sha in {
         QWEN: WEIGHTS,
         "ggml-base.en-q5_1.bin": "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f",

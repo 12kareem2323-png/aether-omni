@@ -1,0 +1,336 @@
+{
+  "documents": [
+    {
+      "id": "beam",
+      "text": "A cantilever is fixed at one end and free at the other. The bracket in the workshop drew a 15 N downward load."
+    },
+    {
+      "id": "spring",
+      "text": "An elastic spring extends in proportion to the applied force while the proportional limit is respected. Our coil stretched 3.40 mm."
+    },
+    {
+      "id": "flywheel",
+      "text": "The flywheel stores rotational kinetic energy. The disc turns at an angular velocity of 20 rad/s."
+    },
+    {
+      "id": "latent",
+      "text": "A liquid can absorb latent heat during a change of state without a rise in temperature."
+    },
+    {
+      "id": "battery",
+      "text": "A series circuit of cells adds their electromotive forces when polarity is aligned. This pack supplies 12 V."
+    },
+    {
+      "id": "parallel",
+      "text": "In a parallel resistor network the potential difference is the same across all branches. Each branch in this diagram has 6 V."
+    },
+    {
+      "id": "current",
+      "text": "The electric current in this conductor is 3 mA. It is the rate of flow of charge."
+    },
+    {
+      "id": "pressure",
+      "text": "Pressure is the normal force divided by area. A broader shoe reduces stress on soft ground."
+    },
+    {
+      "id": "metallurgy",
+      "text": "Annealing softens the copper after cold working. The technician heats it and then lets it cool."
+    },
+    {
+      "id": "evaporation",
+      "text": "Evaporation allows particles at the surface to escape from a liquid into the gas phase."
+    },
+    {
+      "id": "cells",
+      "text": "In photosynthesis the plant uses sunlight to make sugars from carbon dioxide and water."
+    },
+    {
+      "id": "geology",
+      "text": "Subduction carries a denser tectonic plate beneath its neighbour and feeds volcanic activity."
+    },
+    {
+      "id": "story",
+      "text": "The unreliable narrator hides the theft until the last chapter. The reader must question the speaker's account."
+    },
+    {
+      "id": "poem",
+      "text": "The poet's enjambment carries a sentence over a line break. That effect delays the pause."
+    },
+    {
+      "id": "play",
+      "text": "Dramatic irony means the audience understands a danger that a character has not yet recognised."
+    },
+    {
+      "id": "archive",
+      "text": "A primary source is first-hand evidence. The historian quoted a contemporary diary written by a witness."
+    },
+    {
+      "id": "trolley",
+      "text": "Newton's second law equates net force to mass multiplied by acceleration. The trolley accelerated at 2.5 m/s²."
+    },
+    {
+      "id": "lever",
+      "text": "A turning moment equals force times the perpendicular distance to the pivot. A longer spanner increases torque."
+    },
+    {
+      "id": "reset",
+      "text": "Before taking a measurement, set the unloaded dial gauge to zero. Record the offset in the observation table."
+    },
+    {
+      "id": "supply",
+      "text": "A transformer steps down the alternating voltage by using fewer turns on the secondary winding than on the primary."
+    }
+  ],
+  "queries": [
+    {
+      "text": "cantilever",
+      "target": "beam",
+      "type": "keyword"
+    },
+    {
+      "text": "Which support holds a beam at just one end?",
+      "target": "beam",
+      "type": "meaning"
+    },
+    {
+      "text": "elastic spring",
+      "target": "spring",
+      "type": "keyword"
+    },
+    {
+      "text": "Why does pulling harder on the coil make it longer?",
+      "target": "spring",
+      "type": "meaning"
+    },
+    {
+      "text": "flywheel",
+      "target": "flywheel",
+      "type": "keyword"
+    },
+    {
+      "text": "Where is the energy kept in a spinning disc?",
+      "target": "flywheel",
+      "type": "meaning"
+    },
+    {
+      "text": "latent heat",
+      "target": "latent",
+      "type": "keyword"
+    },
+    {
+      "text": "Why can water boil while the thermometer reading stays flat?",
+      "target": "latent",
+      "type": "meaning"
+    },
+    {
+      "text": "series circuit",
+      "target": "battery",
+      "type": "keyword"
+    },
+    {
+      "text": "How do we increase voltage by arranging batteries one after another?",
+      "target": "battery",
+      "type": "meaning"
+    },
+    {
+      "text": "parallel resistor",
+      "target": "parallel",
+      "type": "keyword"
+    },
+    {
+      "text": "Which wiring arrangement gives every branch the same voltage?",
+      "target": "parallel",
+      "type": "meaning"
+    },
+    {
+      "text": "electric current",
+      "target": "current",
+      "type": "keyword"
+    },
+    {
+      "text": "Which quantity measures how fast electrons transfer charge?",
+      "target": "current",
+      "type": "meaning"
+    },
+    {
+      "text": "normal force",
+      "target": "pressure",
+      "type": "keyword"
+    },
+    {
+      "text": "Why do wide boots stop us sinking into snow?",
+      "target": "pressure",
+      "type": "meaning"
+    },
+    {
+      "text": "annealing",
+      "target": "metallurgy",
+      "type": "keyword"
+    },
+    {
+      "text": "How do I make the hardened metal easier to bend again?",
+      "target": "metallurgy",
+      "type": "meaning"
+    },
+    {
+      "text": "evaporation",
+      "target": "evaporation",
+      "type": "keyword"
+    },
+    {
+      "text": "How does the puddle dry on a warm day?",
+      "target": "evaporation",
+      "type": "meaning"
+    },
+    {
+      "text": "photosynthesis",
+      "target": "cells",
+      "type": "keyword"
+    },
+    {
+      "text": "How do leaves turn light into food?",
+      "target": "cells",
+      "type": "meaning"
+    },
+    {
+      "text": "subduction",
+      "target": "geology",
+      "type": "keyword"
+    },
+    {
+      "text": "What happens when one slab of Earth's crust slides under another?",
+      "target": "geology",
+      "type": "meaning"
+    },
+    {
+      "text": "unreliable narrator",
+      "target": "story",
+      "type": "keyword"
+    },
+    {
+      "text": "Why shouldn't we trust the person telling this story?",
+      "target": "story",
+      "type": "meaning"
+    },
+    {
+      "text": "enjambment",
+      "target": "poem",
+      "type": "keyword"
+    },
+    {
+      "text": "What is it called when a phrase continues onto the next line in a poem?",
+      "target": "poem",
+      "type": "meaning"
+    },
+    {
+      "text": "dramatic irony",
+      "target": "play",
+      "type": "keyword"
+    },
+    {
+      "text": "Why do the spectators know more than the actor's character?",
+      "target": "play",
+      "type": "meaning"
+    },
+    {
+      "text": "primary source",
+      "target": "archive",
+      "type": "keyword"
+    },
+    {
+      "text": "Can an eyewitness journal serve as original historical evidence?",
+      "target": "archive",
+      "type": "meaning"
+    },
+    {
+      "text": "net force",
+      "target": "trolley",
+      "type": "keyword"
+    },
+    {
+      "text": "Which equation connects how hard we push a cart to its change in velocity?",
+      "target": "trolley",
+      "type": "meaning"
+    },
+    {
+      "text": "perpendicular distance",
+      "target": "lever",
+      "type": "keyword"
+    },
+    {
+      "text": "Why is it easier to loosen a nut with a longer wrench?",
+      "target": "lever",
+      "type": "meaning"
+    },
+    {
+      "text": "dial gauge",
+      "target": "reset",
+      "type": "keyword"
+    },
+    {
+      "text": "How should I reset the indicator before reading displacement?",
+      "target": "reset",
+      "type": "meaning"
+    },
+    {
+      "text": "secondary winding",
+      "target": "supply",
+      "type": "keyword"
+    },
+    {
+      "text": "Which device reduces AC voltage using two coils?",
+      "target": "supply",
+      "type": "meaning"
+    },
+    {
+      "text": "Why was the Roman aqueduct demolished?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "How is an omelette prepared?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "Who won the women's football championship?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "How many moons orbit Jupiter?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "What is a chromosome?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "Can you name the capital of Japan?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "Where can I buy theatre tickets?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "What was the period of the Viking settlement?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "Which route did the pilot take?",
+      "target": "",
+      "type": "absent"
+    },
+    {
+      "text": "Who wrote the national anthem?",
+      "target": "",
+      "type": "absent"
+    }
+  ]
+}

@@ -20,13 +20,14 @@ struct LibraryBrowser: View {
     case updated = "Last edited", title = "Title", links = "Most links", tasks = "Open tasks"
   }
   enum Filter: String, CaseIterable {
-    case all = "All", starred = "Starred", connected = "Linked", remaining = "To do", complete = "Completed"
+    case all = "All", starred = "Starred", connected = "Linked", drawings = "Drawings", remaining = "To do", complete = "Completed"
 
     func includes(_ page: NoteFile, pins: Set<String>) -> Bool {
       switch self {
       case .all: true
       case .starred: pins.contains(page.url.path)
       case .connected: !page.wikiLinks.isEmpty
+      case .drawings: page.hasDrawing
       case .remaining: page.tasks.done < page.tasks.total
       case .complete: page.tasks.total > 0 && page.tasks.done == page.tasks.total
       }
@@ -43,6 +44,9 @@ struct LibraryBrowser: View {
   @State private var listCache = LibraryListCache()
   @State private var size = LibrarySize()
   @State private var allFolders = false
+  // Each folder opens with direct notes, unless it is a container for imports.
+  // The library view is keyed by folder, so a choice only affects this view.
+  @State private var includeNested: Bool?
   @AppStorage("AetherNotes.libraryFoldersOpen") private var foldersVisible = true
   private var look: StudioLook { session.vaultStyle.look }
   private var tint: Color { session.vaultStyle.effectiveAccent }
@@ -74,16 +78,24 @@ struct LibraryBrowser: View {
       let filter: Filter
       let order: Order
       let pins: Set<String>
+      let recursive: Bool
     }
     private var key: Key?
     private var pages: [NoteFile] = []
 
-    @MainActor func result(session: NotesSession, filter: Filter, order: Order) -> [NoteFile] {
+    @MainActor func result(session: NotesSession, filter: Filter, order: Order,
+                           recursive: Bool = false) -> [NoteFile] {
       let next = Key(revision: session.catalogRevision, folder: session.folder,
                      search: session.search, filter: filter, order: order,
-                     pins: filter == .starred ? session.pins : [])
+                     pins: filter == .starred ? session.pins : [], recursive: recursive)
       if next != key {
-        pages = LibraryBrowser.ordered(session.libraryNotes, filter: filter, order: order, pins: next.pins)
+        let source: [NoteFile]
+        if recursive, let folder = next.folder, next.search.isEmpty {
+          source = session.libraryIndex.pagesBelow(folder).compactMap { session.indexedNote($0) }
+        } else {
+          source = session.libraryNotes
+        }
+        pages = LibraryBrowser.ordered(source, filter: filter, order: order, pins: next.pins)
         key = next
       }
       return pages
@@ -105,7 +117,10 @@ struct LibraryBrowser: View {
   }
 
   var body: some View {
-    let notes = listCache.result(session: session, filter: filter, order: order)
+    let count = session.folder.map { session.libraryIndex.noteCount(in: $0) }
+    let nested = count?.nested ?? 0
+    let includeChildren = nested > 0 && (includeNested ?? (count?.direct == 0))
+    let notes = listCache.result(session: session, filter: filter, order: order, recursive: includeChildren)
     let folders = session.libraryFolders
     ScrollView {
       LazyVStack(alignment: .leading, spacing: size.compact ? 13 : 22) {
@@ -126,6 +141,20 @@ struct LibraryBrowser: View {
         }
         if session.search.isEmpty && !folders.isEmpty {
           folderGallery(folders)
+          if let count, nested > 0 {
+            HStack(spacing: 10) {
+              Toggle("Include subfolders", isOn: Binding(
+                get: { includeChildren }, set: { includeNested = $0 }
+              ))
+              .toggleStyle(.switch).controlSize(.small)
+              .accessibilityHint(count.description)
+              Spacer(minLength: 0)
+              Text("\(count.direct) here · \(nested) nested")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+            }
+            .font(.callout.weight(.medium))
+          }
         }
         VStack(alignment: .leading, spacing: 14) {
           ViewThatFits(in: .horizontal) {
@@ -133,7 +162,7 @@ struct LibraryBrowser: View {
               heading(notes.count)
               Spacer(minLength: 14)
               StudioTabs(items: Filter.allCases, selected: $filter, title: { $0.rawValue })
-                .frame(width: 374).accessibilityElement(children: .contain).accessibilityLabel("Filter notes")
+                .frame(width: 460).accessibilityElement(children: .contain).accessibilityLabel("Filter notes")
               Spacer(minLength: 14)
               layoutControls
             }
@@ -146,6 +175,12 @@ struct LibraryBrowser: View {
           if notes.isEmpty {
             if session.isIndexing {
               ProgressView("Opening your notes…").controlSize(.small).padding(24)
+            } else if nested > 0 && !includeChildren && filter == .all && session.search.isEmpty {
+              ContentUnavailableView {
+                Label("Your notes are in subfolders", systemImage: "folder")
+              } actions: {
+                Button("Show notes in subfolders") { includeNested = true }
+              }.frame(maxWidth: .infinity, minHeight: 195)
             } else {
               ContentUnavailableView {
                 Label(!session.search.isEmpty ? "No titles or previews match" : filter == .all ? "No notes here yet" : "No \(filter.rawValue.lowercased()) notes",
@@ -165,8 +200,8 @@ struct LibraryBrowser: View {
           }
         }
       }
-      .animation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.18), value: filter)
-      .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: session.undoDeletion?.id)
+      .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.page), value: filter)
+      .animation(reduceMotion ? nil : StudioTiming.spring, value: session.undoDeletion?.id)
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.21), value: useCards)
       .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: showExcerpts)
       .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: widgets)
@@ -295,7 +330,7 @@ struct LibraryBrowser: View {
   }
 
   private func folderButton(_ folder: NoteFolder) -> some View {
-    let count = session.folderCounts[folder.url.path, default: 0]
+    let count = session.libraryIndex.noteCount(in: folder.url)
     let tint = FolderAccent.color(at: session.libraryIndex.rootPosition[folder.url, default: 0])
     let chosen = session.covers[folder.url]
     let picture = chosen ?? PageCover.folderThumbnail(folder.title, theme: session.vaultStyle.theme)
@@ -317,15 +352,15 @@ struct LibraryBrowser: View {
           Text(folder.title).font(.system(size: 13, weight: .semibold, design: look.design))
             .lineLimit(1).minimumScaleFactor(0.88).truncationMode(.middle)
           Spacer(minLength: 0)
-          Text(String(count)).font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary).accessibilityLabel(count == 1 ? "1 note" : "\(count) notes")
+          Text(String(count.total)).font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary).accessibilityLabel(count.description)
         }
         .padding(.horizontal, 11).padding(.vertical, size.compact ? 5 : draw ? 8 : 11)
       }
       .clipShape(look.tile(look.radius - 3))
       .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
     }
-    .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09))).help(folder.title)
+    .buttonStyle(LibraryCardStyle(tint: tint.opacity(0.09))).help("\(folder.title) — \(count.description)")
     .contextMenu { ChangeEmblemButton(session: session, url: folder.url, folder: true) }
   }
 
@@ -474,11 +509,12 @@ private struct LibraryNoteActions: View {
     HStack(spacing: 4) {
       tool(starred ? "star.fill" : "star", name: starred ? "Unstar" : "Star", action: star)
         .foregroundStyle(starred ? .orange : Color.primary)
+        .overlay { StudioSpark(selected: starred) }
         .accessibilityAddTraits(starred ? .isSelected : [])
       tool("eye", name: "Preview", action: preview)
     }
     .padding(cards ? 9 : 5)
-    .animation(reduced ? nil : .spring(duration: 0.22, bounce: 0.24), value: starred)
+    .animation(reduced ? nil : StudioTiming.spring, value: starred)
   }
 
   private func tool(_ symbol: String, name: String, action: @escaping () -> Void) -> some View {
@@ -513,7 +549,7 @@ private struct NoteProgress: View {
         Text("\(progress.done)/\(progress.total)").monospacedDigit()
           .contentTransition(reduceMotion ? .identity : .numericText(value: Double(progress.done)))
       }.font(.caption).fixedSize()
-      .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: progress.done)
+      .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.count), value: progress.done)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("\(progress.done) of \(progress.total) tasks complete")
       .help("\(progress.done) of \(progress.total) tasks complete")
@@ -545,8 +581,8 @@ private struct LibraryCardStyle: ButtonStyle {
         }
         .scaleEffect(configuration.isPressed && !reduceMotion ? 0.982 : 1)
         .offset(y: hovered && !configuration.isPressed && !reduceMotion ? -2 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
-        .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.26), value: configuration.isPressed)
+        .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.press), value: hovered)
+        .animation(reduceMotion ? nil : (configuration.isPressed ? StudioTiming.out(StudioTiming.press) : StudioTiming.spring), value: configuration.isPressed)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { hovered = $0 }
     }

@@ -66,6 +66,27 @@ import AppKit
     precondition(session.taskCounts.total == 4 && session.taskCounts.done == 2)
     session.openNote(other)
     precondition(session.text.utf8.elementsEqual(latest.utf8))
+    // Both pages have outstanding work. Changing the first back to a short
+    // page must cancel only that page's job, and none of the obsolete drafts
+    // should return after a newer version was published.
+    for i in 0..<8 {
+      session.changeText("# Superseded \(i)\n" + lesson + "- [ ] Not the latest\n")
+      precondition(session.save())
+    }
+    session.changeText("# Final B\n" + lesson + "- [x] Recheck\n")
+    precondition(session.save())
+    session.openNote(file)
+    session.changeText("# Old A\n" + lesson + "- [ ] Older task")
+    precondition(session.save())
+    session.changeText("# Final A\n- [x] Final task")
+    precondition(session.save())
+    precondition(session.indexedNote(file)?.title == "Final A")
+    for _ in 0..<250 where session.indexedNote(other)?.title != "Final B" {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    precondition(session.indexedNote(other)?.title == "Final B")
+    precondition(session.indexedNote(file)?.title == "Final A")
+    precondition(session.taskCounts.total == 2 && session.taskCounts.done == 2)
     print("PASS canonical paths, saves during refresh, page switches, superseded scans and task counts.")
   }
 }

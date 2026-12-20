@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<title>Beam control</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#171721;color:#ededf3;font:15px/1.4 system-ui,sans-serif;text-align:center;color-scheme:dark}
+  #stage{margin:auto;width:300px;height:96px;max-width:100%;overflow:hidden}
+  .track{position:relative}
+  .track::before,.track span{display:block;position:absolute;content:"";background:#ededf3;left:20px;top:65px;width:260px;height:4px}
+  .track span{left:4px;top:28px;width:32px;height:32px;border-radius:100%;background:#bad4ff}
+  input{display:block;width:232px;margin:0 auto 6px;max-width:84%;min-height:34px;accent-color:#c5d6ff}
+  output{font-variant-numeric:tabular-nums}
+  p{max-width:290px;margin:12px auto}
+  @media (max-width:299px){#stage{max-width:none;transform:scale(.75);margin-left:calc(50% - 150px)}body{font-size:13px}}
+</style>
+<div id="stage" aria-hidden="true"></div>
+<p id="warning" hidden>3D is unavailable in this browser. You can still test the calculation.</p>
+<input min="2" max="18" step="1" type="range" value="10" aria-label="Position of the 120 newton load">
+<output></output>
+<script type="module">/*preview*/</script>
+</html>

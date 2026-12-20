@@ -32,6 +32,10 @@ import AppKit
     precondition(urls(.starred).isEmpty && session.pinnedNotes.isEmpty)
     session.showFolder(lab)
     precondition(urls() == [page] && session.visibleNotes.count == 2)
+    precondition(session.libraryIndex.noteCount(in: lab) == .init(direct: 1, total: 2))
+    precondition(cache.result(session: session, filter: .all, order: .title, recursive: true).map(\.url) == [page, nested])
+    precondition(cache.result(session: session, filter: .remaining, order: .title, recursive: true).map(\.url) == [page])
+    precondition(urls() == [page])
     session.search = "valve"
     precondition(urls() == [page, nested])
     session.search = "test"

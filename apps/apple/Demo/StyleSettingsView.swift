@@ -23,7 +23,7 @@ struct StyleSettingsView: View {
     })
   }
   @Environment(\.notebookReduceMotion) private var reduced
-  @AppStorage("AetherNotes.workspaceTheme") private var appearance = WorkspaceTheme.system
+  @AppStorage("AetherNotes.workspaceTheme") private var appearance = WorkspaceTheme.style
 
   @State private var collection: NoteTheme.Collection?
   @State private var search = ""
@@ -45,7 +45,7 @@ struct StyleSettingsView: View {
         Label("Themes", systemImage: "paintpalette.fill").font(.title2.weight(.semibold))
         Spacer()
         StudioTabs(items: WorkspaceTheme.allCases, selected: $appearance, title: { $0.rawValue })
-          .frame(width: 190)
+          .frame(width: 246)
         Button("Done") { dismiss() }.buttonStyle(StudioActionStyle(prominent: true))
           .keyboardShortcut(.cancelAction)
       }
@@ -126,7 +126,7 @@ struct StyleSettingsView: View {
     .padding(20).frame(minWidth: 568, idealWidth: 642, maxWidth: 724)
     .background { WorkspaceBackdrop() }
     .environment(\.noteTheme, look.preset)
-    .preferredColorScheme(appearance.scheme)
+    .preferredColorScheme(appearance.scheme(for: session.vaultStyle.theme))
     .tint(session.vaultStyle.effectiveAccent)
     .animation(reduced ? nil : .easeInOut(duration: 0.19), value: look.name)
     .animation(reduced ? nil : .easeOut(duration: 0.18), value: collection)

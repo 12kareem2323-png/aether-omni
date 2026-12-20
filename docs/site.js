@@ -19,6 +19,7 @@ let leavePanel = mountFieldLab(panel, recordFieldReading);
 function selectMode(current) {
   if (current.getAttribute("aria-selected") === "true") return;
 
+  const prior = tabs.find(tab => tab.getAttribute("aria-selected") === "true");
   leavePanel?.();
   leavePanel = null;
   for (const tab of tabs) {
@@ -27,6 +28,7 @@ function selectMode(current) {
     tab.tabIndex = active ? 0 : -1;
   }
 
+  deskMotion.slide(prior, current);
   panel.setAttribute("aria-labelledby", current.id);
   panel.replaceChildren(views[current.dataset.mode].content.cloneNode(true));
   if (current.dataset.mode === "pendulum") leavePanel = mountFieldLab(panel, recordFieldReading);

@@ -6,11 +6,24 @@ The preview is ad hoc signed. Apple has not notarised it. Gatekeeper may block a
 
 ## Check an archive
 
-Put the ZIP and its matching .sha256 file together. Use the actual filenames for your version and processor.
+Put the ZIP and the matching `.sha256` file from [the release](https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.12.0) together. In Terminal, open that folder and run the command for your Mac. Keep the original filenames. If the result does not say `OK`, stop and check the two files.
+
+**Apple silicon**
 
 ```sh
-shasum -a 256 -c Aether-Omni-0.11.1-build-35-macOS-arm64.zip.sha256
-ditto -x -k Aether-Omni-0.11.1-build-35-macOS-arm64.zip ./Aether-check
+shasum -a 256 -c Aether-Omni-0.12.0-build-41-macOS-arm64.zip.sha256
+```
+
+**Intel**
+
+```sh
+shasum -a 256 -c Aether-Omni-0.12.0-build-41-macOS-x86_64.zip.sha256
+```
+
+After a match, extract into a new folder. This example uses Apple silicon. For Intel, replace `arm64` with `x86_64` in the filename and the architecture argument below.
+
+```sh
+ditto -x -k Aether-Omni-0.12.0-build-41-macOS-arm64.zip ./Aether-check
 codesign --verify --deep --strict --verbose "Aether-check/Aether Omni.app"
 ```
 

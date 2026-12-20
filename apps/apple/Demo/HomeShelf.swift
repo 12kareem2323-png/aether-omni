@@ -1,43 +1,5 @@
 import SwiftUI
 
-/// Class notes have ordinary Markdown sections. Creating one never opens the microphone.
-struct QuickClassPage {
-  let filename: String
-  let markdown: String
-
-  init(subject: String, date: Date = .now) {
-    let label = subject.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    let short = date.formatted(.dateTime.day().month(.abbreviated))
-    let title = label.isEmpty ? "Class · \(short)" : String(label.prefix(96))
-    let clean = title.components(separatedBy: .init(charactersIn: "/\\:*?\"<>|").union(.controlCharacters))
-      .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".")))
-    let stem = clean.isEmpty ? "Class" : clean
-    var bounded = ""
-    for character in stem {
-      guard bounded.utf8.count + character.utf8.count <= 140 else { break }
-      bounded.append(character)
-    }
-    let day = date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
-    filename = "\(day) \(bounded.isEmpty ? "Class" : bounded)"
-    markdown = """
-      # \(title)
-
-      \(date.formatted(date: .long, time: .shortened))
-
-      ## Key ideas
-
-
-      ## Questions
-
-
-      ## Next actions
-
-      - [ ] Review these notes
-
-      """
-  }
-}
-
 struct ChecklistProgress: Sendable {
   var done = 0
   var total = 0
@@ -78,11 +40,19 @@ struct ClassOrbit: View {
     return CGSize(width: sin(t * 2 * .pi) * (falling ? 4 : 0), height: -height)
   }
 
+  private func orbitColour(_ i: Int) -> Color {
+    switch theme {
+    case .blueHour: (theme?.ink ?? .primary).opacity(1 - Double(i) * 0.2)
+    case .stickerBook: StudyStudio.rgb([0xffd731, 0x55db9c, 0x5c4ade][i])
+    default: [theme?.accent ?? .indigo, Color.teal, .orange][i]
+    }
+  }
+
   var body: some View {
     let noMotion = reduced
     HStack(spacing: 4) {
       ForEach(0..<3) { n in
-        Circle().fill([theme?.accent ?? .indigo, Color.teal, .orange][n].gradient)
+        Circle().fill(orbitColour(n))
           .frame(width: 8, height: 8)
           .keyframeAnimator(initialValue: 0.0, trigger: reduced ? 0 : trigger) { dot, t in
             dot.offset(noMotion ? .zero : Self.offset(n, t))
@@ -99,6 +69,7 @@ struct HomeShelf: View {
   @ObservedObject var session: NotesSession
   var layout = LibrarySize()
   @Environment(\.notebookReduceMotion) private var reduced
+  @AppStorage("AetherNotes.workspaceTheme") private var appearance = WorkspaceTheme.style
   @State private var subject = ""
   @State private var pulse = 0
   @State private var hovered = false
@@ -109,11 +80,103 @@ struct HomeShelf: View {
   var body: some View {
     let progress = session.taskCounts
     HStack(spacing: layout.compact ? 9 : 14) {
-      entry
+      if let studio = look.preset?.studio {
+        studioEntry(studio)
+      } else {
+        entry
+      }
       review(progress).frame(width: layout.narrow ? 59 : layout.compact ? 122 : 204)
     }
     .onChange(of: typing) { _, focused in if focused { pulse &+= 1 } }
     .onAppear { pulse &+= 1 }
+  }
+
+  private func studioEntry(_ studio: StudyStudio) -> some View {
+    VStack(alignment: .leading, spacing: layout.compact ? 7 : 13) {
+      HStack(spacing: 8) {
+        Label("Quick Class", systemImage: "graduationcap.fill")
+          .font(.system(size: layout.compact ? 14 : 19, weight: studio.weight, design: studio.design))
+          .lineLimit(1).minimumScaleFactor(0.82)
+        if !layout.compact { ClassOrbit(trigger: pulse) }
+        Spacer(minLength: 0)
+        if layout.narrow {
+          Menu {
+            Button("Beam lab", systemImage: "ruler") { session.showingBeam = true }
+            Button("Switch to " + studio.opposite.rawValue, systemImage: studio.opposite.symbol) {
+              swap(studio)
+            }
+            Button("Aether in 60 seconds", systemImage: "play.circle") { session.showingWalkthrough = true }
+          } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton)
+            .fixedSize().help("Beam lab, style and tutorial")
+        } else {
+          Button { session.showingBeam = true } label: {
+            Label("Beam lab", systemImage: "ruler")
+          }.help("Move a point load, then keep the calculation and editable drawing")
+            .accessibilityIdentifier("home.beam")
+          Button { swap(studio) } label: {
+            Image(systemName: studio.opposite.symbol)
+              .symbolEffect(.bounce, value: reduced ? StudyStudio.blue : studio)
+          }.help("Switch to " + studio.opposite.rawValue)
+            .accessibilityLabel("Switch to " + studio.opposite.rawValue)
+            .accessibilityIdentifier("home.studio")
+          Button { session.showingWalkthrough = true } label: {
+            Image(systemName: "play.circle")
+          }.help("Watch the offline walkthrough")
+            .accessibilityLabel("Aether in 60 seconds")
+        }
+      }.foregroundStyle(studio.ink).buttonStyle(ShelfChip(studio: studio, reduced: reduced))
+      HStack(spacing: 7) {
+        TextField("Class or topic", text: $subject)
+          .textFieldStyle(.plain).focused($typing).onSubmit(start)
+          .font(.system(size: 14, design: studio.design))
+          .accessibilityLabel("Class or topic")
+          .padding(.vertical, 9).padding(.horizontal, 13)
+          .frame(minWidth: 100)
+          .background(studio.card, in: Capsule())
+          .overlay { Capsule().strokeBorder(typing ? studio.ink : studio.ink.opacity(studio == .blue ? 0.52 : 1)) }
+        Button(action: start) {
+          Image(systemName: "arrow.right").font(.headline)
+            .frame(width: 42, height: 34).foregroundStyle(.white)
+            .background(studio.action, in: Capsule()).contentShape(Capsule())
+        }.buttonStyle(StudioPress(calm: reduced))
+          .accessibilityLabel("Start note").help("Start a note with a class template. ⇧⌘N")
+      }.frame(maxWidth: 305).foregroundStyle(studio.ink)
+    }
+    .padding(.horizontal, layout.compact ? 12 : 19).padding(.vertical, layout.compact ? 10 : 17)
+    .frame(maxWidth: .infinity, minHeight: layout.compact ? 92 : 123, alignment: .leading)
+    .background {
+      StudioPanorama(studio: studio)
+      if studio == .sticker {
+        HStack(spacing: 0) {
+          studio.canvas.frame(maxWidth: 230)
+          Spacer(minLength: 0)
+        }
+      }
+    }
+    .clipShape(.rect(cornerRadius: studio.radius))
+    .overlay { RoundedRectangle(cornerRadius: studio.radius).strokeBorder(studio.outline).allowsHitTesting(false) }
+    .environment(\.colorScheme, studio.scheme)
+  }
+
+  private func swap(_ studio: StudyStudio) {
+    var style = session.vaultStyle
+    style.choose(studio == .blue ? .stickerBook : .blueHour)
+    appearance = .style
+    session.setVaultStyle(style)
+  }
+
+  private struct ShelfChip: ButtonStyle {
+    let studio: StudyStudio
+    let reduced: Bool
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label
+        .font(.callout.weight(.medium)).padding(.vertical, 6).padding(.horizontal, 9)
+        .background(studio.card, in: Capsule()).overlay { Capsule().strokeBorder(studio.outline) }
+        .contentShape(Capsule()).fixedSize()
+        .scaleEffect(reduced || !configuration.isPressed ? 1 : 0.955)
+        .opacity(configuration.isPressed ? 0.8 : 1)
+        .animation(reduced ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
+    }
   }
 
   private var entry: some View {

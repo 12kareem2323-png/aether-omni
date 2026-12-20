@@ -118,7 +118,8 @@ struct NoteTabStrip: View {
             }
           }
           .padding(.vertical, 3).padding(.horizontal, 5)
-          .animation(reduceMotion ? nil : .snappy(duration: 0.19), value: session.openPages)
+          .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.page), value: session.openPages)
+          .animation(reduceMotion ? nil : StudioTiming.spring, value: selected)
         }
         .scrollIndicators(.hidden)
         .onChange(of: selected, initial: true) { _, page in proxy.scrollTo(page, anchor: nil) }
@@ -152,6 +153,8 @@ struct NoteTabStrip: View {
         HStack(spacing: 4) {
           Image(systemName: "square.on.square")
           Text("\(session.openPages.count)").monospacedDigit()
+            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(session.openPages.count)))
+            .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.count), value: session.openPages.count)
         }.font(.callout.weight(.medium)).padding(.horizontal, 7).frame(height: 26)
           .background(look.accent.opacity(0.09), in: look.tile(9))
       }
@@ -204,7 +207,7 @@ private struct NoteTabChip: View {
     .padding(.trailing, 3)
     .background(look.accent.opacity(hovering && !active ? 0.09 : 0), in: look.tile(11))
     .onHover { hovering = $0 }
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovering)
+    .animation(reduceMotion ? nil : StudioTiming.out(StudioTiming.press), value: hovering)
     .contextMenu {
       if let file = session.indexedNote(url) {
         Button("Preview", systemImage: "eye") { session.previewNote = file }

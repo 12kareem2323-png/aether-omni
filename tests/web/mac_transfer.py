@@ -117,13 +117,17 @@ def check(browser, base, width, output=None):
         value = loc(f'meta[property="og:{key}"]').get_attribute("content")
         assert value and value == loc(f'meta[name="twitter:{key}"]').get_attribute("content")
     # Inspect the deployed asset relative to the test origin. This also works on localhost.
-    assert loc('meta[property="og:image"]').get_attribute("content") == canonical + "assets/lesson-card.jpg"
-    dimensions = page.evaluate("""async () => {
+    app = loc('script[type="application/ld+json"]').evaluate(
+        "s => JSON.parse(s.textContent)['@graph'].find(r => r['@type'] === 'SoftwareApplication')")
+    card = f"assets/screens/aether-{app['softwareVersion']}.jpg"
+    assert loc('meta[property="og:image"]').get_attribute("content") == canonical + card
+    assert app["image"] == canonical + "assets/screens/mac.webp"
+    dimensions = page.evaluate("""async src => {
         const image = new Image()
-        image.src = "assets/lesson-card.jpg"
+        image.src = src
         await image.decode()
         return [image.naturalWidth, image.naturalHeight]
-    }""")
+    }""", card)
     assert dimensions == [1200, 630]
     loc("#new-note").click()
     loc("#demo-text").fill("A private second page")

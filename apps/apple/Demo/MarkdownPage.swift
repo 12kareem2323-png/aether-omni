@@ -24,11 +24,26 @@ private struct ReadingLine<Content: View>: View {
   }
 }
 
+/// Keep the visual centre continuous while changing line widths in small,
+/// predictable steps. A 1 pt resize can otherwise remeasure every visible
+/// paragraph and refit an embedded canvas for no visible change in wrapping.
+enum ReadingMeasure {
+  static func column(available: CGFloat, maximum: CGFloat?) -> CGFloat {
+    guard available.isFinite else { return maximum ?? 0 }
+    let inner = max(0, available - 68)
+    guard inner >= 200 else { return inner }
+    if let maximum, inner >= maximum { return maximum }
+    // 26–42 pt margins keep the block handles outside the text.
+    let snapped = (inner / 16).rounded(.toNearestOrAwayFromZero) * 16
+    return min(maximum ?? snapped, snapped)
+  }
+}
+
 struct MarkdownPage: View {
   @ObservedObject var session: NotesSession
   let note: URL
   let typeface: PageTypeface
-  let wide: Bool
+  let columnWidth: CGFloat
   @State private var active: Int?
   @State private var viewport = NoteViewport()
   @State private var presentation = PagePresentationCache()
@@ -140,8 +155,7 @@ struct MarkdownPage: View {
           .font(.subheadline.weight(.medium))
           .padding(.top, 24)
         }
-        .frame(maxWidth: wide ? .infinity : session.vaultStyle.measure.points, alignment: .leading)
-        .padding(.horizontal, 34)
+        .frame(width: columnWidth, alignment: .leading)
         .padding(.vertical, 34)
         .frame(maxWidth: .infinity)
       }
@@ -863,7 +877,14 @@ struct MarkdownPage: View {
       RecallRow(block: recall) { text in session.replace(block, with: text) }
         .id(line)
     } else if let source = PageImageReference(line, note: note, vault: session.vault) {
-      PageImage(source: source, revision: session.catalogRevision).id(source)
+      VStack(alignment: .leading, spacing: 6) {
+        PageImage(source: source, revision: session.catalogRevision)
+        if MobileSketch.recognizes(source) {
+          MobileSketchAction(source: source, revision: session.catalogRevision, session: session) { markup in
+            place(markup, at: .init(belowImageAt: block.id, original: block.source), focus: .after, name: "Whiteboard")
+          }
+        }
+      }.id(source)
     } else if line.hasPrefix("#"), let heading = line.firstMatch(of: NotePatterns.current.title) {
       inline(String(heading.output.2)).font(font(line)).accessibilityAddTraits(.isHeader)
     } else if case .task(let checked) = item.marker {
@@ -1122,10 +1143,10 @@ struct MarkdownPage: View {
     place(value, at: .init(at: active), focus: editAfter ? .line(0) : .none, name: "Block")
   }
 
-  private func place(_ value: String, at anchor: BlockDestination, focus: BlockPlacement.Focus, name: String) {
+  @discardableResult private func place(_ value: String, at anchor: BlockDestination, focus: BlockPlacement.Focus, name: String) -> Bool {
     guard session.note == note, let edit = BlockPlacement(in: session.text, at: anchor, insert: value, focus: focus) else {
       session.error = "That paragraph changed. Click a line and insert again."
-      return
+      return false
     }
     let old = (session.text as NSString).substring(with: edit.range)
     let delta = PageEdits.Edit(before: old, after: edit.replacement, offset: edit.range.location)
@@ -1138,6 +1159,7 @@ struct MarkdownPage: View {
     active = edit.caret
     if active != nil { setCaret(NSRange(location: edit.draft.utf16.count, length: 0)) }
     if !reduceMotion { inserted = edit.firstLine }
+    return true
   }
 
   private var selectedRange: NSRange {

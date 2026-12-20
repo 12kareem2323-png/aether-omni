@@ -1,0 +1,320 @@
+{
+  "documents": [
+    {
+      "id": "caliper",
+      "text": "A vernier caliper measures the distance between two surfaces. Close the jaws around the outside diameter of the shaft."
+    },
+    {
+      "id": "turns",
+      "text": "A lathe rotates the workpiece while a cutting tool moves along it. The tool removes a thin spiral of material."
+    },
+    {
+      "id": "ductility",
+      "text": "Ductility describes plastic deformation in tension. Copper can be drawn into a long wire without breaking."
+    },
+    {
+      "id": "coolant",
+      "text": "A cutting fluid removes heat from the tool and carries small metal chips away from the contact surface."
+    },
+    {
+      "id": "magnet",
+      "text": "An electric motor converts electrical energy to rotation. The coil experiences a turning effect when current flows in the magnetic field."
+    },
+    {
+      "id": "diode",
+      "text": "A diode conducts current mainly in one direction. Reversing its polarity blocks normal conduction."
+    },
+    {
+      "id": "capacitor",
+      "text": "A capacitor temporarily stores charge on two plates separated by an insulator. Its potential difference changes during discharge."
+    },
+    {
+      "id": "truss",
+      "text": "A triangular truss carries a load through tension and compression in connected members. A pin joint lets members rotate."
+    },
+    {
+      "id": "fracture",
+      "text": "Fatigue cracks can grow from repeated loading. A shaft can fail after many cycles even when each stress is below yield."
+    },
+    {
+      "id": "beam",
+      "text": "A simply supported beam rests on a pin and a roller. The support reactions balance the applied loads."
+    },
+    {
+      "id": "cooling",
+      "text": "Convection transfers heat by the movement of fluid. Warm water rises while denser cool water sinks."
+    },
+    {
+      "id": "simile",
+      "text": "A simile compares two things using the words like or as. The phrase “as quiet as snow” is one example."
+    },
+    {
+      "id": "narrator",
+      "text": "In a first person narrative, the reader experiences the story through the eyes of a participant. The narrator uses I and we."
+    },
+    {
+      "id": "enjambment",
+      "text": "Enjambment occurs when a sentence runs past the end of a line in a poem. The pause is delayed until the next line."
+    },
+    {
+      "id": "foreshadowing",
+      "text": "Foreshadowing gives the audience clues about a later event. The warning at the gate hints at the final scene."
+    },
+    {
+      "id": "history",
+      "text": "A primary source comes from the time of an event. A contemporary diary describes what its writer experienced."
+    }
+  ],
+  "queries": [
+    {
+      "type": "keyword",
+      "text": "vernier caliper",
+      "target": "caliper"
+    },
+    {
+      "type": "meaning",
+      "text": "How do the sliding jaws tell me the size across a round bar?",
+      "target": "caliper"
+    },
+    {
+      "type": "keyword",
+      "text": "lathe",
+      "target": "turns"
+    },
+    {
+      "type": "meaning",
+      "text": "What machine spins the part against a stationary cutter?",
+      "target": "turns"
+    },
+    {
+      "type": "keyword",
+      "text": "ductility",
+      "target": "ductility"
+    },
+    {
+      "type": "meaning",
+      "text": "Which metal property lets a sample stretch into wire instead of snapping?",
+      "target": "ductility"
+    },
+    {
+      "type": "keyword",
+      "text": "cutting fluid",
+      "target": "coolant"
+    },
+    {
+      "type": "meaning",
+      "text": "What liquid cools the drill and washes away swarf?",
+      "target": "coolant"
+    },
+    {
+      "type": "keyword",
+      "text": "electric motor",
+      "target": "magnet"
+    },
+    {
+      "type": "meaning",
+      "text": "What transforms electricity into a spinning shaft?",
+      "target": "magnet"
+    },
+    {
+      "type": "keyword",
+      "text": "diode",
+      "target": "diode"
+    },
+    {
+      "type": "meaning",
+      "text": "Which circuit component works like a one way valve for charge?",
+      "target": "diode"
+    },
+    {
+      "type": "keyword",
+      "text": "capacitor",
+      "target": "capacitor"
+    },
+    {
+      "type": "meaning",
+      "text": "Where can a circuit hold electricity briefly between a pair of metal sheets?",
+      "target": "capacitor"
+    },
+    {
+      "type": "keyword",
+      "text": "triangular truss",
+      "target": "truss"
+    },
+    {
+      "type": "meaning",
+      "text": "Which bridge framework puts its bars under pulling and pushing forces?",
+      "target": "truss"
+    },
+    {
+      "type": "keyword",
+      "text": "fatigue cracks",
+      "target": "fracture"
+    },
+    {
+      "type": "meaning",
+      "text": "How can repeated bending eventually break a part under a small load?",
+      "target": "fracture"
+    },
+    {
+      "type": "keyword",
+      "text": "support reactions",
+      "target": "beam"
+    },
+    {
+      "type": "meaning",
+      "text": "Which end forces hold up the girder resting on two supports?",
+      "target": "beam"
+    },
+    {
+      "type": "keyword",
+      "text": "convection",
+      "target": "cooling"
+    },
+    {
+      "type": "meaning",
+      "text": "What process carries thermal energy around circulating liquid?",
+      "target": "cooling"
+    },
+    {
+      "type": "keyword",
+      "text": "simile",
+      "target": "simile"
+    },
+    {
+      "type": "meaning",
+      "text": "Which literary device makes an explicit comparison using like?",
+      "target": "simile"
+    },
+    {
+      "type": "keyword",
+      "text": "first person narrative",
+      "target": "narrator"
+    },
+    {
+      "type": "meaning",
+      "text": "Who tells a story from their own point of view?",
+      "target": "narrator"
+    },
+    {
+      "type": "keyword",
+      "text": "enjambment",
+      "target": "enjambment"
+    },
+    {
+      "type": "meaning",
+      "text": "What is it called when the poet continues the sentence over a line break?",
+      "target": "enjambment"
+    },
+    {
+      "type": "keyword",
+      "text": "foreshadowing",
+      "target": "foreshadowing"
+    },
+    {
+      "type": "meaning",
+      "text": "How can an author hint at what will happen next?",
+      "target": "foreshadowing"
+    },
+    {
+      "type": "keyword",
+      "text": "primary source",
+      "target": "history"
+    },
+    {
+      "type": "meaning",
+      "text": "What sort of historical evidence is a journal written by an eyewitness?",
+      "target": "history"
+    },
+    {
+      "type": "absent",
+      "text": "Who composed the final piano concerto?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "When does the ferry leave the harbour?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "Describe the stages of cell division.",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "Which software creates a digital photograph?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "Where do migrating birds nest in winter?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "How can a database query return an ordered list?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "What was inside the astronaut's latest supply capsule?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "What did the town council decide about parking fees?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "Which ingredient makes bread rise?",
+      "target": ""
+    },
+    {
+      "type": "absent",
+      "text": "How long did the marathon take?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "What diameter did the vernier caliper actually read?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "What voltage was recorded across the capacitor?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "Who wrote the poem with enjambment?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "On which date did the diary entry appear?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "How many newtons did the beam support carry?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "What is the lathe spindle speed in rpm?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "What thickness was the copper wire?",
+      "target": ""
+    },
+    {
+      "type": "related_missing_fact",
+      "text": "What was the diode's part number?",
+      "target": ""
+    }
+  ]
+}

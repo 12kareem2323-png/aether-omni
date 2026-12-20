@@ -1,0 +1,1083 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0288C04294F19192605B6884 /* NoteAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F46A0D1DAD14ADD3026CB2 /* NoteAppearance.swift */; };
+		08F4BCAE5F397F66AD43D486 /* SketchPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CFF649B432B16838F77BEA5 /* SketchPaper.swift */; };
+		0CA0FD0D146339C9C9D7B3B2 /* studio in Resources */ = {isa = PBXBuildFile; fileRef = 30A44E2DED859E537C2854C0 /* studio */; };
+		0F46857FD3B76890CA066AB9 /* NoteConnectionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6490BFF8834A4120E9A6817A /* NoteConnectionsSheet.swift */; };
+		1AA05DFB0135CAC6CFE809B8 /* PageIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D416127B0BDD3576F235AFEB /* PageIndexTests.swift */; };
+		1B88C853C4E10C6963A6A2CC /* NotebookUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7189BEF10DD7B2084C572A08 /* NotebookUITests.swift */; };
+		1BA8DEA75EA0E67E434AA885 /* SketchProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 164851796C8CAF9CD82B212B /* SketchProjectionTests.swift */; };
+		219EF868A15ED4EDC5EE2E1E /* SketchProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 164851796C8CAF9CD82B212B /* SketchProjectionTests.swift */; };
+		296D2642BBB116F4DCDF42B2 /* StudioMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12F20C8B336D3DAE6CD81C2 /* StudioMotion.swift */; };
+		2972C3CA3B7D14E5C131948E /* ConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D68D43EAAC67DD739663E8 /* ConnectionTests.swift */; };
+		30CC1554D1186D5E2C210221 /* CaptureIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D30EF7E18BAF171BB0AAB1 /* CaptureIntent.swift */; };
+		30D5062C3F08D7B984EA607F /* BeamBalanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C674993872D5B8D0184C26B0 /* BeamBalanceTests.swift */; };
+		343E9FA62399BE24C5E7C8F4 /* NoteExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E911966E2A45B6909DDC9F6 /* NoteExport.swift */; };
+		45A03D3136BB2F2632414F20 /* StudioTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA3955715C343AECA3F5DB7 /* StudioTiming.swift */; };
+		4A93CB40BF1DDB2C8C88BE4A /* CaptureIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D30EF7E18BAF171BB0AAB1 /* CaptureIntent.swift */; };
+		514F7732B5F102A5BAADEDEE /* PracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4DF5E0BD67E17D438EC360 /* PracticeTests.swift */; };
+		54E9900F986FECF07DDCE48A /* WritingCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62D7046CA1CCFA9F6C4CBEAB /* WritingCommands.swift */; };
+		5620ADD027D870269780580A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A5960B21F8951B83688E887 /* Assets.xcassets */; };
+		5B53E5AC5667BB919E541A5E /* AetherWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3611A193DCAF80A4C49881B9 /* AetherWatchApp.swift */; };
+		5EE30276828A73D45DCF86F0 /* PocketBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6F8AF3B4CB276D1EED2E0E /* PocketBridge.swift */; };
+		6177722DE9976CC704D2A214 /* study-cases.json in Resources */ = {isa = PBXBuildFile; fileRef = 374AA2160EF6F43D36FC0AFF /* study-cases.json */; };
+		6654C2AA6A7230ADA4696584 /* PocketBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6F8AF3B4CB276D1EED2E0E /* PocketBridge.swift */; };
+		66F465BF6AC78A7483F6D18C /* PocketStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1EE8D5944CD2A07B447D39 /* PocketStore.swift */; };
+		6A0B6B652886F55C0B170D58 /* QuickClassPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C205D504D45056BF1142AE /* QuickClassPage.swift */; };
+		6CE281D327F6D1F5600CFC46 /* BeamBalanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C674993872D5B8D0184C26B0 /* BeamBalanceTests.swift */; };
+		7AE57A494FF2CBCE011CD2D9 /* AetherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33BBF887DF4EC1464CAECF7 /* AetherApp.swift */; };
+		80E35F10CAB506B975302116 /* ConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D68D43EAAC67DD739663E8 /* ConnectionTests.swift */; };
+		81468C0BBA756AA21918BBEF /* InlineSketch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81497D7E03DFF4D0A8D86775 /* InlineSketch.swift */; };
+		8FBC2813646C6A4D2C06BA66 /* Connections.swift in Sources */ = {isa = PBXBuildFile; fileRef = E64C5D263E4A1D369651461D /* Connections.swift */; };
+		98FF0962E8EC3DD37D84FA01 /* AetherWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A4E8307D6629D4E31C5F1728 /* AetherWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		9E5979400F325CE9673E1B6B /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA171F31AE5753B98ABCCCAD /* Editor.swift */; };
+		A48C7357407577258BBFB851 /* SiriTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6426560075AB84F513772F6 /* SiriTests.swift */; };
+		A513D5A6F60E7356C6E3BF27 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A5960B21F8951B83688E887 /* Assets.xcassets */; };
+		A9C27A98A90245748B6878E9 /* NoteExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A43C5B9E571774E6D72C53 /* NoteExportTests.swift */; };
+		ADC2B54DA1101E2C804BC92A /* CapturePanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A694E1FCB238F07ACDF5C5 /* CapturePanels.swift */; };
+		B4743D5BF55BBE8764D2E589 /* PracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4DF5E0BD67E17D438EC360 /* PracticeTests.swift */; };
+		BADADBBA50FCE2A4E55E6464 /* Sketch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A9A424148F3F2B5987AF6B /* Sketch.swift */; };
+		BCAB0F1167E47C29D6FBBEB8 /* TopicTrialTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CEB0C93FB8B8374BCD5A8D6 /* TopicTrialTests.swift */; };
+		C0FCE0C2135BD9533A8CAA1E /* NotebookModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA25EB8FE68B8C87DFC4D73 /* NotebookModel.swift */; };
+		D088368373529EF1724720A9 /* TaskPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55B4A8352C325B0EBBF5EF6 /* TaskPanel.swift */; };
+		D1C50B925489BB9D0BD74075 /* WristUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BA3D7089CCAA7651516C9E8 /* WristUITests.swift */; };
+		D33A70E29BD646957251BFCB /* PocketStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1EE8D5944CD2A07B447D39 /* PocketStore.swift */; };
+		D46E57E264B2342BF4AFB259 /* PocketTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B17316680CBA5B3536942F /* PocketTests.swift */; };
+		D636255F7E2583C0B99B4ABA /* TopicTrialTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CEB0C93FB8B8374BCD5A8D6 /* TopicTrialTests.swift */; };
+		D9A366D2F52094127E4C5E1A /* PageIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F890F3719E6C5645774DB15 /* PageIndex.swift */; };
+		DB1908503404D8C0A0751CC4 /* BeamPractice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3AB81FD4C6CBB3EF2E9B29F /* BeamPractice.swift */; };
+		DB555A02F12F61F4269C225D /* SentenceEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E9A0900EB48B98ED074961 /* SentenceEncoder.swift */; };
+		DDF2176FD10291E1B5CBFA0F /* SketchViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC26C17FBD7E5F87F20A3ED8 /* SketchViewport.swift */; };
+		E4B6095025A6E4F8A759692B /* NoteExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A43C5B9E571774E6D72C53 /* NoteExportTests.swift */; };
+		E56F412C8A18EFE5C8398EAB /* ClassShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69ED0FAA63394A0C522E476B /* ClassShelf.swift */; };
+		E78C4D0B7EEA7FBFA2BE705B /* study-holdout.json in Resources */ = {isa = PBXBuildFile; fileRef = 73C7400E3A0110FA422B7B62 /* study-holdout.json */; };
+		ED459BD67BD6BC81B2F1F759 /* StudyStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1F26B1490A60FB50561824 /* StudyStudio.swift */; };
+		F2309B68F79FB6C525A572C7 /* PocketTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B17316680CBA5B3536942F /* PocketTests.swift */; };
+		F471AF90A9E4CB8B62822114 /* PageIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D416127B0BDD3576F235AFEB /* PageIndexTests.swift */; };
+		F9185851E3F4A5A4DCB8988B /* TopicModel in Resources */ = {isa = PBXBuildFile; fileRef = EE5B1AD708B943BF9E046677 /* TopicModel */; };
+		F9E66A54154F7200AE1E6014 /* SketchAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E02EA850593211559AC1F0 /* SketchAssets.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		393BAA9487DB14A21695FED3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E7C705F7C33D8C121C974109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C7605708B286F648DE765D79;
+			remoteInfo = AetherWatch;
+		};
+		497BE579A77ADC6DF4BD6E33 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E7C705F7C33D8C121C974109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C7605708B286F648DE765D79;
+			remoteInfo = AetherWatch;
+		};
+		CF516F68BB605FEB1BBCC327 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E7C705F7C33D8C121C974109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D59EF0ACCA124A422E890B70;
+			remoteInfo = Aether;
+		};
+		E3B7560C50BDABF098C6FF49 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E7C705F7C33D8C121C974109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D59EF0ACCA124A422E890B70;
+			remoteInfo = Aether;
+		};
+		F5045F2F5E69574B174B30AD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E7C705F7C33D8C121C974109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C7605708B286F648DE765D79;
+			remoteInfo = AetherWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		ED09D2FD7764A9DC2E4F2BC5 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				98FF0962E8EC3DD37D84FA01 /* AetherWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0F1F26B1490A60FB50561824 /* StudyStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyStudio.swift; sourceTree = "<group>"; };
+		164851796C8CAF9CD82B212B /* SketchProjectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchProjectionTests.swift; sourceTree = "<group>"; };
+		16E9A0900EB48B98ED074961 /* SentenceEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceEncoder.swift; sourceTree = "<group>"; };
+		1A5960B21F8951B83688E887 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1AA25EB8FE68B8C87DFC4D73 /* NotebookModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookModel.swift; sourceTree = "<group>"; };
+		1BA3D7089CCAA7651516C9E8 /* WristUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WristUITests.swift; sourceTree = "<group>"; };
+		27A9A424148F3F2B5987AF6B /* Sketch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sketch.swift; sourceTree = "<group>"; };
+		30A44E2DED859E537C2854C0 /* studio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = studio; path = ../../../docs/assets/studio; sourceTree = SOURCE_ROOT; };
+		3611A193DCAF80A4C49881B9 /* AetherWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AetherWatchApp.swift; sourceTree = "<group>"; };
+		374AA2160EF6F43D36FC0AFF /* study-cases.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "study-cases.json"; sourceTree = "<group>"; };
+		3A1EE8D5944CD2A07B447D39 /* PocketStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketStore.swift; sourceTree = "<group>"; };
+		3E911966E2A45B6909DDC9F6 /* NoteExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExport.swift; sourceTree = "<group>"; };
+		4CEB0C93FB8B8374BCD5A8D6 /* TopicTrialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopicTrialTests.swift; sourceTree = "<group>"; };
+		5F890F3719E6C5645774DB15 /* PageIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageIndex.swift; sourceTree = "<group>"; };
+		62D7046CA1CCFA9F6C4CBEAB /* WritingCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingCommands.swift; sourceTree = "<group>"; };
+		6490BFF8834A4120E9A6817A /* NoteConnectionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteConnectionsSheet.swift; sourceTree = "<group>"; };
+		69ED0FAA63394A0C522E476B /* ClassShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassShelf.swift; sourceTree = "<group>"; };
+		7189BEF10DD7B2084C572A08 /* NotebookUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookUITests.swift; sourceTree = "<group>"; };
+		73C7400E3A0110FA422B7B62 /* study-holdout.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "study-holdout.json"; sourceTree = "<group>"; };
+		78A722B61B090252C454C07C /* AetherWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AetherWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		79F46A0D1DAD14ADD3026CB2 /* NoteAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteAppearance.swift; sourceTree = "<group>"; };
+		81497D7E03DFF4D0A8D86775 /* InlineSketch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlineSketch.swift; sourceTree = "<group>"; };
+		8270BF316C06F5226265020C /* AetherTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AetherTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		83E07524EAC49D6C9B39F372 /* AetherWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AetherWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		89C205D504D45056BF1142AE /* QuickClassPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickClassPage.swift; sourceTree = "<group>"; };
+		8CFF649B432B16838F77BEA5 /* SketchPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchPaper.swift; sourceTree = "<group>"; };
+		96E90CBF38DF7D085E3CFAEA /* AetherUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AetherUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		99D68D43EAAC67DD739663E8 /* ConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionTests.swift; sourceTree = "<group>"; };
+		A33BBF887DF4EC1464CAECF7 /* AetherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AetherApp.swift; sourceTree = "<group>"; };
+		A3AB81FD4C6CBB3EF2E9B29F /* BeamPractice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeamPractice.swift; sourceTree = "<group>"; };
+		A4E8307D6629D4E31C5F1728 /* AetherWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AetherWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A9B17316680CBA5B3536942F /* PocketTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketTests.swift; sourceTree = "<group>"; };
+		AF079DE4E9E495EEF6637D03 /* Aether.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Aether.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B12F20C8B336D3DAE6CD81C2 /* StudioMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioMotion.swift; sourceTree = "<group>"; };
+		BA171F31AE5753B98ABCCCAD /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
+		BC26C17FBD7E5F87F20A3ED8 /* SketchViewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchViewport.swift; sourceTree = "<group>"; };
+		C1A43C5B9E571774E6D72C53 /* NoteExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExportTests.swift; sourceTree = "<group>"; };
+		C2D30EF7E18BAF171BB0AAB1 /* CaptureIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureIntent.swift; sourceTree = "<group>"; };
+		C674993872D5B8D0184C26B0 /* BeamBalanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeamBalanceTests.swift; sourceTree = "<group>"; };
+		CA6F8AF3B4CB276D1EED2E0E /* PocketBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketBridge.swift; sourceTree = "<group>"; };
+		D416127B0BDD3576F235AFEB /* PageIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageIndexTests.swift; sourceTree = "<group>"; };
+		D9A694E1FCB238F07ACDF5C5 /* CapturePanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapturePanels.swift; sourceTree = "<group>"; };
+		E4E02EA850593211559AC1F0 /* SketchAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchAssets.swift; sourceTree = "<group>"; };
+		E6426560075AB84F513772F6 /* SiriTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTests.swift; sourceTree = "<group>"; };
+		E64C5D263E4A1D369651461D /* Connections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connections.swift; sourceTree = "<group>"; };
+		EB4DF5E0BD67E17D438EC360 /* PracticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeTests.swift; sourceTree = "<group>"; };
+		EE5B1AD708B943BF9E046677 /* TopicModel */ = {isa = PBXFileReference; lastKnownFileType = folder; path = TopicModel; sourceTree = SOURCE_ROOT; };
+		EFA3955715C343AECA3F5DB7 /* StudioTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioTiming.swift; sourceTree = "<group>"; };
+		F55B4A8352C325B0EBBF5EF6 /* TaskPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskPanel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		11C486DE2E64676411F757D9 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C2D30EF7E18BAF171BB0AAB1 /* CaptureIntent.swift */,
+				CA6F8AF3B4CB276D1EED2E0E /* PocketBridge.swift */,
+				3A1EE8D5944CD2A07B447D39 /* PocketStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		3BFD8E55E4B16CAFA998E9A0 /* trials */ = {
+			isa = PBXGroup;
+			children = (
+				374AA2160EF6F43D36FC0AFF /* study-cases.json */,
+				73C7400E3A0110FA422B7B62 /* study-holdout.json */,
+			);
+			path = trials;
+			sourceTree = "<group>";
+		};
+		3F851453DC2F23516C82780A /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				A33BBF887DF4EC1464CAECF7 /* AetherApp.swift */,
+				A3AB81FD4C6CBB3EF2E9B29F /* BeamPractice.swift */,
+				D9A694E1FCB238F07ACDF5C5 /* CapturePanels.swift */,
+				69ED0FAA63394A0C522E476B /* ClassShelf.swift */,
+				E64C5D263E4A1D369651461D /* Connections.swift */,
+				BA171F31AE5753B98ABCCCAD /* Editor.swift */,
+				81497D7E03DFF4D0A8D86775 /* InlineSketch.swift */,
+				79F46A0D1DAD14ADD3026CB2 /* NoteAppearance.swift */,
+				1AA25EB8FE68B8C87DFC4D73 /* NotebookModel.swift */,
+				6490BFF8834A4120E9A6817A /* NoteConnectionsSheet.swift */,
+				3E911966E2A45B6909DDC9F6 /* NoteExport.swift */,
+				5F890F3719E6C5645774DB15 /* PageIndex.swift */,
+				27A9A424148F3F2B5987AF6B /* Sketch.swift */,
+				E4E02EA850593211559AC1F0 /* SketchAssets.swift */,
+				8CFF649B432B16838F77BEA5 /* SketchPaper.swift */,
+				BC26C17FBD7E5F87F20A3ED8 /* SketchViewport.swift */,
+				F55B4A8352C325B0EBBF5EF6 /* TaskPanel.swift */,
+				62D7046CA1CCFA9F6C4CBEAB /* WritingCommands.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		4D3D4B46018A20823FC52C84 /* AetherOmni */ = {
+			isa = PBXGroup;
+			children = (
+				B11FC8BDF853F2BEC91221EF /* docs */,
+				FFB810B6265DBE439405014D /* tests */,
+			);
+			name = AetherOmni;
+			path = ../../..;
+			sourceTree = "<group>";
+		};
+		6498F048CD2482407D864BF2 /* apple */ = {
+			isa = PBXGroup;
+			children = (
+				B536F91DBA22BA671AE75EDD /* Demo */,
+			);
+			name = apple;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		69FFC77E681E45DD9A44C927 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				7189BEF10DD7B2084C572A08 /* NotebookUITests.swift */,
+				E6426560075AB84F513772F6 /* SiriTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		7CCE34B3C0A23C3EA91514B0 = {
+			isa = PBXGroup;
+			children = (
+				4D3D4B46018A20823FC52C84 /* AetherOmni */,
+				6498F048CD2482407D864BF2 /* apple */,
+				3F851453DC2F23516C82780A /* Phone */,
+				11C486DE2E64676411F757D9 /* Shared */,
+				A8ECB5526B0054EB6D7EDAB9 /* Tests */,
+				69FFC77E681E45DD9A44C927 /* UITests */,
+				E900B2D2AAB86270A4EFF78E /* Watch */,
+				C71BA2D52F06AEBF93C85B5D /* WatchUITests */,
+				1A5960B21F8951B83688E887 /* Assets.xcassets */,
+				EE5B1AD708B943BF9E046677 /* TopicModel */,
+				8A93DD82B280EDA489D217FB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8A93DD82B280EDA489D217FB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AF079DE4E9E495EEF6637D03 /* Aether.app */,
+				8270BF316C06F5226265020C /* AetherTests.xctest */,
+				96E90CBF38DF7D085E3CFAEA /* AetherUITests.xctest */,
+				A4E8307D6629D4E31C5F1728 /* AetherWatch.app */,
+				78A722B61B090252C454C07C /* AetherWatchTests.xctest */,
+				83E07524EAC49D6C9B39F372 /* AetherWatchUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A8ECB5526B0054EB6D7EDAB9 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				C674993872D5B8D0184C26B0 /* BeamBalanceTests.swift */,
+				99D68D43EAAC67DD739663E8 /* ConnectionTests.swift */,
+				C1A43C5B9E571774E6D72C53 /* NoteExportTests.swift */,
+				D416127B0BDD3576F235AFEB /* PageIndexTests.swift */,
+				A9B17316680CBA5B3536942F /* PocketTests.swift */,
+				EB4DF5E0BD67E17D438EC360 /* PracticeTests.swift */,
+				164851796C8CAF9CD82B212B /* SketchProjectionTests.swift */,
+				4CEB0C93FB8B8374BCD5A8D6 /* TopicTrialTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		B11FC8BDF853F2BEC91221EF /* docs */ = {
+			isa = PBXGroup;
+			children = (
+				FEF0ED238D98DA8EE4BF8C35 /* assets */,
+			);
+			path = docs;
+			sourceTree = "<group>";
+		};
+		B536F91DBA22BA671AE75EDD /* Demo */ = {
+			isa = PBXGroup;
+			children = (
+				89C205D504D45056BF1142AE /* QuickClassPage.swift */,
+				16E9A0900EB48B98ED074961 /* SentenceEncoder.swift */,
+				B12F20C8B336D3DAE6CD81C2 /* StudioMotion.swift */,
+				EFA3955715C343AECA3F5DB7 /* StudioTiming.swift */,
+				0F1F26B1490A60FB50561824 /* StudyStudio.swift */,
+			);
+			path = Demo;
+			sourceTree = "<group>";
+		};
+		C71BA2D52F06AEBF93C85B5D /* WatchUITests */ = {
+			isa = PBXGroup;
+			children = (
+				1BA3D7089CCAA7651516C9E8 /* WristUITests.swift */,
+			);
+			path = WatchUITests;
+			sourceTree = "<group>";
+		};
+		E900B2D2AAB86270A4EFF78E /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				3611A193DCAF80A4C49881B9 /* AetherWatchApp.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		FEF0ED238D98DA8EE4BF8C35 /* assets */ = {
+			isa = PBXGroup;
+			children = (
+				30A44E2DED859E537C2854C0 /* studio */,
+			);
+			path = assets;
+			sourceTree = "<group>";
+		};
+		FFB810B6265DBE439405014D /* tests */ = {
+			isa = PBXGroup;
+			children = (
+				3BFD8E55E4B16CAFA998E9A0 /* trials */,
+			);
+			path = tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1BF8446A0AAC14E6D852F186 /* AetherUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E18B12707564961AB741CCB /* Build configuration list for PBXNativeTarget "AetherUITests" */;
+			buildPhases = (
+				18D8AF0FAEAC8408DA67BC65 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				88DCBCE43A4DCFB83BD42BC5 /* PBXTargetDependency */,
+			);
+			name = AetherUITests;
+			packageProductDependencies = (
+			);
+			productName = AetherUITests;
+			productReference = 96E90CBF38DF7D085E3CFAEA /* AetherUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		22792331FFB2AF084F3BCB73 /* AetherTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A78D2F369AB699EBE4832C4 /* Build configuration list for PBXNativeTarget "AetherTests" */;
+			buildPhases = (
+				75EC57A31C3D2C43BF39218F /* Sources */,
+				FB88DEAD3A754C292E4E42F5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9E15A86AE28F670E9B97402D /* PBXTargetDependency */,
+			);
+			name = AetherTests;
+			packageProductDependencies = (
+			);
+			productName = AetherTests;
+			productReference = 8270BF316C06F5226265020C /* AetherTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3C463075043A7353F4E776E9 /* AetherWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 95B89B0FDF6513AA642E6245 /* Build configuration list for PBXNativeTarget "AetherWatchUITests" */;
+			buildPhases = (
+				AB7772B51EAFDE480700A913 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FCFB57B8A676B9D5377B59D1 /* PBXTargetDependency */,
+			);
+			name = AetherWatchUITests;
+			packageProductDependencies = (
+			);
+			productName = AetherWatchUITests;
+			productReference = 83E07524EAC49D6C9B39F372 /* AetherWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C7605708B286F648DE765D79 /* AetherWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9BDAD0976F52EAB3741C5C66 /* Build configuration list for PBXNativeTarget "AetherWatch" */;
+			buildPhases = (
+				F619925972AB6C903C175B8E /* Sources */,
+				64ED2D4E72A0676BF30B604E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AetherWatch;
+			packageProductDependencies = (
+			);
+			productName = AetherWatch;
+			productReference = A4E8307D6629D4E31C5F1728 /* AetherWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D59EF0ACCA124A422E890B70 /* Aether */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1098AD2A372F4DD2918AFFA /* Build configuration list for PBXNativeTarget "Aether" */;
+			buildPhases = (
+				E885CAA05B4AF3999B54E2C7 /* Sources */,
+				54FC1522C074745B3897AA41 /* Resources */,
+				ED09D2FD7764A9DC2E4F2BC5 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E0A7AFC95A79D26ABF9B5AA1 /* PBXTargetDependency */,
+			);
+			name = Aether;
+			packageProductDependencies = (
+			);
+			productName = Aether;
+			productReference = AF079DE4E9E495EEF6637D03 /* Aether.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DC74F482F5322CFC68CCC40B /* AetherWatchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4651980CD073674AB9494F26 /* Build configuration list for PBXNativeTarget "AetherWatchTests" */;
+			buildPhases = (
+				42CC274659678E2C7165926D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6CE32DA9C7C2BAF7F5F928A5 /* PBXTargetDependency */,
+			);
+			name = AetherWatchTests;
+			packageProductDependencies = (
+			);
+			productName = AetherWatchTests;
+			productReference = 78A722B61B090252C454C07C /* AetherWatchTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E7C705F7C33D8C121C974109 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					1BF8446A0AAC14E6D852F186 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = D59EF0ACCA124A422E890B70;
+					};
+					22792331FFB2AF084F3BCB73 = {
+						ProvisioningStyle = Automatic;
+					};
+					3C463075043A7353F4E776E9 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = C7605708B286F648DE765D79;
+					};
+					C7605708B286F648DE765D79 = {
+						ProvisioningStyle = Automatic;
+					};
+					D59EF0ACCA124A422E890B70 = {
+						ProvisioningStyle = Automatic;
+					};
+					DC74F482F5322CFC68CCC40B = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = B356F83369813E0209654ED2 /* Build configuration list for PBXProject "Aether" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7CCE34B3C0A23C3EA91514B0;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8A93DD82B280EDA489D217FB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D59EF0ACCA124A422E890B70 /* Aether */,
+				C7605708B286F648DE765D79 /* AetherWatch */,
+				22792331FFB2AF084F3BCB73 /* AetherTests */,
+				1BF8446A0AAC14E6D852F186 /* AetherUITests */,
+				DC74F482F5322CFC68CCC40B /* AetherWatchTests */,
+				3C463075043A7353F4E776E9 /* AetherWatchUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		54FC1522C074745B3897AA41 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5620ADD027D870269780580A /* Assets.xcassets in Resources */,
+				F9185851E3F4A5A4DCB8988B /* TopicModel in Resources */,
+				0CA0FD0D146339C9C9D7B3B2 /* studio in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		64ED2D4E72A0676BF30B604E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A513D5A6F60E7356C6E3BF27 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB88DEAD3A754C292E4E42F5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6177722DE9976CC704D2A214 /* study-cases.json in Resources */,
+				E78C4D0B7EEA7FBFA2BE705B /* study-holdout.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		18D8AF0FAEAC8408DA67BC65 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B88C853C4E10C6963A6A2CC /* NotebookUITests.swift in Sources */,
+				A48C7357407577258BBFB851 /* SiriTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42CC274659678E2C7165926D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6CE281D327F6D1F5600CFC46 /* BeamBalanceTests.swift in Sources */,
+				2972C3CA3B7D14E5C131948E /* ConnectionTests.swift in Sources */,
+				E4B6095025A6E4F8A759692B /* NoteExportTests.swift in Sources */,
+				F471AF90A9E4CB8B62822114 /* PageIndexTests.swift in Sources */,
+				F2309B68F79FB6C525A572C7 /* PocketTests.swift in Sources */,
+				514F7732B5F102A5BAADEDEE /* PracticeTests.swift in Sources */,
+				219EF868A15ED4EDC5EE2E1E /* SketchProjectionTests.swift in Sources */,
+				D636255F7E2583C0B99B4ABA /* TopicTrialTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		75EC57A31C3D2C43BF39218F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30D5062C3F08D7B984EA607F /* BeamBalanceTests.swift in Sources */,
+				80E35F10CAB506B975302116 /* ConnectionTests.swift in Sources */,
+				A9C27A98A90245748B6878E9 /* NoteExportTests.swift in Sources */,
+				1AA05DFB0135CAC6CFE809B8 /* PageIndexTests.swift in Sources */,
+				D46E57E264B2342BF4AFB259 /* PocketTests.swift in Sources */,
+				B4743D5BF55BBE8764D2E589 /* PracticeTests.swift in Sources */,
+				1BA8DEA75EA0E67E434AA885 /* SketchProjectionTests.swift in Sources */,
+				BCAB0F1167E47C29D6FBBEB8 /* TopicTrialTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB7772B51EAFDE480700A913 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1C50B925489BB9D0BD74075 /* WristUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E885CAA05B4AF3999B54E2C7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7AE57A494FF2CBCE011CD2D9 /* AetherApp.swift in Sources */,
+				DB1908503404D8C0A0751CC4 /* BeamPractice.swift in Sources */,
+				30CC1554D1186D5E2C210221 /* CaptureIntent.swift in Sources */,
+				ADC2B54DA1101E2C804BC92A /* CapturePanels.swift in Sources */,
+				E56F412C8A18EFE5C8398EAB /* ClassShelf.swift in Sources */,
+				8FBC2813646C6A4D2C06BA66 /* Connections.swift in Sources */,
+				9E5979400F325CE9673E1B6B /* Editor.swift in Sources */,
+				81468C0BBA756AA21918BBEF /* InlineSketch.swift in Sources */,
+				0288C04294F19192605B6884 /* NoteAppearance.swift in Sources */,
+				0F46857FD3B76890CA066AB9 /* NoteConnectionsSheet.swift in Sources */,
+				343E9FA62399BE24C5E7C8F4 /* NoteExport.swift in Sources */,
+				C0FCE0C2135BD9533A8CAA1E /* NotebookModel.swift in Sources */,
+				D9A366D2F52094127E4C5E1A /* PageIndex.swift in Sources */,
+				5EE30276828A73D45DCF86F0 /* PocketBridge.swift in Sources */,
+				66F465BF6AC78A7483F6D18C /* PocketStore.swift in Sources */,
+				6A0B6B652886F55C0B170D58 /* QuickClassPage.swift in Sources */,
+				DB555A02F12F61F4269C225D /* SentenceEncoder.swift in Sources */,
+				BADADBBA50FCE2A4E55E6464 /* Sketch.swift in Sources */,
+				F9E66A54154F7200AE1E6014 /* SketchAssets.swift in Sources */,
+				08F4BCAE5F397F66AD43D486 /* SketchPaper.swift in Sources */,
+				DDF2176FD10291E1B5CBFA0F /* SketchViewport.swift in Sources */,
+				296D2642BBB116F4DCDF42B2 /* StudioMotion.swift in Sources */,
+				45A03D3136BB2F2632414F20 /* StudioTiming.swift in Sources */,
+				ED459BD67BD6BC81B2F1F759 /* StudyStudio.swift in Sources */,
+				D088368373529EF1724720A9 /* TaskPanel.swift in Sources */,
+				54E9900F986FECF07DDCE48A /* WritingCommands.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F619925972AB6C903C175B8E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B53E5AC5667BB919E541A5E /* AetherWatchApp.swift in Sources */,
+				4A93CB40BF1DDB2C8C88BE4A /* CaptureIntent.swift in Sources */,
+				6654C2AA6A7230ADA4696584 /* PocketBridge.swift in Sources */,
+				D33A70E29BD646957251BFCB /* PocketStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6CE32DA9C7C2BAF7F5F928A5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C7605708B286F648DE765D79 /* AetherWatch */;
+			targetProxy = 497BE579A77ADC6DF4BD6E33 /* PBXContainerItemProxy */;
+		};
+		88DCBCE43A4DCFB83BD42BC5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D59EF0ACCA124A422E890B70 /* Aether */;
+			targetProxy = CF516F68BB605FEB1BBCC327 /* PBXContainerItemProxy */;
+		};
+		9E15A86AE28F670E9B97402D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D59EF0ACCA124A422E890B70 /* Aether */;
+			targetProxy = E3B7560C50BDABF098C6FF49 /* PBXContainerItemProxy */;
+		};
+		E0A7AFC95A79D26ABF9B5AA1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C7605708B286F648DE765D79 /* AetherWatch */;
+			targetProxy = F5045F2F5E69574B174B30AD /* PBXContainerItemProxy */;
+		};
+		FCFB57B8A676B9D5377B59D1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C7605708B286F648DE765D79 /* AetherWatch */;
+			targetProxy = 393BAA9487DB14A21695FED3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2F6C3D574530E70E89992C0E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/Aether";
+			};
+			name = Debug;
+		};
+		33B8B178C2284BD70CD2C997 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = AetherWatch;
+			};
+			name = Release;
+		};
+		4095E83089AD8710CFC2E875 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_CFBundleDisplayName = Aether;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(AETHER_PHONE_ID)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AETHER_PHONE_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		418918512EF2B487CF2FE929 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherWatchTests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AetherWatch.app/AetherWatch";
+			};
+			name = Release;
+		};
+		4512EFE62418C749E8FFC337 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = AetherWatch;
+			};
+			name = Debug;
+		};
+		535B5BBD68E34C96ECFC5644 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AETHER_PHONE_ID = "local.aetheromni.mobile$(AETHER_TEST_SUFFIX)";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 41;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.12.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		5D473470DEC8494C44D2F6C7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_CFBundleDisplayName = Aether;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(AETHER_PHONE_ID)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AETHER_PHONE_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		8F65DEFA5F0FDB923D7B6E4B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Aether-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Aether;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AETHER_PHONE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		988E3A90C516072E10EB4D8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherWatchTests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AetherWatch.app/AetherWatch";
+			};
+			name = Debug;
+		};
+		A06B1AE469CC01C0A7748EB2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/Aether";
+			};
+			name = Release;
+		};
+		B8DB78BCCD629F6EEA410E9C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				INFOPLIST_FILE = "IntentTests-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Aether;
+			};
+			name = Release;
+		};
+		D117200E3E6E0A8910494FAE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Aether-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Aether;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AETHER_PHONE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D31BFB8E8805FFAB029AB03F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AETHER_PHONE_ID = "local.aetheromni.mobile$(AETHER_TEST_SUFFIX)";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 41;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.12.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		F2373246E9AFC7281DF80BDB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				INFOPLIST_FILE = "IntentTests-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.aetheromni.AetherUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Aether;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4651980CD073674AB9494F26 /* Build configuration list for PBXNativeTarget "AetherWatchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				988E3A90C516072E10EB4D8C /* Debug */,
+				418918512EF2B487CF2FE929 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5E18B12707564961AB741CCB /* Build configuration list for PBXNativeTarget "AetherUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F2373246E9AFC7281DF80BDB /* Debug */,
+				B8DB78BCCD629F6EEA410E9C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6A78D2F369AB699EBE4832C4 /* Build configuration list for PBXNativeTarget "AetherTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F6C3D574530E70E89992C0E /* Debug */,
+				A06B1AE469CC01C0A7748EB2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		95B89B0FDF6513AA642E6245 /* Build configuration list for PBXNativeTarget "AetherWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4512EFE62418C749E8FFC337 /* Debug */,
+				33B8B178C2284BD70CD2C997 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9BDAD0976F52EAB3741C5C66 /* Build configuration list for PBXNativeTarget "AetherWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D473470DEC8494C44D2F6C7 /* Debug */,
+				4095E83089AD8710CFC2E875 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A1098AD2A372F4DD2918AFFA /* Build configuration list for PBXNativeTarget "Aether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8F65DEFA5F0FDB923D7B6E4B /* Debug */,
+				D117200E3E6E0A8910494FAE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B356F83369813E0209654ED2 /* Build configuration list for PBXProject "Aether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D31BFB8E8805FFAB029AB03F /* Debug */,
+				535B5BBD68E34C96ECFC5644 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E7C705F7C33D8C121C974109 /* Project object */;
+}

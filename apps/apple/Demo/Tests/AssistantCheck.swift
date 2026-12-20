@@ -35,7 +35,23 @@ struct AssistantCheck {
       _ = try await inFlight.value
       fatalError("Cancelled generation unexpectedly returned")
     } catch is CancellationError {}
+    let speculative = Task {
+      try await engine.nextWords(before: String(repeating: "Test the beam and record the load. ", count: 25),
+                                 paragraph: "We measured the")
+    }
+    let startLimit = ContinuousClock.now.advanced(by: .seconds(5))
+    while !(await engine.runningInBackground) && ContinuousClock.now < startLimit {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    let started = await engine.runningInBackground
+    precondition(started, "Background suggestion did not start")
+    let foreground = ContinuousClock.now
     let restarted = try await engine.answer(AssistantContext(note: "The ink is violet.", question: "What colour is the ink?"))
+    do {
+      _ = try await speculative.value
+      fatalError("Background suggestion did not yield")
+    } catch AssistantFailure.busy {}
+    print("Foreground answer preempted speculative typing and finished in \(foreground.duration(to: .now)).")
     precondition(restarted.text.localizedCaseInsensitiveContains("violet"))
     print("Single-worker gate, cancellation and restart passed.")
 

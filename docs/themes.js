@@ -49,8 +49,13 @@
   const key = "aether-paper-v1";
   let preference;
   try { preference = JSON.parse(localStorage.getItem(key)); } catch { /* private browsing */ }
-  let style = styles.find(t => t.id === preference?.id) || styles[0];
-  let activeGroup = style.group, mode = preference?.mode === "light" ? "light" : "dark", gallery = mode;
+  const suggestedStyle = name => name === "sticker" ? "zine" : "graphite";
+  const saved = styles.find(t => t.id === preference?.id);
+  let followStudio = !saved;
+  const studio = document.documentElement.dataset.studio;
+  let style = saved || styles.find(t => t.id === suggestedStyle(studio));
+  let mode = (saved ? preference.mode === "light" : studio === "sticker") ? "light" : "dark";
+  let activeGroup = style.group, gallery = mode;
   const image = (t, appearance) => "assets/themes/" + t.id + "-" + appearance + ".webp";
   const quick = {ink: ["halo", "dark"], sage: ["field", "light"], linen: ["manuscript", "light"]};
 
@@ -68,11 +73,12 @@
     notice.textContent = style.name + " · " + (mode === "dark" ? "Dark" : "Light") + " paper in the notebook";
   }
 
-  function apply(next, appearance, moveGallery = false) {
+  function apply(next, appearance, moveGallery = false, auto = false) {
     const changed = next !== style || mode !== appearance;
     style = next;
     mode = appearance;
-    if (changed) {
+    if (!auto) {
+      followStudio = false;
       try { localStorage.setItem(key, JSON.stringify({id:style.id, mode})); } catch { /* this tab only */ }
     }
     const [paper, ink, accent, detail] = style[mode].map(c => "#" + c);
@@ -174,5 +180,10 @@
     apply(styles.find(t => t.id === id), appearance, true);
   });
   render();
-  apply(style, mode);
+  apply(style, mode, false, true);
+  document.addEventListener("aetherstudio", event => {
+    if (!followStudio) return;
+    apply(styles.find(s => s.id === suggestedStyle(event.detail)),
+      event.detail === "sticker" ? "light" : "dark", true, true);
+  });
 })();

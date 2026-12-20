@@ -43,8 +43,15 @@ enum PagePaper: String, CaseIterable {
 }
 
 enum WorkspaceTheme: String, CaseIterable {
-  case system = "System", light = "Light", dark = "Dark"
-  var scheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
+  case style = "Style", system = "System", light = "Light", dark = "Dark"
+  func scheme(for preset: NoteTheme?) -> ColorScheme? {
+    switch self {
+    case .style: preset?.studio?.scheme
+    case .system: nil
+    case .light: .light
+    case .dark: .dark
+    }
+  }
 }
 
 struct WritingInspector: View {
@@ -53,7 +60,7 @@ struct WritingInspector: View {
   @Binding var typeface: PageTypeface
   @Binding var paper: PagePaper
   @Binding var wide: Bool
-  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
+  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.style
   @Environment(\.notebookReduceMotion) private var reduceMotion
   @Environment(\.undoManager) private var undo
   @SceneStorage("AetherNotes.selectedInspector") private var tab = StudioTab.insert
@@ -403,9 +410,9 @@ struct InsertTileStyle: ButtonStyle {
         .background(look.accent.opacity(over ? 0.19 : 0.025), in: shape)
         .overlay { shape.strokeBorder(look.accent.opacity(over ? 0.43 : 0.10)).allowsHitTesting(false) }
         .onHover { over = $0 }
-        .scaleEffect(reduced ? 1 : configuration.isPressed ? 0.955 : over ? 1.032 : 1)
-        .animation(reduced ? nil : .spring(duration: 0.21, bounce: 0.20), value: configuration.isPressed)
-        .animation(reduced ? nil : .spring(duration: 0.21, bounce: 0.20), value: over)
+        .scaleEffect(reduced ? 1 : configuration.isPressed ? StudioTiming.pressScale : over ? 1.025 : 1)
+        .animation(reduced ? nil : (configuration.isPressed ? StudioTiming.out(StudioTiming.press) : StudioTiming.spring), value: configuration.isPressed)
+        .animation(reduced ? nil : StudioTiming.spring, value: over)
     }
   }
 }

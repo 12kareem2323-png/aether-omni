@@ -75,6 +75,12 @@ def stage_whisper(cache, package, architecture):
         with tar.extractfile("whisper.cpp-1.8.6/LICENSE") as src, (package / "whisper.cpp-MIT.txt").open("wb") as out:
             shutil.copyfileobj(src, out)
     shutil.copyfile(LICENCES / "Whisper-MIT.txt", package / "Whisper-MIT.txt")
+    gate = "ggml-silero-v5.1.2.bin"
+    detector = asset(cache, gate, "https://huggingface.co/ggml-org/whisper-vad/resolve/"
+                     "9ffd54a1e1ee413ddf265af9913beaf518d1639b/" + gate,
+                     "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf")
+    shutil.copyfile(detector, package / gate)
+    shutil.copyfile(LICENCES / "Silero-MIT.txt", package / "Silero-MIT.txt")
 
 
 def stage_sentence_model(cache, package):
@@ -151,6 +157,9 @@ def stage(resources):
         stage_whisper(cache, package, architecture)
         stage_sentence_model(cache, package)
         with (package / "NOTICES.txt").open("a") as notices:
+            notices.write("Speech activity detection: Silero VAD v5.1.2 by the Silero Team, MIT.\n"
+                          "https://github.com/snakers4/silero-vad\n"
+                          "GGML conversion: https://huggingface.co/ggml-org/whisper-vad/tree/9ffd54a1e1ee413ddf265af9913beaf518d1639b\n")
             notices.write("Sentence model: sentence-transformers/all-MiniLM-L6-v2, Apache-2.0.\n"
                           "Core ML conversion: https://huggingface.co/haihengh/all-MiniLM-L6-v2-coreml/tree/c683f20435a63c9884472f5de9f56865e865fd99\n")
             notices.write("Speech recognition: whisper.cpp v1.8.6 by Georgi Gerganov and contributors, MIT.\n"

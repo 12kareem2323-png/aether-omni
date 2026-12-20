@@ -49,12 +49,33 @@ def check_downloads(page):
     expect(page.locator("#download .text-link")).to_have_attribute("href", tag)
     info = page.locator("#download p").filter(has_text="Mac preview").inner_text()
     assert f"Mac preview {version} · Build " in info
+    expect(page.locator("#performance a")).to_have_attribute(
+        "href", f"https://github.com/12kareem2323-png/aether-omni/blob/v{version}/docs/Performance.md"
+    )
+    expect(page.locator("#performance")).to_contain_text("Use lighter effects")
+    expect(page.locator("#performance")).to_contain_text("keep glass at the top")
+    expect(page.locator("#performance")).to_contain_text("Page Tools")
     build = info.split("Build ")[1].split()[0]
     assert build.isdecimal()
     origin = f"{prefix}download/v{version}/"
+    verification = page.locator("#download .download-check")
+    summary = verification.locator("summary")
+    expect(summary).to_have_text("Verify your download")
+    summary.press("Enter")
+    expect(verification.locator("a[download]")).to_have_count(2)
+    expect(verification.get_by_role("link", name="verification steps")).to_have_attribute(
+        "href", f"https://github.com/12kareem2323-png/aether-omni/blob/v{version}/docs/Mac-release.md#check-an-archive"
+    )
     for kind, arch in (("primary", "arm64"), ("intel", "x86_64")):
         asset = f"Aether-Omni-{version}-build-{build}-macOS-{arch}.zip"
         expect(page.locator(f"#download a.{kind}")).to_have_attribute("href", origin + asset)
+        name = "Apple silicon" if arch == "arm64" else "Intel"
+        checksum = verification.get_by_role("link", name=f"{name} SHA-256", exact=True)
+        expect(checksum).to_be_visible()
+        expect(checksum).to_have_attribute("href", origin + asset + ".sha256")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    summary.press("Space")
+    expect(verification.locator("a[download]").first).to_be_hidden()
     return origin
 
 

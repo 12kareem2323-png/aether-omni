@@ -29,7 +29,14 @@ const personalList = notebook.querySelector("#personal-list");
 const localStatus = notebook.querySelector("#local-save-state");
 const motionSetting = deskMotion.reduce;
 let library;
-let pageAnimation;
+const pageHeading = notebook.querySelector(".note-meta");
+let saveSettle;
+let saveKey;
+let previousSave = "";
+function stopArrival() { deskMotion.finish(pageHeading); }
+for (const event of ["pointerdown","beforeinput","compositionstart"]) {
+  notebook.addEventListener(event, stopArrival, {capture:true,passive:true});
+}
 let navigationCount = 0;
 
 const pages = {
@@ -128,7 +135,29 @@ function showSaveState() {
   const page = pages[currentPage];
   localStatus.hidden = !page.personal;
   const message = page.personal ? page.status : "";
-  if (message !== localStatus.textContent) localStatus.textContent = message;
+  if (message === previousSave && currentPage === saveKey) return;
+  const completed = saveKey === currentPage && previousSave === "Saving…" && message === "Saved in this browser";
+  saveKey = currentPage;
+  previousSave = message;
+  clearTimeout(saveSettle);
+  // Update the real state without delay. Only the decorative confirmation
+  // waits for the end of a typing burst.
+  const settledKey = currentPage;
+  if (localStatus.textContent !== message) localStatus.textContent = message;
+  localStatus.dataset.phase = message === "Saved in this browser" ? "saved" :
+    message === "Saving…" ? "pending" : "offline";
+  const stamp = notebook.querySelector(".save-stamp");
+  deskMotion.finish(stamp);
+  stamp.toggleAttribute("hidden", !page.personal);
+  if (!completed || !deskMotion.allow.matches) return;
+  saveSettle = setTimeout(() => {
+    if (settledKey !== currentPage || page.status !== message || !deskMotion.allow.matches) return;
+    deskMotion.play(stamp, [
+      {transform:"scale(.88)",opacity:.65},
+      {transform:"scale(1.08)",opacity:1,offset:.47},
+      {transform:"scale(1)",opacity:1}
+    ],deskMotion.timing.durations.confirm);
+  }, deskMotion.timing.durations.settle + deskMotion.timing.durations.count);
 }
 
 function persistCurrentNote() {
@@ -174,6 +203,7 @@ async function loadLibrary() {
     if (!navigationCount && !notebook.matches(":focus-within") && pages[last]?.personal) switchPage(last);
   } catch { /* When browser storage is unavailable, new notes can still be exported. */ }
   newNote.disabled = false;
+  document.querySelector("#keep-beam").disabled = false;
   refreshPractice();
   practiceNote.closest(".film-practice").hidden = false;
 }
@@ -253,13 +283,23 @@ function fitEditor(field) {
   field.style.height = field.scrollHeight + "px";
 }
 
+// When several inline sketches are present, measure all gaps in a single
+// layout pass. A ResizeObserver must not synchronously resize its own target.
+function fitVisibleEditors() {
+  if (!blocks.classList.contains("with-boards")) return;
+  const fields = [...blocks.querySelectorAll("textarea")];
+  for (const field of fields) field.style.height = "0px";
+  const heights = fields.map(field => field.scrollHeight);
+  fields.forEach((field, i) => { field.style.height = heights[i] + "px"; });
+}
+
 function updateLayout() {
   const hasBoard = blocks.childElementCount > 1;
   blocks.classList.toggle("with-boards", hasBoard);
   save.firstChild.textContent = hasBoard ? "Save note + drawings " : "Save .md ";
   save.title = hasBoard ? "Download Markdown and SVG drawings together as a ZIP" : "Download Markdown";
   if (hasBoard) {
-    for (const field of blocks.querySelectorAll("textarea")) fitEditor(field);
+    fitVisibleEditors();
   } else {
     blocks.firstElementChild.style.removeProperty("height");
   }
@@ -277,10 +317,12 @@ function insertBoard() {
 
   editor.value = before;
   const board = createInlineBoard();
-  board.classList.add("appearing");
-  board.addEventListener("animationend", () => board.classList.remove("appearing"), {once: true});
+  // Never clip or scale a tablet target, even for a single frame.
   const below = makeEditor(after);
   editor.after(board, below);
+  const name = board.querySelector(".board-name");
+  deskMotion.play(name, [{transform:"translateY(3px)",opacity:.52}, {transform:"translateY(0)",opacity:1}],
+    deskMotion.timing.durations.page);
   below.setSelectionRange(0, 0);
   editor = below;
   dismissed = false;
@@ -380,6 +422,7 @@ function showPage(key) {
 function switchPage(key) {
   if (currentPage === key) return;
   const leaving = pages[currentPage];
+  const last = rail.querySelector('[data-page][aria-pressed="true"]');
   blocks.querySelector(".inking .board-surface")?.blur();
   leaving.position = {index: [...blocks.children].indexOf(editor), start: editor.selectionStart,
     end: editor.selectionEnd, direction: editor.selectionDirection, scrollTop: editor.scrollTop};
@@ -390,12 +433,19 @@ function switchPage(key) {
   navigationCount++;
   showPage(key);
   rememberOpenNote(key);
-  pageAnimation?.cancel();
-  if (!motionSetting.matches) {
-    pageAnimation = notebook.querySelector(".note-sheet").animate?.(
-      [{opacity: .48, transform: "translateX(10px)"}, {opacity: 1, transform: "none"}],
-      {duration: 220, easing: "cubic-bezier(.2,.8,.2,1)"});
-  }
+  if (motionSetting.matches) return;
+  // Only move the metadata. A pointer can target the pen surface and the
+  // cursor immediately, even on the frame a note is first shown.
+  const next = rail.querySelector('[data-page][aria-pressed="true"]');
+  const dir = last && next && (last.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_PRECEDING) ? -1 : 1;
+  const {distance, durations} = deskMotion.timing;
+  deskMotion.play(pageHeading,[
+    {transform:"translateY(" + dir * distance.pageLift + "px)", opacity:.56},
+    {transform:"translateY(0)",opacity:1}
+  ],durations.page);
+  if (next) deskMotion.play(next,[
+    {opacity:.68,transform:"scale(.982)"},{opacity:1,transform:"scale(1)"}
+  ],durations.settle);
 }
 
 function appendNotebookEntry(key, entry) {
@@ -476,7 +526,7 @@ blocks.addEventListener("input", event => {
   if (!event.target.matches("textarea")) return;
   editor = event.target;
   dismissed = false;
-  pageAnimation?.cancel();
+  stopArrival();
   persistCurrentNote();
   fitEditor(editor);
   renderHint();
@@ -507,12 +557,15 @@ blocks.addEventListener("beforeinput", event => {
     insertBoard();
   }
 });
-let measuredWidth = 0;
+let measuredWidth = 0, fitFrame = 0;
 if (window.ResizeObserver) {
   new ResizeObserver(([entry]) => {
     if (measuredWidth === entry.contentRect.width) return;
     measuredWidth = entry.contentRect.width;
-    for (const field of blocks.querySelectorAll("textarea")) fitEditor(field);
+    cancelAnimationFrame(fitFrame);
+    if (measuredWidth > 0 && blocks.classList.contains("with-boards")) {
+      fitFrame = requestAnimationFrame(fitVisibleEditors);
+    }
   }).observe(blocks);
 }
 accept.addEventListener("click", insertSuggestion);
@@ -601,7 +654,7 @@ notebook.querySelector("#return-to-workspace").addEventListener("click", () => {
 titleInput.addEventListener("input", () => {
   pages[currentPage].title = titleInput.value;
   heading.textContent = displayTitle(pages[currentPage]);
-  pageAnimation?.cancel();
+  stopArrival();
   persistCurrentNote();
 });
 titleInput.addEventListener("keydown", event => {
@@ -652,7 +705,7 @@ deleteNote.addEventListener("click", async () => {
   if (preserved) installRecord(preserved);
   notebook.querySelector("#personal-section").hidden = !personalList.childElementCount;
 });
-motionSetting.addEventListener("change", () => { if (motionSetting.matches) pageAnimation?.cancel(); });
+motionSetting.addEventListener("change", () => { if (motionSetting.matches) stopArrival(); });
 window.addEventListener("pagehide", () => { if (blocks.querySelector(".inking")) persistCurrentNote(); });
 
 function downloadPage(file, filename) {

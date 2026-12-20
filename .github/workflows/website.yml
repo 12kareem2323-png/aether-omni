@@ -2,9 +2,9 @@ name: Aether website
 on:
   push:
     branches: ["**"]
-    paths: ["docs/**", "tests/web/**", ".github/workflows/website.yml"]
+    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["docs/**", "tests/web/**", ".github/workflows/website.yml"]
+    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", ".github/workflows/website.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,17 +16,36 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # The public motion build has a separate lock. Keep the lab, its WebGL
+      # dependencies and all movie-authoring environments off the Pages path.
+      - name: Verify the static assets against the production lock
+        working-directory: tools/studio-motion
+        run: |
+          node --version
+          node timing.mjs --check
+          npm ci --ignore-scripts --no-audit --no-fund
+          STUDIO_DIST="$RUNNER_TEMP/aether-motion" npm run build
+          diff -ru ../../docs/assets/motion "$RUNNER_TEMP/aether-motion"
+          npm test
       - name: Prepare the local site and browser checks
         run: |
           python3 -m venv "$RUNNER_TEMP/browser-tests"
           "$RUNNER_TEMP/browser-tests/bin/python" -m pip install --disable-pip-version-check playwright==1.66.0
           echo "$RUNNER_TEMP/browser-tests/bin" >> "$GITHUB_PATH"
           echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Static preview, keyboard controls, motion preferences and checklist edits
+        run: |
+          python tests/web/release_links.py
+          python tests/web/preview_test.py
+          python tests/web/microinteractions.py --browser chromium
+          python tests/web/gallery.py
       - name: Note editing, whiteboards and local privacy
         run: python tests/web/inline_whiteboard.py
       - name: Responsive layout, themes and map editing
         run: python tests/web/study_desk.py
       - name: Editable whiteboards from the browser to the Mac
         run: python tests/web/mac_transfer.py
+      - name: Beam lesson, accessible motion, GIF and missing optional files
+        run: python tests/web/studio_motion.py
       - name: Click-to-play, seeking, captions and example notebook
         run: python tests/web/tutorial.py

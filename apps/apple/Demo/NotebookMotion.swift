@@ -4,7 +4,7 @@ import SwiftUI
 private enum CalmNotebookKey: EnvironmentKey { static let defaultValue = false }
 private enum SimpleSurfacesKey: EnvironmentKey { static let defaultValue = false }
 private enum KeepTopGlassKey: EnvironmentKey { static let defaultValue = true }
-private enum ColourfulToolsKey: EnvironmentKey { static let defaultValue = true }
+private enum ColourfulToolsKey: EnvironmentKey { static let defaultValue: Bool? = nil }
 
 extension EnvironmentValues {
   var keepTopGlass: Bool {
@@ -24,7 +24,7 @@ extension EnvironmentValues {
     get { self[CalmNotebookKey.self] }
     set { self[CalmNotebookKey.self] = newValue }
   }
-  var colourfulTools: Bool {
+  var colourfulTools: Bool? {
     get { self[ColourfulToolsKey.self] }
     set { self[ColourfulToolsKey.self] = newValue }
   }

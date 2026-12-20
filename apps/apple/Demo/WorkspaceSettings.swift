@@ -4,7 +4,7 @@ struct WorkspaceSettings: View {
   @ObservedObject var session: NotesSession
   @AppStorage("AetherNotes.personaliseWriting") private var personalised = true
   @AppStorage("AetherNotes.reduceMotion") private var calm = false
-  @AppStorage("AetherNotes.colourfulTools") private var colours = true
+  @AppStorage("AetherNotes.colourfulTools") private var colours: Bool?
   @Environment(\.accessibilityReduceMotion) private var systemCalm
   @AppStorage("AetherNotes.windowReflections") private var reflections = true
   @AppStorage("AetherNotes.simpleSurfaces") private var simpleSurfaces = false
@@ -12,7 +12,7 @@ struct WorkspaceSettings: View {
   @AppStorage("AetherNotes.adaptiveGlass") private var adaptiveGlass = true
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
-  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.system
+  @AppStorage("AetherNotes.workspaceTheme") private var theme = WorkspaceTheme.style
   @AppStorage("AetherNotes.homeWidgets") private var widgets = true
   @AppStorage("AetherNotes.showRecents") private var recents = true
   @AppStorage("AetherNotes.resumeTabs") private var resumeTabs = true
@@ -33,7 +33,7 @@ struct WorkspaceSettings: View {
       intelligence.tabItem { Label("On this Mac", systemImage: "cpu") }
       ChatGPTPreferences().tabItem { Label("ChatGPT", systemImage: "bubble.left.and.bubble.right") }
     }.frame(width: 520, height: 490)
-      .tint(session.vaultStyle.effectiveAccent).preferredColorScheme(theme.scheme)
+      .tint(session.vaultStyle.effectiveAccent).preferredColorScheme(theme.scheme(for: session.vaultStyle.theme))
   }
 
   private var general: some View {
@@ -42,7 +42,11 @@ struct WorkspaceSettings: View {
         Picker("Appearance", selection: $theme) {
           ForEach(WorkspaceTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)
-        Toggle("Coloured sidebar icons", isOn: $colours)
+        Picker("Sidebar icons", selection: $colours) {
+          Text("Follow style").tag(nil as Bool?)
+          Text("Colour").tag(true as Bool?)
+          Text("Mono").tag(false as Bool?)
+        }.pickerStyle(.segmented)
         Toggle("Reduce motion in Aether", isOn: $calm)
         if systemCalm {
           Text("Reduce Motion is on in macOS.").font(.caption).foregroundStyle(.secondary)

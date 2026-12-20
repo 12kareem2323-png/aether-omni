@@ -50,7 +50,18 @@ cp "$artifacts/libaether_core.dylib" "$bundle/Contents/Frameworks/"
 install_name_tool -id @rpath/libaether_core.dylib "$bundle/Contents/Frameworks/libaether_core.dylib"
 codesign --force --sign - "$bundle/Contents/Frameworks/libaether_core.dylib"
 ditto apps/apple/Demo/Resources/Obsidian "$bundle/Contents/Resources/Obsidian"
-python3 scripts/stage_mac_assistant.py "$bundle/Contents/Resources"
+ditto docs/assets/studio "$bundle/Contents/Resources/studio"
+# Optional local rebuild from a trusted copy of this app. Verify both the donor
+# and the finished bundle. A local signature alone cannot identify a publisher.
+if [[ -n "${AETHER_TRUSTED_LOCAL_BUILD:-}" ]]; then
+  if [[ -n "${CI:-}" ]]; then echo 'CI must use the pinned assistant build.' >&2; exit 2; fi
+  python3 scripts/verify_mac_release.py --arch "$architecture" "$AETHER_TRUSTED_LOCAL_BUILD"
+  donor="$AETHER_TRUSTED_LOCAL_BUILD/Contents/Resources/LocalAssistant"
+  ditto "$donor" "$bundle/Contents/Resources/LocalAssistant"
+  diff -qr "$donor" "$bundle/Contents/Resources/LocalAssistant"
+else
+  python3 scripts/stage_mac_assistant.py "$bundle/Contents/Resources"
+fi
 scripts/build_velin_linked.sh "$bundle" "$build_dir/velin"
 swiftc -swift-version 6 -parse-as-library -O -j "${AETHER_SWIFT_JOBS:-3}" -sdk "$sdk" -target "$architecture-apple-macos15.0" \
   -I "$build_dir/velin" -lVelinLinked -I "$bindings" -Xcc "-fmodule-map-file=$bindings/aether_coreFFI.modulemap" \
@@ -65,8 +76,8 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>AetherOmni</string>
 <key>CFBundleIconFile</key><string>AetherOmni</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.11.2</string>
-<key>CFBundleVersion</key><string>39</string>
+<key>CFBundleShortVersionString</key><string>0.12.0</string>
+<key>CFBundleVersion</key><string>41</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Use the microphone when you choose Dictate or Record microphone. Aether transcribes speech on this Mac.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>Add the class actions you select to Apple Reminders.</string>

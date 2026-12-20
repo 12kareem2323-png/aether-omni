@@ -9,7 +9,15 @@ apps/windows/bin/
 apps/android/.gradle/
 apps/android/.kotlin/
 apps/android/build/
+**/xcuserdata/
+*.xcuserstate
+*.xcresult/
 
 # Bytecode from the local website checks
 __pycache__/
 *.py[cod]
+
+# Generated offline model. Keep the licence, instructions and source pins in version control.
+/apps/apple/Companion/TopicModel/MiniLM.mlmodelc/
+/apps/apple/Companion/TopicModel/minilm-vocab.txt
+/apps/apple/Companion/TopicModel/MiniLM-Apache-2.0.txt
