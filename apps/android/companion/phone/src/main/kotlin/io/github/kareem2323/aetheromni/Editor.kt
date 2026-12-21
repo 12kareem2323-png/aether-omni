@@ -104,8 +104,7 @@ fun Editor(model: NotebookModel, catalog: Catalog, note: Note, files: Documents,
                     val text = part.value(note.body)
                     key(note.id, i) {
                         if (read) {
-                            if (text.isNotBlank()) Text(styled(text, p), color = p.text, fontSize = 17.sp, lineHeight = 26.sp,
-                                modifier = Modifier.padding(vertical = 10.dp))
+                            if (text.isNotBlank()) ReadPart(note, part, model)
                         } else TextBlock(note, model, text, i, part.embed == null, active)
                         part.embed?.let {
                             Embedded(note, it, model, read)

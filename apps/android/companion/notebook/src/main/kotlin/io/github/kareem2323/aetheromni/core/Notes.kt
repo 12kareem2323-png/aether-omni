@@ -85,7 +85,7 @@ private val words = Regex("[\\p{L}\\p{N}]{3,}")
 private val stop = setOf("this","from","that","with","about","have","into","ideas","questions",
     "next","actions","class","and","the","are","you","for","what","which","how","was","why","new","your")
 private val taskSyntax = Regex("""^[ \t]*[-*+] +\[([ xX])](?:[ \t]+(.*)|$)""")
-private val linkSyntax = Regex("""(?<!\\)\[\[([^\[\]#|]+)(?:#[^\[\]|]*)?(?:\|[^\[\]]*)?]]""")
+internal val linkSyntax = Regex("""(?<!\\)\[\[([^\[\]#|]+)(?:#[^\[\]|]*)?(?:\|[^\[\]]*)?]]""")
 private val boardSyntax = Regex("""^ *\[Whiteboard]\(<(_assets/Whiteboards/[a-zA-Z0-9_-]{1,100}\.engboard)>\) *$""")
 private val previewSyntax = Regex("""^ *!\[[^]]*]\(<?(_assets/[a-zA-Z0-9_ -]{1,140}\.(?:png|jpg|jpeg|webp))>?\) *$""")
 private val inline = Regex("`+[^`]*`+")

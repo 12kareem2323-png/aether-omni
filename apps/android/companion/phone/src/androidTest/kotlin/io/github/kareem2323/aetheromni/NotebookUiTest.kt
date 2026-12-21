@@ -36,6 +36,28 @@ class NotebookUiTest {
         return db.state.value.notes.first { it.title == title }
     }
 
+    @Test fun readModeFollowsAnAliasAndChecksOnlyTheRealTask() {
+        val suffix = newId().take(5)
+        val detail = "Example $suffix"
+        val home = "Study $suffix"
+        val source = "## Questions\n- [ ] Find support B\n[[${detail}|See worked example]]\n~~~\n- [ ] Literal\n~~~"
+        create(home)
+        val db = library
+        db.save(blankNote(detail, "The support carries 30 N."))
+        control("Note body").performTextInput(source)
+        control("Read note").performClick()
+        label("Questions").assertIsDisplayed()
+        node(isToggleable() and hasText("Find support B")).performClick()
+        ui.waitUntil(12_000) { db.state.value.notes.firstOrNull { it.title == home }?.index?.done == 1 }
+        assertEquals(source.replaceFirst("- [ ]", "- [x]"), saved(home).body)
+        label("See worked example").performScrollTo().performTouchInput { click(Offset(18f, centerY)) }
+        label("The support carries 30 N.").assertIsDisplayed()
+        control("Return to notes").performClick()
+        label("Questions").assertIsDisplayed()
+        control("Edit note").performClick()
+        control("Note body").assertTextContains("[[${detail}|See worked example]]", substring = true)
+    }
+
     @Test fun moveToClassAndCreateAnotherNoteAfterResizing() {
         val title = "Lecture " + newId().take(6)
         val path = "Unit 28/" + newId().take(6)

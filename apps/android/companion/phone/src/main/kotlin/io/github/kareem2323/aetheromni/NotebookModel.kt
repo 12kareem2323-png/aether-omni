@@ -60,7 +60,7 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
     var beamStep by mutableIntStateOf(nav?.getInt("beam") ?: 10)
     var scan by mutableStateOf(Scan())
     var scanMessage by mutableStateOf("")
-    private val backstack = ArrayDeque<String>()
+    private val backstack = ArrayDeque<Pair<String, Boolean>>()
     private var transferId: String?
         get() = savedState.get<String>("transfer")
         set(value) { savedState["transfer"] = value }
@@ -99,7 +99,7 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
         if (!follow) backstack.clear()
         else if (currentId != n.id && currentId.isNotBlank()) {
             if (backstack.size >= 32) backstack.removeFirst()
-            backstack.add(currentId)
+            backstack.add(currentId to reading)
         }
         tray = Tray.None
         currentId = n.id
@@ -113,6 +113,18 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
         lastEdit = null
         focusEvent = 0
         screen = Page.Note
+    }
+
+    fun followTitle(title: String) {
+        val choices = linkCandidates(title, library.state.value.notes)
+        when (choices.size) {
+            0 -> message("This page isn’t in your notebook.")
+            1 -> if (choices.first().id != currentId) {
+                open(choices.first(), follow = true)
+                reading = true
+            } else message("You’re already on this page.")
+            else -> message("Several notes share this title. Rename one to follow this link.")
+        }
     }
 
     fun chooseFolder(path: String?, move: Boolean = false) {
@@ -210,10 +222,12 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
                 screen = if (currentId.isBlank()) Page.Library else Page.Note
             screen == Page.Note -> {
                 while (backstack.isNotEmpty()) {
-                    val n = library.state.value.get(backstack.removeLast())
+                    val (source, wasReading) = backstack.removeLast()
+                    val n = library.state.value.get(source)
                     if (n != null && !n.removed) {
                         currentId = ""
                         open(n, follow = true)
+                        reading = wasReading
                         return
                     }
                 }

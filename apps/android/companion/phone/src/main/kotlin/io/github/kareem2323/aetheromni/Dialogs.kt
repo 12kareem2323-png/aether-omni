@@ -66,7 +66,10 @@ fun Dialogs(model: NotebookModel, state: Catalog) {
             }) { Text("Remove",color = p.danger) } },
             dismissButton = { TextButton(onClick = ::close) { Text("Cancel",color = p.accent) } })
         else -> ModalBottomSheet(onDismissRequest = ::close, containerColor = p.card, contentColor = p.text,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            )) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle(when (model.tray) {
