@@ -1,0 +1,20 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="class" android:icon="@drawable/quick_class"
+        android:shortcutShortLabel="@string/shortcut_class">
+        <intent android:action="io.github.kareem2323.aetheromni.CLASS"
+            android:targetPackage="io.github.kareem2323.aetheromni.debug"
+            android:targetClass="io.github.kareem2323.aetheromni.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="beam" android:icon="@drawable/quick_beam"
+        android:shortcutShortLabel="@string/shortcut_beam">
+        <intent android:action="io.github.kareem2323.aetheromni.BEAM"
+            android:targetPackage="io.github.kareem2323.aetheromni.debug"
+            android:targetClass="io.github.kareem2323.aetheromni.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="receive" android:icon="@drawable/quick_receive"
+        android:shortcutShortLabel="@string/shortcut_receive">
+        <intent android:action="io.github.kareem2323.aetheromni.RECEIVE"
+            android:targetPackage="io.github.kareem2323.aetheromni.debug"
+            android:targetClass="io.github.kareem2323.aetheromni.MainActivity"/>
+    </shortcut>
+</shortcuts>

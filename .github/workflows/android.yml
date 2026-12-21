@@ -1,0 +1,51 @@
+name: Android and Wear OS
+on:
+  push:
+    paths:
+      - 'apps/android/companion/**'
+      - 'tests/trials/study-*.json'
+      - 'docs/model-licences/Qwen-Apache-2.0.txt'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'apps/android/companion/**'
+      - 'tests/trials/study-*.json'
+      - 'docs/model-licences/Qwen-Apache-2.0.txt'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private == false || vars.AETHER_ENABLE_PRIVATE_CI == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/android/companion
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - name: Prepare Android platform
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.2" "build-tools;36.0.0" "build-tools;37.0.0"
+      - name: Check the notebook, build watch and Lite, compile device tests
+        run: |
+          ./gradlew --no-daemon :notebook:test :phone:lintRelease :wear:lintRelease \
+            :phone:assembleRelease :wear:assembleRelease \
+            :phone:assembleDebugAndroidTest :wear:assembleDebugAndroidTest
+          python3 verify_apk.py lite phone/build/outputs/apk/release/phone-release-unsigned.apk
+          python3 verify_apk.py wear wear/build/outputs/apk/release/wear-release-unsigned.apk
+      - name: Verify the model and build the offline ARM64 edition
+        run: |
+          python3 stage_topics.py
+          ./gradlew --no-daemon -Ptopics=true :phone:assembleRelease :phone:lintRelease :phone:assembleDebugAndroidTest
+          python3 verify_apk.py phone phone/build/outputs/apk/release/phone-release-unsigned.apk

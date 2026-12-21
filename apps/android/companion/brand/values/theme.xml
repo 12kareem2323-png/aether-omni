@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Aether Omni</string>
+    <style name="Theme.Aether" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#171721</item>
+        <item name="android:colorAccent">#98A7FF</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_class">Quick Class</string>
+    <string name="shortcut_beam">Beam Lab</string>
+    <string name="shortcut_receive">Watch transfer</string>
+</resources>
