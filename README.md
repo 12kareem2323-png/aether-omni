@@ -6,7 +6,7 @@
 
 **Aether Omni now has previews across Mac, iPhone, iPad, Apple Watch, Android phones, tablets, foldables and Wear OS.** Take a class note, put a sketch between paragraphs or save a task from your watch. Choose a device below for its screenshots, short video and written tutorial.
 
-[**Open the tutorials**](https://12kareem2323-png.github.io/aether-omni/guides.html) · [Read on GitHub](docs/Device-guides.md) · [Printable guides](https://12kareem2323-png.github.io/aether-omni/assets/guides/Aether-Omni-Device-Guides.pdf) · [Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)
+[**Open the tutorials**](https://12kareem2323-png.github.io/aether-omni/guides.html) · [Read on GitHub](docs/Device-guides.md) · [Offline pack and individual PDFs](https://github.com/12kareem2323-png/aether-omni/releases/tag/device-guides-0.12.0) · [Printable guides](https://12kareem2323-png.github.io/aether-omni/assets/guides/Aether-Omni-Device-Guides.pdf) · [Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)
 
 | Tutorial | Try this | Availability |
 | --- | --- | --- |

@@ -50,6 +50,8 @@ def checks(lesson):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     post = (DOCS / "Device-guides.md").read_text(encoding="utf-8")
     home = (DOCS / "index.html").read_text(encoding="utf-8")
+    release = "https://github.com/12kareem2323-png/aether-omni/releases/tag/device-guides-0.12.0"
+    assert release in readme and release in home
     for key in IDS:
         route = "guides.html#" + key
         assert SITE + route in readme and SITE + route in post and route in home
