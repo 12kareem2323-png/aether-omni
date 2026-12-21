@@ -252,7 +252,7 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
     }
 
     fun acceptEntry(entry: WristEntry) {
-        val incoming = entry.asNote().copy(folder = folder.orEmpty())
+        val incoming = entry.receivedNote(library.state.value.notes).copy(folder = folder.orEmpty())
         val existing = library.save(incoming)
         if (!Folders.contains(folder, existing.folder)) folder = null
         query = ""

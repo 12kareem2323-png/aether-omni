@@ -20,6 +20,25 @@ data class WristEntry(val id: String, val kind: Kind, val text: String) {
             (if (kind == Kind.DONE) "- [x] " else "- [ ] ") + text.replace('\n',' '))
     }.copy(receipt = "wrist/$id")
 
+    /**
+     * The watch uses a fixed heading to remember the entry type. On a larger
+     * screen give the reviewed copy a linkable heading without editing its body.
+     * Reserve titles in Deleted too, so restoring a note keeps links unambiguous.
+     */
+    fun receivedNote(pages: List<Note>): Note {
+        val incoming = asNote()
+        val label = text.lineSequence().map { it.trim() }.first { it.isNotEmpty() }
+            .map { if (it in "[]#|" || it.isWhitespace()) ' ' else it }.joinToString("")
+            .split(' ').filter(String::isNotBlank).joinToString(" ")
+            .take(64).dropLastWhile(Char::isHighSurrogate).trimEnd().trimEnd('\\').trimEnd()
+            .ifBlank { incoming.title }
+        val used = pages.mapTo(mutableSetOf()) { normalized(it.title) }
+        var title = label
+        var ordinal = 1
+        while (normalized(title) in used) title = "$label (${++ordinal})"
+        return incoming.rename(title)
+    }
+
     fun toggleOnWatch(note: Note): Note {
         require(note.id == id && kind != Kind.NOTE)
         return note.body(note.body.replaceRange(3, 4, if (kind == Kind.DONE) " " else "x"))

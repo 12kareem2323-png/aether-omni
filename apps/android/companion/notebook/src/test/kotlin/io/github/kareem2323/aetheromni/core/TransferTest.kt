@@ -9,6 +9,31 @@ import kotlinx.coroutines.flow.first
 import kotlin.test.*
 
 class TransferTest {
+    @Test fun watchCopiesHaveLinkableDistinctTitlesAndKeepTheirWords() {
+        val topic = WristEntry(newId(), WristEntry.Kind.DONE, "Résumé [[beam]] #1 | lab")
+        val first = topic.receivedNote(emptyList())
+        assertEquals("Résumé beam 1 lab", first.title)
+        assertEquals("- [x] Résumé [[beam]] #1 | lab", first.body)
+        val copy = topic.copy(id = newId(), text = "Resume beam 1 LAB")
+        val second = copy.receivedNote(listOf(first))
+        assertEquals("Resume beam 1 LAB (2)", second.title)
+        assertEquals("wrist/${copy.id}", second.receipt)
+        assertEquals("[[Resume beam 1 LAB (2)]]", uniqueLink(second, listOf(first, second)))
+        val third = copy.receivedNote(listOf(first, second.copy(removed = true)))
+        assertEquals("Resume beam 1 LAB (3)", third.title)
+        assertEquals("Watch task", copy.copy(text = "[#]|").receivedNote(emptyList()).title)
+    }
+
+    @Test fun longWatchTitlesPreserveUnicodeAndVerbatimMultilineNotes() {
+        val input = "\n" + "a".repeat(63) + "🧲 force\nA second line"
+        val entry = WristEntry(newId(), WristEntry.Kind.NOTE, input)
+        val received = entry.receivedNote(emptyList())
+        assertEquals("a".repeat(63), received.title)
+        assertEquals(input, received.body)
+        assertTrue(received.hasLinkTitle())
+        assertEquals("Watch note", entry.asNote().title)
+    }
+
     @Test fun literalWatchTaskSurvivesCommentsAndCompletion() {
         val task = WristEntry(newId(), WristEntry.Kind.TASK, "Explain <!-- HTML --> and - [ ] text")
         val original = task.asNote().copy(id = task.id)
