@@ -1,0 +1,114 @@
+/* Android. A fieldset keeps device selection local, keyboard-accessible
+   and available before any of the optional demo scripts have loaded. */
+.compatibility a, .droid-jump, .droid-links a {
+  color:inherit; text-decoration:underline; text-decoration-color:currentColor;
+  text-underline-offset:.25em; text-decoration-thickness:1px;
+}
+.compatibility a:hover, .droid-links a:hover { text-decoration-thickness:2px; }
+.droid-layout {
+  display:grid; grid-template-columns:minmax(0,1.55fr) minmax(325px,1fr);
+  gap:clamp(24px,4vw,60px); align-items:center;
+}
+.droid-stage {
+  padding:clamp(20px,2.5vw,32px); border-radius:var(--radius);
+  background:var(--card); border:1px solid var(--stroke); min-width:0;
+}
+.droid-stage fieldset {
+  min-inline-size:0; padding:0; border:none; margin:0; display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr)); justify-content:center; gap:20px 4px;
+}
+.droid-stage label {
+  border:1px solid var(--stroke); color:var(--muted); font-weight:var(--heading);
+  background:var(--raised); font-size:.94rem; min-height:44px; display:grid; place-content:center;
+  padding:8px 2px; cursor:pointer; border-radius:40px;
+}
+.droid-stage label:hover { border-color:var(--ink); }
+.droid-stage input:checked + label { background:var(--ink); color:var(--canvas); }
+.droid-stage input:focus-visible + label, .droid-view a:focus-visible, .droid-file:focus-visible {
+  outline:2px solid var(--ink); outline-offset:3px;
+}
+.droid-view {
+  --height:clamp(330px,33vw,422px);
+  grid-column:1/-1; min-width:0; margin:0; justify-items:center;
+  grid-template-rows:var(--height) auto; align-items:center; display:none; gap:20px;
+}
+#show-phone:checked ~ .droid-phone, #show-tablet:checked ~ .droid-tablet,
+#show-fold:checked ~ .droid-fold, #show-wear:checked ~ .droid-wear { display:grid; }
+.droid-view a {
+  display:block; width:min(100%,calc(var(--height) * 1.6)); height:auto;
+  min-width:0; border-radius:12px; cursor:zoom-in;
+}
+.droid-view img { display:block; width:100%; height:auto; border-radius:inherit; }
+.droid-phone a { width:calc(var(--height) * .45); border-radius:10% / 4.5%; }
+.fold-positions {
+  --room:calc(var(--height) - 56px);
+  display:grid; width:100%; min-width:0;
+  grid-template-columns:repeat(3,minmax(0,138px)); justify-content:center;
+  grid-template-rows:var(--room) 44px; gap:12px 4px;
+}
+.fold-positions label { grid-row:2; font-size:.86rem; }
+.fold-stage { grid-area:1 / 1 / 2 / -1; display:grid; place-items:center; min-width:0; }
+.droid-fold a { display:none; }
+.droid-fold .open { width:min(100%,calc(var(--room) * .80072)); border-radius:6% / 4.8%; }
+.droid-fold .cover { width:calc(var(--room) * .40036); border-radius:10% / 4%; }
+.droid-fold .table { width:min(100%,calc(var(--room) * 1.249)); border-radius:4.8% / 6%; }
+#fold-cover:checked ~ .fold-stage .cover, #fold-open:checked ~ .fold-stage .open,
+#fold-table:checked ~ .fold-stage .table { display:block; }
+.droid-wear a { width:min(70%,calc(var(--height) * .64)); border-radius:50%; }
+.droid-view figcaption {
+  margin:0; line-height:1.5; min-height:3em; max-width:49ch;
+  color:var(--muted); font-size:.94rem; text-align:center; text-wrap:balance;
+}
+.droid-get h3 {
+  margin:12px 0 16px; color:var(--ink); font-size:clamp(1.65rem,2.38vw,2rem);
+  font-weight:var(--heading); line-height:1.14; letter-spacing:var(--tracking);
+}
+.droid-get p:not(.eyebrow) { margin:0; color:var(--muted); }
+.droid-list { margin-block:24px; display:grid; gap:10px; }
+.droid-file {
+  display:flex; gap:12px; align-items:center; justify-content:space-between; padding:16px 20px;
+  border-radius:var(--radius); background:var(--card); border:1px solid var(--stroke);
+  color:var(--ink); text-decoration:none; line-height:1.3; min-width:0;
+}
+.droid-file strong { font-size:1.03rem; font-weight:530; color:var(--ink); }
+.droid-file small { font-size:.82rem; line-height:1.45; color:var(--muted); display:block; margin-top:4px; }
+.droid-size { display:inline-flex; align-items:center; gap:8px; font-size:.86rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.droid-file:hover, .droid-file:focus-visible { background:var(--raised); }
+.droid-help { font-size:.92rem; }
+.droid-links { display:flex; flex-wrap:wrap; column-gap:20px; font-size:.9rem; margin-top:8px; }
+.droid-links a { color:var(--ink); align-content:center; min-height:44px; }
+[data-studio="sticker"] .droid-stage { background:#e9ccff; }
+[data-studio="sticker"] .droid-stage label { background:white; }
+[data-studio="sticker"] .droid-file strong { font-weight:750; }
+[data-studio="sticker"] .droid-file:hover { background:#55db9c; }
+@media (max-width:940px) {
+  .droid-layout { grid-template-columns:minmax(0,1fr); }
+  .droid-stage label { padding-inline:0; }
+  .droid-view { --height:clamp(260px,51vw,390px); }
+  .droid-get { justify-self:center; width:min(100%,660px); }
+  .droid-list { margin-block:16px; }
+}
+@media (max-width:540px) {
+  .droid-stage { padding:16px 12px; }
+  .droid-stage label { font-size:clamp(.72rem,3.2vw,.92rem); }
+  .droid-view { --height:clamp(258px,77vw,348px); gap:14px; }
+  .fold-positions label { font-size:.76rem; }
+  .droid-view figcaption { font-size:.88rem; min-height:4.5em; }
+  .droid-file { padding:14px 16px; }
+  .droid-size { font-size:.8rem; gap:4px; }
+  .droid-links { column-gap:16px; font-size:.85rem; }
+}
+@media (max-width:335px) {
+  .droid-stage fieldset { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .droid-view { margin-top:8px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-quiet]) .droid-view a { animation:android-preview .28s cubic-bezier(.22,.74,.16,1) both; }
+  html:not([data-quiet]) .droid-file svg { transition:transform .16s ease-out; }
+  html:not([data-quiet]) .droid-file:hover svg { transform:translateY(2px); }
+}
+@keyframes android-preview { from { transform:translateY(6px) scale(.984); opacity:.55; } to { opacity:1; transform:none; } }
+@media (forced-colors:active) {
+  .droid-stage input:checked + label { border:2px solid Highlight; text-decoration:underline; }
+  .droid-file { border:1px solid LinkText; }
+}

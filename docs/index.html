@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171721">
-  <meta name="description" content="Write, sketch and search your notes with private, on-device AI. Try the Aether Omni notebook in your browser, then download the Mac app.">
+  <meta name="description" content="Write, sketch and connect class notes on Mac and Android. Try a note in your browser, then download the Mac, Android or Wear OS preview.">
   <meta property="og:site_name" content="Aether Omni">
   <meta property="og:title" content="Aether Omni 0.12.0 · Think on the page.">
-  <meta property="og:description" content="Write, sketch and connect class notes on your Mac. Test a beam in the browser, save the diagram and keep writing below it.">
+  <meta property="og:description" content="Draw inside a class note, check a beam calculation and keep writing. Try Aether Omni on Mac, Android and Wear OS.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://12kareem2323-png.github.io/aether-omni/">
   <meta property="og:image" content="https://12kareem2323-png.github.io/aether-omni/assets/screens/aether-0.12.0.jpg">
@@ -17,7 +17,7 @@
   <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Aether Omni 0.12.0 · Think on the page.">
-  <meta name="twitter:description" content="Write, sketch and connect class notes on your Mac. Test a beam in the browser, save the diagram and keep writing below it.">
+  <meta name="twitter:description" content="Draw inside a class note, check a beam calculation and keep writing. Try Aether Omni on Mac, Android and Wear OS.">
   <meta name="twitter:image" content="https://12kareem2323-png.github.io/aether-omni/assets/screens/aether-0.12.0.jpg">
   <meta name="twitter:image:alt" content="Aether Omni on Mac showing an editable force diagram alongside Beam Lab in the iPhone simulator.">
   <script type="application/ld+json">
@@ -46,6 +46,32 @@
         }
       },
       {
+        "@type": "MobileApplication",
+        "@id": "https://12kareem2323-png.github.io/aether-omni/#android-app",
+        "name": "Aether Omni for Android",
+        "url": "https://12kareem2323-png.github.io/aether-omni/#android",
+        "image": "https://12kareem2323-png.github.io/aether-omni/assets/screens/android-tablet.webp",
+        "downloadUrl": "https://github.com/12kareem2323-png/aether-omni/releases/tag/android-v0.12.0",
+        "softwareVersion": "0.12.0",
+        "operatingSystem": "Android 8 or later",
+        "applicationCategory": "EducationalApplication",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "GBP" }
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://12kareem2323-png.github.io/aether-omni/#wear-os-app",
+        "name": "Aether Omni for Wear OS",
+        "url": "https://12kareem2323-png.github.io/aether-omni/#android",
+        "image": "https://12kareem2323-png.github.io/aether-omni/assets/screens/android-wear.webp",
+        "downloadUrl": "https://github.com/12kareem2323-png/aether-omni/releases/tag/android-v0.12.0",
+        "softwareVersion": "0.12.0",
+        "operatingSystem": "Wear OS 3 or later",
+        "applicationCategory": "EducationalApplication",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "GBP" }
+      },
+      {
         "@type": "VideoObject",
         "@id": "https://12kareem2323-png.github.io/aether-omni/#mac-film",
         "url": "https://12kareem2323-png.github.io/aether-omni/#tutorial",
@@ -70,6 +96,7 @@
   <link rel="stylesheet" href="aurora.css?v=41">
   <link rel="stylesheet" href="vault-map.css?v=12">
   <link rel="stylesheet" href="studio.css?v=41">
+  <link rel="stylesheet" href="android.css?v=1">
   <title>Aether Omni — A notebook for connected ideas</title>
   <script src="motion-preference.js?v=41" defer></script>
   <script src="ink-pointer.js" defer></script>
@@ -191,7 +218,7 @@
             <a class="button hero-download" href="#download"><svg class="symbol" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Download for Mac</a>
             <a class="demo-launch" href="#notebook"><span class="button launch-face">Try the notebook <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></span></a>
           </div>
-          <p class="compatibility">macOS 15+<span aria-hidden="true">·</span>Apple silicon and Intel<span aria-hidden="true">·</span>Free and open source</p>
+          <p class="compatibility">macOS 15+<span aria-hidden="true">·</span>Apple silicon and Intel<span aria-hidden="true">·</span><a href="#android">Android &amp; Wear OS ↓</a></p>
         </div>
       </div>
       <div class="frame hero-grid">
@@ -459,7 +486,7 @@ Total time (min): 10 plus 5</textarea>
     <section class="section frame device-showcase" id="screens" aria-labelledby="screens-title">
       <div class="section-intro">
         <div><p class="eyebrow">Inside version 0.12.0</p><h2 id="screens-title">From desk to wrist.</h2></div>
-        <p>Download the Mac preview or run the companion apps in Xcode. Select a screen to see the full image.</p>
+        <p>Download the Mac preview or run the Apple companions in Xcode. For phones, tablets, foldables and watches running Android, <a class="droid-jump" href="#android">see the Android preview ↓</a>.</p>
       </div>
       <fieldset class="devices">
         <legend class="sr-only">Preview a device</legend>
@@ -535,6 +562,92 @@ Total time (min): 10 plus 5</textarea>
           </div>
         </article>
       </fieldset>
+    </section>
+
+    <section class="section frame droid" id="android" tabindex="-1" aria-labelledby="android-title">
+      <div class="section-intro">
+        <div><p class="eyebrow">Android preview · 0.12.0</p><h2 id="android-title">From pocket to desk.</h2></div>
+        <p>Write on your phone, unfold a Galaxy Z Fold or sketch on a tablet. Your Markdown stays on the device. Move a class between devices with a ZIP.</p>
+      </div>
+      <div class="droid-layout">
+        <div class="droid-stage">
+          <fieldset>
+            <legend class="sr-only">Preview Android screens</legend>
+            <input class="sr-only" type="radio" id="show-phone" name="android-screen">
+            <label for="show-phone">Phone</label>
+            <input class="sr-only" type="radio" id="show-tablet" name="android-screen" checked>
+            <label for="show-tablet">Tablet</label>
+            <input class="sr-only" type="radio" id="show-fold" name="android-screen">
+            <label for="show-fold">Fold</label>
+            <input class="sr-only" type="radio" id="show-wear" name="android-screen">
+            <label for="show-wear">Wear OS</label>
+            <figure class="droid-view droid-phone">
+              <a href="assets/screens/android-phone.webp" target="_blank" rel="noopener" aria-label="Open the Phone screenshot at full size">
+                <img src="assets/screens/android-phone.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Beam Lab with a 120 N load and the calculated 90 N and 30 N support reactions.">
+              </a>
+              <figcaption>Drag the load in Beam Lab, check the calculation and save the diagram in your notes.</figcaption>
+            </figure>
+            <figure class="droid-view droid-tablet">
+              <a href="assets/screens/android-tablet.webp" target="_blank" rel="noopener" aria-label="Open the Tablet screenshot at full size">
+                <img src="assets/screens/android-tablet.webp" width="1568" height="980" loading="lazy" decoding="async" alt="A class notebook beside an open page on an Android tablet.">
+              </a>
+              <figcaption>Keep your class folder in view. Draw with a finger or stylus, then carry on typing underneath.</figcaption>
+            </figure>
+            <figure class="droid-view droid-fold">
+              <div class="fold-positions" role="group" aria-label="Folding screen positions">
+                <input class="sr-only" type="radio" name="posture" id="fold-cover">
+                <label for="fold-cover">Cover</label>
+                <input class="sr-only" type="radio" name="posture" id="fold-open" checked>
+                <label for="fold-open">Open</label>
+                <input class="sr-only" type="radio" name="posture" id="fold-table">
+                <label for="fold-table">Tabletop</label>
+                <div class="fold-stage">
+                  <a class="cover" href="assets/screens/android-cover.webp" target="_blank" rel="noopener" aria-label="Open the cover screenshot at full size">
+                    <img src="assets/screens/android-cover.webp" width="442" height="1104" loading="lazy" decoding="async" alt="One beam calculation on a cover-sized Android screen, with one of three tasks complete.">
+                  </a>
+                  <a class="open" href="assets/screens/android-fold.webp" target="_blank" rel="noopener" aria-label="Open the unfolded screenshot at full size">
+                    <img src="assets/screens/android-fold.webp" width="884" height="1104" loading="lazy" decoding="async" alt="The same beam calculation beside the note list on an unfolded Android emulator.">
+                  </a>
+                  <a class="table" href="assets/screens/android-tabletop.webp" target="_blank" rel="noopener" aria-label="Open the tabletop screenshot at full size">
+                    <img src="assets/screens/android-tabletop.webp" width="1104" height="884" loading="lazy" decoding="async" alt="The same page above the hinge and a toolbar for adding tasks, drawings and links below it.">
+                  </a>
+                </div>
+              </div>
+              <figcaption>See the same note on the cover, unfolded and half-open. In tabletop mode the tools sit below the hinge.</figcaption>
+            </figure>
+            <figure class="droid-view droid-wear">
+              <a href="assets/screens/android-wear.webp" target="_blank" rel="noopener" aria-label="Open the Wear OS screenshot at full size">
+                <img src="assets/screens/android-wear.webp" width="384" height="384" loading="lazy" decoding="async" alt="Revise moments saved on a round Wear OS watch, with Complete and Show QR controls.">
+              </a>
+              <figcaption>Save a task on your watch. Scan its QR code when you want a copy on Android.</figcaption>
+            </figure>
+          </fieldset>
+        </div>
+        <div class="droid-get">
+          <p class="eyebrow">Signed APKs · GitHub</p>
+          <h3>Choose your device.</h3>
+          <p>For phones, tablets and foldables on Android 8 or later, pick one of the first two downloads. Both include drawing, tasks and Beam Lab.</p>
+          <div class="droid-list">
+            <a class="droid-file" href="https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-Android.apk">
+              <span><strong>Android</strong><small>64-bit ARM · Offline note matching</small></span>
+              <span class="droid-size">54.7 MB <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
+            </a>
+            <a class="droid-file" href="https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-Android-Lite.apk">
+              <span><strong>Android Lite</strong><small>32-bit and 64-bit · No AI model</small></span>
+              <span class="droid-size">3.0 MB <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
+            </a>
+            <a class="droid-file" href="https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-WearOS.apk">
+              <span><strong>Wear OS</strong><small>Wear OS 3+ · Install on your watch</small></span>
+              <span class="droid-size">2.8 MB <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
+            </a>
+          </div>
+          <p class="droid-help">On a Galaxy Watch or another Wear OS watch, use a computer to install the watch APK. Transfers use QR codes.</p>
+          <div class="droid-links">
+            <a href="https://github.com/12kareem2323-png/aether-omni/blob/android-v0.12.0/docs/Android.md">Installation guide <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/SHA256SUMS.txt">SHA-256 checksums</a>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="section frame tutorial" id="tutorial" aria-labelledby="tutorial-title">
@@ -926,6 +1039,7 @@ Total time (min): 10 plus 5</textarea>
           <a class="button primary" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-arm64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Apple silicon <small>522.5 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
           <a class="button intel" href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-x86_64.zip"><svg class="symbol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-apple"/></svg> Intel Mac <small>523.5 MB</small> <svg class="symbol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#sym-next"/></svg></a>
           <a class="text-link" href="https://github.com/12kareem2323-png/aether-omni/releases/tag/v0.12.0">Release notes and checksums <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="#android">Download for Android or Wear OS <span aria-hidden="true">↑</span></a>
         </div>
       </div>
     </section>
@@ -936,6 +1050,7 @@ Total time (min): 10 plus 5</textarea>
       <a class="brand" href="./"><img src="assets/icon.png?v=11" width="31" height="31" alt=""> Aether Omni</a>
       <nav aria-label="Project links">
         <a href="https://github.com/12kareem2323-png/aether-omni">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="#android">Android <span aria-hidden="true">↑</span></a>
         <a href="#screens">App screenshots <span aria-hidden="true">↑</span></a>
         <a href="#tutorial">Watch the tutorial <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/releases">Releases <span aria-hidden="true">↗</span></a>

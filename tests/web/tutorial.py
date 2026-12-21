@@ -46,7 +46,9 @@ def check_downloads(page):
     prefix = "https://github.com/12kareem2323-png/aether-omni/releases/"
     tag = prefix + "tag/v" + version
     assert app["downloadUrl"] == tag
-    expect(page.locator("#download .text-link")).to_have_attribute("href", tag)
+    downloads = page.locator("#download")
+    expect(downloads.get_by_role("link", name="Release notes and checksums")).to_have_attribute("href", tag)
+    expect(downloads.get_by_role("link", name="Download for Android or Wear OS")).to_have_attribute("href", "#android")
     info = page.locator("#download p").filter(has_text="Mac preview").inner_text()
     assert f"Mac preview {version} · Build " in info
     expect(page.locator("#performance a")).to_have_attribute(

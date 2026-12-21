@@ -6,7 +6,7 @@
 
 Write in Markdown, sketch between paragraphs and follow links between notes. Aether opens a normal folder on your Mac. You can read the files in another editor and use the study tools offline.
 
-**[Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)** · [See the app on four devices](https://12kareem2323-png.github.io/aether-omni/#screens) · [Watch the walkthrough](https://12kareem2323-png.github.io/aether-omni/#tutorial)
+**[Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)** · [Android and Wear OS](#download-the-android-preview) · [See the Apple apps](https://12kareem2323-png.github.io/aether-omni/#screens) · [Watch the walkthrough](https://12kareem2323-png.github.io/aether-omni/#tutorial)
 
 ### Download the Mac preview
 
@@ -18,6 +18,26 @@ Write in Markdown, sketch between paragraphs and follow links between notes. Aet
 | Intel | [Mac app for Intel](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-x86_64.zip) | [SHA-256](https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Omni-0.12.0-build-41-macOS-x86_64.zip.sha256) |
 
 Each ZIP includes local models for speech, note matching and study help. The preview has an ad hoc signature and hasn’t been notarised by Apple. Gatekeeper may block it. [Verify a download](docs/Mac-release.md#check-an-archive) or [build from source](docs/Mac-release.md).
+
+### Download the Android preview
+
+**0.12.0 · Signed APKs · [Installation guide](docs/Android.md) · [Checksums](https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/SHA256SUMS.txt)**
+
+| Device | Download | Pick this one for |
+| --- | --- | --- |
+| Phone, tablet or Z Fold · Android 8+ on 64-bit ARM | [Android APK](https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-Android.apk) | Offline matching between notes, including related wording |
+| Phone, tablet or foldable · Android 8+ | [Android Lite APK](https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-Android-Lite.apk) | A smaller install, text search, shared words and backlinks |
+| Galaxy Watch or another watch running Wear OS 3+ | [Wear OS APK](https://github.com/12kareem2323-png/aether-omni/releases/download/android-v0.12.0/Aether-Omni-0.12.0-WearOS.apk) | Save a short note or task, then scan its QR code on Android |
+
+Install one phone edition. Both let you write, tick tasks and draw between paragraphs. The watch installs separately using [ADB](docs/Android.md#install-on-a-watch). Each device stores its own copies. Use **Export note and drawings** to take a notebook back to your Mac.
+
+<p align="center">
+  <a href="docs/assets/screens/android-tablet.webp"><img src="docs/assets/screens/android-tablet.webp" width="52%" alt="Class notes on an Android tablet"></a>
+  <a href="docs/assets/screens/android-fold.webp"><img src="docs/assets/screens/android-fold.webp" width="25%" alt="Unfolded notes view"></a>
+  <a href="docs/assets/screens/android-phone.webp"><img src="docs/assets/screens/android-phone.webp" width="14%" alt="Beam Lab on Android"></a>
+</p>
+
+[Try the Android screen gallery](https://12kareem2323-png.github.io/aether-omni/#android) · [Wear OS screenshot](docs/assets/screens/android-wear.webp) · [What was tested](docs/Android.md#what-was-tested)
 
 ### What’s new in Blue Hour
 
@@ -121,7 +141,7 @@ Every successful import creates a fresh, uniquely named folder under the chosen 
 - `markdown_ast.rs` retains source bytes, reads YAML independently and uses comrak for semantic Markdown traversal. Replacing a body preserves the original frontmatter bytes. The richer source-patch editor and incremental parser are later milestones.
 - `capture_pipeline.rs` has a PCM recorder worker, sample-clock continuity checks, a bounded analysis channel and a slide-change gate. The Mac lecture UI uses AVAudioRecorder, a local Whisper worker and Qwen to write source-linked class briefs. The live catch-up action transcribes up to five minutes of microphone audio while recording continues. System screen capture is future work.
 - `index.rs` opens the bundled SQLite engine, registers sqlite-vec, creates a vector table, and indexes the imported Markdown using FTS5. The CLI currently performs lexical searches. A future embedding worker will populate the vector table and implement hybrid ranking.
-- `apps/apple` provides the Swift package and the Mac demo sources. `apps/android` compiles the generated Kotlin SDK against JNA. Its version catalog records the Backdrop dependency for the future Compose shell. `apps/windows` compiles and analyses the generated .NET bindings. The latter two checks exercise language interop without presenting a native phone or Windows UI.
+- `apps/apple` provides the Swift package and the Mac demo sources. [`apps/android/companion`](apps/android/companion) contains the Kotlin notebook, the adaptive Android app and the Wear OS app. Its parent directory checks the generated Kotlin SDK against JNA separately. `apps/windows` compiles and analyses the generated .NET bindings.
 
 ## Verification commands
 

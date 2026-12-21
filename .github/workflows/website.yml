@@ -39,6 +39,7 @@ jobs:
           python tests/web/preview_test.py
           python tests/web/microinteractions.py --browser chromium
           python tests/web/gallery.py
+          python tests/web/android.py
       - name: Note editing, whiteboards and local privacy
         run: python tests/web/inline_whiteboard.py
       - name: Responsive layout, themes and map editing
