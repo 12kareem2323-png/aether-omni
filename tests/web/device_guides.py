@@ -161,8 +161,37 @@ def small(browser, base):
     )
 
 
+def switch_media(page):
+    # Closing a modal queues a close event for a later frame. Reopen it in
+    # the same turn so the previous event can't erase the new photo or clip.
+    result = page.evaluate("""async () => {
+        const modal = document.querySelector('dialog');
+        const lesson = document.querySelector('.lesson:not([hidden])');
+        const photo = lesson.querySelector('.focus-photo');
+        const play = lesson.querySelector('.watch');
+        const swap = next => new Promise(resolve => {
+          modal.addEventListener('close', () => {
+            requestAnimationFrame(() => resolve(modal.querySelector('.stage > *')?.tagName));
+          }, {once: true});
+          modal.close();
+          next.click();
+        });
+        photo.click();
+        const first = await swap(play);
+        const video = modal.querySelector('video');
+        const second = await swap(photo);
+        return [first, second, video?.paused, video?.hasAttribute('src')];
+    }""")
+    assert result == ["VIDEO", "IMG", True, False], result
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog")).to_be_hidden()
+    expect(page.locator("dialog .stage > *")).to_have_count(0)
+    print("Rapid photo, video and photo changes preserve the latest view", flush=True)
+
+
 def video(browser, base):
     page, errors, _ = page_for(browser, base + "#mac", 1280)
+    switch_media(page)
     for d in LESSONS:
         key = d["id"]
         page.locator(f'.rail nav a[href="#{key}"]').click()

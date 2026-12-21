@@ -39,6 +39,7 @@
   function showMedia(opener, title, element, caption = '') {
     // WebKit pointer clicks can leave focus on the device picker. Tell the
     // native dialog exactly which control should get focus when it closes.
+    clearStage();
     opener.focus({preventScroll:true});
     viewerName.textContent = title;
     original.hidden = element.tagName === 'VIDEO';
@@ -60,16 +61,22 @@
     if (event.clientX < r.left || event.clientX > r.right ||
         event.clientY < r.top || event.clientY > r.bottom) dialog.close();
   });
+  // The dialog's close event runs on a later frame. A fast keyboard change
+  // can already have reopened the same viewer with a different lesson.
   dialog.addEventListener('close', () => {
+    if (!dialog.open) clearStage();
+  });
+
+  function clearStage() {
     const video = stage.querySelector('video');
+    stage.replaceChildren();
     if (video) {
       video.pause();
       if (video.dataset.localTrack) URL.revokeObjectURL(video.dataset.localTrack);
       video.removeAttribute('src');
       video.load();
     }
-    stage.replaceChildren();
-  });
+  }
 
   function play(a) {
     const video = document.createElement('video');
@@ -89,6 +96,7 @@
     showMedia(a, a.dataset.device + ' tutorial', video);
     video.addEventListener('error', () => {
       if (!stage.contains(video)) return;
+      clearStage();
       const info = document.createElement('p');
       const download = document.createElement('a');
       download.href = a.href;
