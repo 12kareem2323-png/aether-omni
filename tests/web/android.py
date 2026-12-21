@@ -19,6 +19,27 @@ FILES = {"Android": 54688494, "Android-Lite": 2956164, "WearOS": 2840001}
 SCREENS = {"phone": (540, 1200), "tablet": (1568, 980), "fold": (884, 1104), "wear": (384, 384)}
 
 
+def check_privacy(browser, url):
+    """The Play listing needs a public, script-free policy on small and large screens."""
+    for width, theme in [(320, "light"), (1280, "dark")]:
+        page = browser.new_page(viewport={"width": width, "height": 800},
+                                java_script_enabled=False, color_scheme=theme)
+        try:
+            result = page.goto(urljoin(url, "android-privacy.html"))
+            assert result and result.ok and "text/html" in result.headers["content-type"]
+            expect(page.get_by_role("heading", level=1, name="Privacy policy")).to_be_visible()
+            expect(page.get_by_text("Camera and watch codes")).to_be_visible()
+            expect(page.get_by_text("How to erase your data")).to_be_visible()
+            expect(page.get_by_role("link", name="12kareem2323@gmail.com")).to_have_attribute(
+                "href", "mailto:12kareem2323@gmail.com")
+            expect(page.locator("script, form, iframe")).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.get_by_role("link", name="Android downloads")).to_have_attribute(
+                "href", "./#android-downloads")
+        finally:
+            page.close()
+
+
 def check_press_during_reveal(browser, url):
     """Focus may finish an entrance while the pointer is still down."""
     ctx = browser.new_context(viewport={"width": 320, "height": 780}, reduced_motion="no-preference")
@@ -80,6 +101,8 @@ def check(browser, url, width, js, output):
             expect(files.nth(index)).to_contain_text(f"{size / 1e6:.1f} MB")
             for document in [ROOT / "README.md", ROOT / "docs" / "Android.md"]:
                 assert target in document.read_text(), (target, document)
+        expect(section.get_by_role("link", name="Privacy policy")).to_have_attribute(
+            "href", "android-privacy.html")
         expect(section.get_by_text("SHA-256 checksums")).to_have_attribute("href", BASE + "SHA256SUMS.txt")
         expect(section.get_by_text("Installation guide")).to_have_attribute(
             "href", REPO + "/blob/android-v0.12.0/docs/Android.md")
@@ -185,6 +208,7 @@ def main():
             browser = pw.webkit.launch() if options.browser == "webkit" else pw.chromium.launch(
                 executable_path=environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
             try:
+                check_privacy(browser, url)
                 check_press_during_reveal(browser, url)
                 for width in (1360, 960, 820, 390, 320):
                     check(browser, url, width, True, options.output)

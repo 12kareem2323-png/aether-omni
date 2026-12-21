@@ -65,6 +65,8 @@ Enter the temporary code only at the local prompt. Skip `adb pair` if your watch
 
 ## Where your notes live
 
+[Privacy policy for Android and Wear OS](https://12kareem2323-png.github.io/aether-omni/android-privacy.html)
+
 Notes are UTF-8 Markdown files inside private app storage. The app keeps a separate local copy of imports. Each APK ships without the Android Internet permission. Scanning requests optional camera access. The system keyboard, voice service or file provider you choose may have their own network and privacy settings.
 
 Use **Export note and drawings** to keep the linked assets, or **Export text only (.md)** for a single text file. **Export active notes** and **Export this folder** write ZIPs. Check your export before removing anything. Aether reads up to 64 Markdown pages, 320 entries and 24 MiB of uncompressed data per import. Individual limits are 512 KiB of text, 4 MiB per editable board and 8 MiB per other asset. For larger collections, export smaller class folders. Only supported linked assets travel with the notes. Keep the original archive for other files.

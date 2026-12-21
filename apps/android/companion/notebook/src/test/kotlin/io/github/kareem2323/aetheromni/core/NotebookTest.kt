@@ -8,6 +8,21 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.*
 
 class NotebookTest {
+    @Test fun darkBoardContrastDoesNotChangeExportedInkOrHighlighterAlpha() {
+        val color = 0xff243347.toInt()
+        val label = Mark("text", listOf(Point(30f, 50f)), color, text = "Support")
+        val original = Board(paper = "Dark board", marks = listOf(label))
+        val imported = Board.decode(original.encode())
+        for (paper in listOf("Dark board", "Blueprint")) {
+            val board = imported.copy(paper = paper)
+            assertEquals(0xffeff4ff.toInt(), board.displayInk(board.marks.single().argb))
+            assertEquals(0x619bcfff, board.displayInk(0x61345df0))
+            assertEquals(0x61aa12af, board.displayInk(0x61aa12af))
+            assertEquals(color, Board.decode(board.encode()).marks.single().argb)
+        }
+        assertEquals(color, imported.copy(paper = "Plain").displayInk(color))
+    }
+
     @Test fun untouchedYamlAndCrLfRoundTrip() {
         val raw = "\uFEFF---\r\ntitle: test # untouched\r\n---\r\n# Café  \r\n\r\nأهلاً\r\n"
         val note = Note(raw = raw)

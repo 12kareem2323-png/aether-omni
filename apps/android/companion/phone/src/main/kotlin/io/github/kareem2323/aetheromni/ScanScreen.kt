@@ -100,7 +100,8 @@ fun ScanScreen(model: NotebookModel) {
                 }
                 Pill("Cancel", null, modifier = Modifier.fillMaxWidth()) { model.back() }
             } else {
-                Hint("Open a saved note or task in Aether on your watch. Tap Show QR, then point your camera at the code. Anyone who scans it can read the text.")
+                Hint("On your watch, open a note or task and tap Show QR. Anyone who scans it can read the text.")
+                Hint("Aether uses the camera only to read the code on this device. It doesn’t save images. You can choose a screenshot instead.")
                 if (camera) {
                     CameraPane(model::onCode) {
                         camera = false

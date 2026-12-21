@@ -131,7 +131,7 @@ fun BoardEditor(model: NotebookModel, n: Note) {
                         })
                     }
                     HorizontalDivider()
-                    for (type in listOf("Plain","Dot grid","Square grid","Lined")) {
+                    for (type in listOf("Plain","Dot grid","Square grid","Lined","Dark board","Blueprint")) {
                         DropdownMenuItem(text = { Text(type) }, onClick = {
                             paper = false
                             if (history != null && board != null) {
@@ -170,7 +170,7 @@ fun BoardEditor(model: NotebookModel, n: Note) {
                 for (color in palette) {
                     Box(Modifier.size(40.dp).padding(5.dp)
                         .border(if (color == tool.color) 2.dp else 1.dp, if (color == tool.color) p.accent else p.dim, CircleShape)
-                        .padding(3.dp).background(Color(color), CircleShape).semantics {
+                        .padding(3.dp).background(Color(board.displayInk(color)), CircleShape).semantics {
                             contentDescription = listOf("Ink", "Blue", "Teal", "Red", "Purple", "Yellow", "White")[palette.indexOf(color)]
                             selected = color == tool.color
                         }.clickable(role = Role.Button) { tool = tool.copy(color = color, kind = if (tool.kind == "erase") "stroke" else tool.kind) })

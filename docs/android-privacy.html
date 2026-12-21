@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How Aether Omni for Android and Wear OS handles notes, watch transfers, camera access, optional local suggestions and deletion.">
+  <meta name="color-scheme" content="dark light">
+  <title>Privacy policy for Android and Wear OS · Aether Omni</title>
+  <link rel="icon" href="assets/icon.png">
+  <style>
+    @font-face{font-family:DM;src:url(assets/dm-sans.woff2) format('woff2');font-display:swap}
+    :root{--base:#171721;--text:#ededf3;--muted:#c3c3cc;--panel:#222231;--rule:#434352;--link:#b7c6ff}
+    @media (prefers-color-scheme:light){:root{--base:#fff;--text:#191922;--muted:#474753;--panel:#f1f4ff;--rule:#d8d9e1;--link:#273fa7}}
+    *{box-sizing:border-box}body{background:var(--base);color:var(--text);font:1.04rem/1.6 DM,system-ui,sans-serif;margin:auto;padding:24px clamp(20px,5vw,56px) 72px;max-width:840px}
+    header,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    header{border-bottom:1px solid var(--rule);padding-bottom:24px}header a:first-child{display:inline-flex;align-items:center;gap:10px;font-weight:600;color:var(--text);text-decoration:none}
+    a{color:var(--link);text-underline-offset:.2em;overflow-wrap:anywhere}a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+    h1,h2,.intro{font-weight:500;line-height:1.17;text-wrap:balance}h1{font-size:clamp(2.25rem,7vw,4.3rem);margin:12px 0 18px;letter-spacing:-.04em}
+    h2{margin:40px 0 12px;font-size:1.5rem}p{margin:12px 0;color:var(--muted)}.meta,footer{font-size:.91rem;color:var(--muted)}
+    .overline{font-size:.88rem;font-weight:600;letter-spacing:.055em;margin-top:48px}
+    .intro{font-size:1.25rem;line-height:1.48;border-radius:16px;background:var(--panel);color:var(--text);padding:24px;margin:30px 0}
+    strong{font-weight:600;color:var(--text)}code{font-size:.94em}footer{border-top:1px solid var(--rule);margin-top:44px;padding-top:18px}
+    @media print{body{--base:white;--text:black;--muted:#222;--link:black;--panel:white;padding:0}header,footer{display:none}.intro{padding:0}h2{break-after:avoid}}
+  </style>
+</head>
+<body>
+  <header><a href="./"><img src="assets/icon.png" alt="" width="36" height="36">Aether Omni</a><a href="./#android">Android and Wear OS</a></header>
+  <main>
+    <p class="overline">AETHER OMNI · ANDROID AND WEAR OS</p>
+    <h1>Privacy policy</h1>
+    <p class="meta">Effective <time datetime="2026-12-21">21 December 2026</time> · Covers the Android, Android Lite and Wear OS apps.</p>
+    <p class="intro">Your notebook lives on your device. Aether Omni doesn’t need an account and these apps have no internet permission. We don’t receive your notes, track your activity, show ads or sell your data.</p>
+
+    <h2>What stays on your device</h2>
+    <p>Aether stores the content you save, including notes, tasks, drawings, imported files and settings, in the app’s private storage. It uses this data to open, search and link pages, show tasks and restore edits. Each device has its own notebook. Aether excludes the notebook from Android’s automatic backup and transfer rules.</p>
+    <p>The Android edition with Related ideas can compare excerpts from your notes when you ask. Its language model runs on your device. Aether doesn’t upload passages or use them to train a model. Add <code>private: true</code> or <code>ai: off</code> to the YAML header to skip a page in these comparisons. This setting still allows ordinary search, links and exports. Lite and Wear OS omit the comparison model.</p>
+
+    <h2>Camera and watch codes</h2>
+    <p>Camera access is optional. When you select <strong>Scan watch</strong>, Aether reads QR codes from a live camera preview. It processes frames on your device and doesn’t store camera images. You can decline permission or revoke it in Android Settings and use <strong>Choose QR image</strong> to read a picture you select instead.</p>
+    <p>A watch code contains readable text. Anyone who sees it can copy it. Keep the screen private, especially when taking screenshots. The receiving app shows you a preview. It saves the entry and a receipt to recognise repeat transfers only when you add the copy. Later edits and deletions stay on each device.</p>
+
+    <h2>Input and file providers</h2>
+    <p>The watch can ask your chosen speech service to turn speech into text. Aether receives the resulting text and doesn’t record or store audio. Your keyboard or speech service may send input to its provider, depending on your settings. Choose typing if you prefer.</p>
+    <p>You choose which text and files to import and where to save an export. Markdown files and ZIP exports can contain readable notes and drawings. A cloud drive, another app, your keyboard or a browser you open has its own privacy practices. Check the destination before saving a copy. Opening this web page contacts GitHub Pages, which hosts it. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
+
+    <h2>How to erase your data</h2>
+    <p>Deleting a note moves it to <strong>Deleted</strong> for recovery. Those entries remain until you erase the app’s data. To remove the entire local notebook, including drawings, transfer receipts and settings, clear Aether Omni’s storage in system settings or uninstall it on that device. Save anything you want to keep first. We have no server copy to restore.</p>
+    <p>Remove exported files, screenshots and copies on other devices separately. Removing the app doesn’t remove files saved elsewhere.</p>
+
+    <h2>Questions about privacy</h2>
+    <p>Contact the Aether Omni developer at <a href="mailto:12kareem2323@gmail.com">12kareem2323@gmail.com</a>. If you email us, we use your address and message to answer your request. Messages pass through the email providers and can remain in our support correspondence. You can ask us to delete your message using the same address. Please leave out private notes and QR codes.</p>
+  </main>
+  <footer><span>Aether Omni</span><a href="./#android-downloads">Android downloads</a></footer>
+</body>
+</html>

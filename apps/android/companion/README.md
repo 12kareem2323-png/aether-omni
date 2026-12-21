@@ -59,7 +59,25 @@ python3 stage_topics.py
 python3 verify_apk.py phone phone/build/outputs/apk/release/phone-release-unsigned.apk
 ```
 
-For the published binaries, add `--signed` to check the public Aether certificate. The verifier checks the actual merged permissions, min/target versions, ABIs, ZIP integrity, 16 KiB alignment, model bytes and licence files. Use your own signing key for a fork and a separate application ID for an independent distribution.
+Use the verifier at the matching Git tag when checking older published binaries. Add `--signed` to check the public Aether certificate. The verifier checks the actual merged permissions, min/target versions, ABIs, ZIP integrity, 16 KiB alignment, model bytes and licence files. Use your own signing key for a fork and a separate application ID for an independent distribution.
+
+## Google Play release checks
+
+The phone, tablet and foldable build uses the ARM64 model. Wear OS is a standalone second bundle. Both use one package name with different, increasing version codes. Lite stays a GitHub download. An AAB is an upload file. For a direct installation, use the appropriate APK from the release page.
+
+Use [Google's bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3) with JDK 17. The verifier checks the downloaded JAR's SHA-256 before running it. The job checks both bundles without private credentials or a Play Console connection.
+
+```sh
+python3 stage_topics.py
+./gradlew -Ptopics=true :phone:bundleRelease :wear:bundleRelease
+python3 verify_play.py /path/to/bundletool-all-1.18.3.jar \
+  phone/build/outputs/bundle/release/phone-release.aab \
+  wear/build/outputs/bundle/release/wear-release.aab
+```
+
+For the 0.12.1 candidates, pass signed copies to the same command with `--signed` to check the JAR signatures and expected certificate. Verify the Play **app signing certificate** against the GitHub APK before relying on cross-channel updates. The upload certificate alone does not establish which key Play will use to deliver installs. Register any future separate upload certificate in the verifier independently of the APK certificate.
+
+The [public Android privacy policy](https://12kareem2323-png.github.io/aether-omni/android-privacy.html) covers local storage, optional camera scanning, exports, speech providers and deletion. On 0.12.1, find it in **Library menu → Privacy policy** or on the watch in **Settings → Privacy policy**. Revisit the policy and Play declarations when permissions, dependencies or data flows change.
 
 ## Dependencies
 

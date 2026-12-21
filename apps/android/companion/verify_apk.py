@@ -11,6 +11,8 @@ from zipfile import ZipFile, ZIP_STORED
 from stage_topics import ASSETS
 
 APPLICATION = "io.github.kareem2323.aetheromni"
+VERSION = "0.12.1"
+VERSION_CODES = {"phone": 4202, "lite": 4202, "wear": 4203}
 CERTIFICATE = "7eae8171124ed2907564363e8df6df1988624b0d9b57b70711b0bfb69825df59"
 
 
@@ -52,7 +54,7 @@ def verify(variant, path, signed=False):
     info = run("aapt", "dump", "badging", path)
     activity = APPLICATION + (".wear" if watch else "") + ".MainActivity"
     for token in (
-        f"package: name='{APPLICATION}' versionCode='{4201 if watch else 4200}' versionName='0.12.0'",
+        f"package: name='{APPLICATION}' versionCode='{VERSION_CODES[variant]}' versionName='{VERSION}'",
         f"sdkVersion:'{30 if watch else 26}'", "targetSdkVersion:'37'",
         "application: label='Aether Omni'", f"launchable-activity: name='{activity}'",
         "uses-feature: name='android.hardware.type.watch'" if watch else

@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.kareem2323.aetheromni"
         minSdk = 30
         targetSdk = 37
-        versionCode = 4201
-        versionName = "0.12.0"
+        versionCode = 4203
+        versionName = "0.12.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").res.directories.add("../brand")

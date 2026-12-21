@@ -57,6 +57,23 @@ data class Board(
     val path: String = "_assets/Whiteboards/$id.engboard",
     internal val source: JsonObject? = null
 ) {
+    val darkPaper get() = paper == "Dark board" || paper == "Blueprint"
+
+    // Map only Aether's standard pen colours from Android and imported Mac boards.
+    // Keep source RGBA values untouched for undo, export and switching paper.
+    fun displayInk(argb: Int): Int {
+        if (!darkPaper) return argb
+        val rgb = when (argb and 0x00ffffff) {
+            0x243347, 0x1c3050 -> 0xeff4ff
+            0x2963d9, 0x345df0 -> 0x9bcfff
+            0x0f8c7d, 0x07846f -> 0x6de7c9
+            0xd43b42, 0xe04830 -> 0xffb5a8
+            0x7d4cbf, 0x9e41d2 -> 0xdbbdff
+            else -> return argb
+        }
+        return (argb and 0xff000000.toInt()) or rgb
+    }
+
     val link get() = "[Whiteboard](<$path>)"
     val unsupported get() = marks.count {
         it.kind !in setOf("stroke","line","arrow","rectangle","ellipse","triangle","text")

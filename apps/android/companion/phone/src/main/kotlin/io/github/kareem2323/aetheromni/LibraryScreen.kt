@@ -101,6 +101,7 @@ fun LibraryScreen(model: NotebookModel, catalog: Catalog, files: Documents, dual
                         if (!noNotes) Option("Export active notes", Icons.Rounded.FileDownload) { menu = false; files.archive(null) }
                         Option("Receive from watch", Icons.Rounded.Watch) { menu = false; model.scan() }
                         Option("Appearance", Icons.Rounded.Palette) { menu = false; model.tray = Tray.Appearance }
+                        Option("Privacy policy", Icons.Rounded.PrivacyTip) { menu = false; model.tray = Tray.Privacy }
                     }
                 }
             }

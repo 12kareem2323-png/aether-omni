@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.kareem2323.aetheromni"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4200
-        versionName = "0.12.0"
+        versionCode = 4202
+        versionName = "0.12.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").apply {

@@ -19,7 +19,7 @@ class AetherApp : Application() {
 
 enum class Page { Library, Note, Draw, Lab, Scan }
 enum class Filter(val label: String) { Notes("Notes"), Tasks("Tasks"), Drawings("Drawings"), Bin("Deleted") }
-enum class Tray { None, Class, Links, Tasks, Appearance, Unlink, Folders, Move }
+enum class Tray { None, Class, Links, Tasks, Appearance, Unlink, Folders, Move, Privacy }
 
 data class RemovedLink(val note: Note, val after: String, val part: Int, val caret: Int)
 data class Selection(val part: Int = 0, val range: TextRange = TextRange.Zero)

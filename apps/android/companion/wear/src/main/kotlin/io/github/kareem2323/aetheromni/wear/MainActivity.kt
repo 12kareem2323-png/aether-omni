@@ -50,7 +50,7 @@ private val Muted = Color(0xffc3c3cc)
 private val Panel = Color(0xff222232)
 private val Blue = Color(0xffaabaff)
 
-private enum class Screen { Home, Compose, Edit, Entry, History, Bin, Code, Settings }
+private enum class Screen { Home, Compose, Edit, Entry, History, Bin, Code, Settings, Privacy }
 
 class WatchModel(app: Application) : AndroidViewModel(app) {
     val library = (app as WatchApp).library
@@ -146,6 +146,7 @@ private fun Wrist(model: WatchModel = viewModel()) {
                 else -> Screen.Home
             }
             Screen.Bin -> Screen.History
+            Screen.Privacy -> Screen.Settings
             else -> Screen.Home
         }
     }
@@ -195,7 +196,21 @@ private fun Wrist(model: WatchModel = viewModel()) {
                             prefs.edit { putBoolean("motion", motion) }
                         }
                     }
+                    item { Action("Privacy policy", Icons.Rounded.PrivacyTip) { screen = Screen.Privacy } }
                     item { Caption("Notes stay on this watch until you share a copy.") }
+                    item { Action("Done", Icons.Rounded.Check) { back() } }
+                }
+                Screen.Privacy -> WatchList {
+                    item { Caption("Privacy policy") }
+                    item { BodyText("Aether Omni for Wear OS") }
+                    item { Caption("21 December 2026") }
+                    item { BodyText("Notes, tasks and settings stay in private app storage on this watch. Aether has no internet permission, account, ads or analytics.") }
+                    item { BodyText("Your keyboard or voice provider may process input online. Aether receives the text and doesn’t record audio.") }
+                    item { BodyText("Anyone who scans your QR code can read the text. A phone copy is separate.") }
+                    item { BodyText("Deleted entries can be restored. Clear app storage or uninstall to erase all watch entries. Remove phone copies separately.") }
+                    item { Caption("Privacy contact") }
+                    item { BodyText("12kareem2323@gmail.com") }
+                    item { BodyText("We use your email to reply. Leave out personal notes and codes.") }
                     item { Action("Done", Icons.Rounded.Check) { back() } }
                 }
                 Screen.History, Screen.Bin -> {

@@ -74,6 +74,7 @@ fun Dialogs(model: NotebookModel, state: Catalog) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle(when (model.tray) {
                         Tray.Appearance -> "Appearance"
+                        Tray.Privacy -> "Privacy policy"
                         Tray.Tasks -> "Page tasks"
                         Tray.Links -> if (model.placingLink) "Link a note" else "Connections"
                         else -> "Aether"
@@ -82,6 +83,7 @@ fun Dialogs(model: NotebookModel, state: Catalog) {
                 }
                 when (model.tray) {
                     Tray.Appearance -> Appearance(model)
+                    Tray.Privacy -> PrivacyPolicy()
                     Tray.Tasks -> if (note != null) Tasks(model,note)
                     Tray.Links -> if (note != null) Links(model,note,state.notes)
                     else -> Unit

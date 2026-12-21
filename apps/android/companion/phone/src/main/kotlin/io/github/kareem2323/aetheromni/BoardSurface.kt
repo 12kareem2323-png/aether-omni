@@ -16,21 +16,22 @@ import io.github.kareem2323.aetheromni.core.*
 import kotlin.math.*
 
 private fun Point.pos() = Offset(x, y)
-private fun DrawScope.ink(mark: Mark) {
+private fun DrawScope.ink(board: Board, mark: Mark) {
     if (mark.points.isEmpty()) return
     val a = mark.points.first().pos()
     val b = mark.points.last().pos()
     val mid = (a + b) / 2f
     val top = Offset(min(a.x,b.x), min(a.y,b.y))
     val extent = Size(abs(b.x-a.x), abs(b.y-a.y))
-    val color = Color(mark.argb)
+    val argb = board.displayInk(mark.argb)
+    val color = Color(argb)
     val w = mark.width
     val edge = Stroke(width = w, cap = StrokeCap.Round, join = StrokeJoin.Round)
     when (mark.kind) {
         "text" -> {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = mark.size
-                this.color = mark.argb
+                this.color = argb
                 isFakeBoldText = true
             }
             mark.text.lines().forEachIndexed { i, line ->
@@ -74,7 +75,7 @@ private fun DrawScope.ink(mark: Mark) {
 }
 
 private fun DrawScope.paper(board: Board, scale: Float) {
-    val dark = board.paper == "Dark board" || board.paper == "Blueprint"
+    val dark = board.darkPaper
     val background = when (board.paper) {
         "Dark board" -> Color(0xff1a2032)
         "Blueprint" -> Color(0xff204585)
@@ -198,14 +199,14 @@ fun BoardSurface(board: Board, modifier: Modifier = Modifier, input: Tool? = nul
             val view = viewport(size, board, zoom, pan)
             onPaper(view) {
                 paper(board, view.scale)
-                board.marks.forEach { ink(it) }
+                board.marks.forEach { ink(board, it) }
             }
         }
         if (input != null) Canvas(Modifier.matchParentSize()) {
             val active = draft
             if (active != null) onPaper(viewport(size, board, zoom, pan)) {
                 if (active.kind == "erase") drawCircle(Color(0x997b87aa), 20f, active.points.last().pos())
-                else ink(active)
+                else ink(board, active)
             }
         }
     }

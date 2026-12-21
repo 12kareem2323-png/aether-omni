@@ -109,6 +109,24 @@ class NotebookUiTest {
         assertEquals(before + 1, db.state.value.notes.size)
     }
 
+    @Test fun darkPaperIsRetainedWithTheOriginalStroke() {
+        val title = "Night diagram " + newId().take(6)
+        create(title)
+        control("Whiteboard").performClick()
+        control("Choose paper").performClick()
+        label("Dark board").performScrollTo().performClick()
+        control("Sketch · $title").performTouchInput {
+            swipe(Offset(width * .25f, centerY), Offset(width * .75f, centerY), 200L)
+        }
+        control("Back to note").performClick()
+        val page = saved(title)
+        val board = page.drawing(page.embeds.single().path)
+        assertEquals("Dark board", board.paper)
+        val stroke = board.marks.single()
+        assertEquals(0xff1c3050.toInt(), stroke.argb)
+        assertEquals(0xffeff4ff.toInt(), board.displayInk(stroke.argb))
+    }
+
     @Test fun penOnlyModeKeepsFingerTouchesOffPaper() {
         val title = "Drawing " + newId().take(6)
         create(title)
@@ -167,6 +185,19 @@ class NotebookUiTest {
         label("Undo").performClick()
         assertEquals(1, saved(title).embeds.size)
         control("Note body").assertTextContains(words)
+    }
+
+    @Test fun privacyPolicyOpensAndClosesOfflineWithoutChangingTheNotebook() {
+        ui.waitUntil(12_000) { library.state.value.ready }
+        val previous = library.state.value.notes.map { it.id }
+        control("Library menu").performClick()
+        label("Privacy policy").performScrollTo().performClick()
+        label("Your notebook").assertIsDisplayed()
+        label("Deleting your data").performScrollTo().assertIsDisplayed()
+        label("Open policy in browser").performScrollTo().assertIsDisplayed()
+        control("Close").performClick()
+        control("Library menu").assertIsDisplayed()
+        assertEquals(previous, library.state.value.notes.map { it.id })
     }
 
     @Test fun themeAndReducedMotionKeepManualBeamControls() {
