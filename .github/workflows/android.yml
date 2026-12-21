@@ -49,3 +49,12 @@ jobs:
           python3 stage_topics.py
           ./gradlew --no-daemon -Ptopics=true :phone:assembleRelease :phone:lintRelease :phone:assembleDebugAndroidTest
           python3 verify_apk.py phone phone/build/outputs/apk/release/phone-release-unsigned.apk
+      - name: Check the Android and Wear OS Play bundles without signing credentials
+        run: |
+          ./gradlew --no-daemon -Ptopics=true :phone:bundleRelease :wear:bundleRelease
+          curl --fail --location --silent --show-error --retry 3 \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar \
+            -o "$RUNNER_TEMP/bundletool.jar"
+          python3 verify_play.py "$RUNNER_TEMP/bundletool.jar" \
+            phone/build/outputs/bundle/release/phone-release.aab \
+            wear/build/outputs/bundle/release/wear-release.aab
