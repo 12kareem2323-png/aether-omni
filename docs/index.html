@@ -96,7 +96,7 @@
   <link rel="stylesheet" href="aurora.css?v=41">
   <link rel="stylesheet" href="vault-map.css?v=12">
   <link rel="stylesheet" href="studio.css?v=41">
-  <link rel="stylesheet" href="android.css?v=3">
+  <link rel="stylesheet" href="android.css?v=4">
   <title>Aether Omni — A notebook for connected ideas</title>
   <script src="motion-preference.js?v=41" defer></script>
   <script src="ink-pointer.js" defer></script>
@@ -156,7 +156,7 @@
         <a href="#map">Mind map</a>
         <a href="#themes">Themes</a>
         <a href="#beam" class="visit-beam" hidden>Beam lab</a>
-        <a href="#tutorial">Tutorial</a>
+        <a href="guides.html">Guides</a>
         <a href="#feedback">Feedback</a>
       </nav>
       <div class="nav-tools">
@@ -224,7 +224,7 @@
       <div class="frame hero-grid">
         <div class="demo-intro">
           <div><p class="eyebrow">Live notebook</p><h2>Make this page yours.</h2></div>
-          <p>Type <kbd>/whiteboard</kbd> on a blank line to draw. Start a new note to keep your work in this browser.</p>
+          <p>Type <kbd>/whiteboard</kbd> on a blank line to draw. <a class="droid-jump" href="guides.html#browser">Try the browser tutorial ↗</a></p>
         </div>
         <section class="notebook" id="notebook" data-paper="ink" aria-label="Interactive notebook">
           <div class="paper-stack">
@@ -504,6 +504,7 @@ Total time (min): 10 plus 5</textarea>
             <h3 id="mac-shot-title">Write around a drawing.</h3>
             <p>Type <kbd>/whiteboard</kbd> on a new line. Draw the forces, then write your calculation just below the beam.</p>
             <a href="#download">Get the Mac app <span aria-hidden="true">↓</span></a>
+            <a href="guides.html#mac">Mac tutorial <span aria-hidden="true">↗</span></a>
             <a href="https://github.com/12kareem2323-png/aether-omni/releases/download/v0.12.0/Aether-Beam-Lab.zip">Try three linked notes <span aria-hidden="true">↗</span></a>
           </div>
           <div class="device-art">
@@ -520,7 +521,7 @@ Total time (min): 10 plus 5</textarea>
             <p class="eyebrow">iPadOS · Simulator</p>
             <h3 id="pad-shot-title">Keep the working in sight.</h3>
             <p>Leave the notebook open beside a calculation. Tap the sketch to edit it or open the task list to mark what you’ve checked.</p>
-            <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.12.0/docs/Mobile.md#make-a-beam-note">Try it in Xcode <span aria-hidden="true">↗</span></a>
+            <a href="guides.html#ipad">Open the iPad guide <span aria-hidden="true">↗</span></a>
           </div>
           <div class="device-art">
             <a href="assets/screens/pad.webp" target="_blank" rel="noopener">
@@ -534,7 +535,7 @@ Total time (min): 10 plus 5</textarea>
             <h3 id="phone-shot-title">Test a prediction.</h3>
             <p>Slide the load towards one support. See how the two readings change, then keep the diagram and your working in a note.</p>
             <a href="#beam" class="visit-beam" hidden>Try Beam Lab here <span aria-hidden="true">↑</span></a>
-            <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.12.0/docs/Mobile.md">Open the iPhone guide <span aria-hidden="true">↗</span></a>
+            <a href="guides.html#iphone">Open the iPhone guide <span aria-hidden="true">↗</span></a>
           </div>
           <div class="device-art">
             <a href="assets/screens/lab.webp" target="_blank" rel="noopener">
@@ -550,7 +551,7 @@ Total time (min): 10 plus 5</textarea>
             <p class="eyebrow">watchOS · Simulator</p>
             <h3 id="watch-shot-title">Catch the next task.</h3>
             <p>Save a thought or a task on your wrist. The waiting count shows what’s still on the Watch until your iPhone confirms receipt.</p>
-            <a href="https://github.com/12kareem2323-png/aether-omni/blob/v0.12.0/docs/Mobile.md#capture-a-thought-from-your-wrist">See how capture works <span aria-hidden="true">↗</span></a>
+            <a href="guides.html#apple-watch">Open the Apple Watch guide <span aria-hidden="true">↗</span></a>
           </div>
           <div class="device-art">
             <a href="assets/screens/watch-note.webp" target="_blank" rel="noopener">
@@ -624,6 +625,13 @@ Total time (min): 10 plus 5</textarea>
               <figcaption>Save a task on your watch. Scan its QR code when you want a copy on Android.</figcaption>
             </figure>
           </fieldset>
+          <nav class="tutorial-picks" aria-label="Android tutorials">
+            <span>Tutorials</span>
+            <a href="guides.html#android-phone">Phone</a>
+            <a href="guides.html#android-tablet">Tablet</a>
+            <a href="guides.html#galaxy-fold">Z Fold</a>
+            <a href="guides.html#wear-os">Galaxy Watch</a>
+          </nav>
         </div>
         <div class="droid-get" id="android-downloads" tabindex="-1" aria-labelledby="droid-choose" role="group">
           <div class="droid-actions">
@@ -668,7 +676,7 @@ Total time (min): 10 plus 5</textarea>
     <section class="section frame tutorial" id="tutorial" aria-labelledby="tutorial-title">
       <div class="section-intro">
         <div><p class="eyebrow">Mac walkthrough · 1 minute</p><h2 id="tutorial-title">From one note to <em>a map.</em></h2></div>
-        <p>Follow a physics lesson in the Mac app. Watch from the start or pick a step to see it in action.</p>
+        <p>Follow a physics lesson on Mac, or <a class="droid-jump" href="guides.html">pick your device</a> for a short video and illustrated steps.</p>
       </div>
       <div class="film-grid">
         <div class="film-screen">
@@ -1067,7 +1075,7 @@ Total time (min): 10 plus 5</textarea>
         <a href="https://github.com/12kareem2323-png/aether-omni">GitHub <span aria-hidden="true">↗</span></a>
         <a href="#android">Android <span aria-hidden="true">↑</span></a>
         <a href="#screens">App screenshots <span aria-hidden="true">↑</span></a>
-        <a href="#tutorial">Watch the tutorial <span aria-hidden="true">↗</span></a>
+        <a href="guides.html">Device tutorials <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/releases">Releases <span aria-hidden="true">↗</span></a>
         <a href="https://github.com/12kareem2323-png/aether-omni/issues">Report an issue <span aria-hidden="true">↗</span></a>
       </nav>

@@ -9,6 +9,8 @@
   <img src="assets/screens/pens.webp" width="23%" alt="Six pen presets on iPhone">
 </p>
 
+**Follow a tutorial** · [iPhone](https://12kareem2323-png.github.io/aether-omni/guides.html#iphone) · [iPad](https://12kareem2323-png.github.io/aether-omni/guides.html#ipad) · [Apple Watch](https://12kareem2323-png.github.io/aether-omni/guides.html#apple-watch) · [All devices](Device-guides.md)
+
 ### Run the companion
 
 Keep the whole checkout together. For on-device topic matching, run `python3 scripts/stage_mobile_model.py` from the repository root before the first build. You can also try writing, drawing and search without that download.

@@ -4,6 +4,8 @@ Download the ZIP for your processor from [GitHub Releases](https://github.com/12
 
 The preview is ad hoc signed. Apple has not notarised it. Gatekeeper may block a downloaded copy. A matching checksum verifies that the bytes match the release. It does not establish an Apple-verified developer identity. If your Mac requires notarised software, use a local source build instead of disabling security protections.
 
+[Follow the Mac tutorial](https://12kareem2323-png.github.io/aether-omni/guides.html#mac) · [See all nine guides](Device-guides.md)
+
 ## Open your first notebook
 
 1. Unzip the Mac app for your processor. Start Aether and try the starter notebook. You can use **Help → Beam Lab** with a notebook open.

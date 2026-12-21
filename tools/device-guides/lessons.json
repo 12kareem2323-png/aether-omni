@@ -1,0 +1,519 @@
+[
+  {
+    "id": "mac",
+    "name": "Mac",
+    "group": "Apple",
+    "icon": "desktop",
+    "req": "macOS 15+",
+    "kind": "Mac preview",
+    "from": "Mac walkthrough",
+    "title": "Take a class note",
+    "intro": "Start from a class template, draw a force diagram and see where the page sits in your notebook.",
+    "setup": "Check **About This Mac** for your processor. Download the matching ZIP and open a folder with **Open Vault**. The preview is ad hoc signed and unnotarised. If macOS blocks it, see the build instructions.",
+    "links": [
+      [
+        "Mac downloads",
+        "mac"
+      ],
+      [
+        "Check the ZIP",
+        "macVerify"
+      ],
+      [
+        "Mac handbook",
+        "macManual"
+      ]
+    ],
+    "hero": "screens/mac",
+    "heroAlt": "Mac notebook with a force diagram, notes sidebar and Insert panel.",
+    "tip": "Press ⌘N for a blank page or ⇧⌘N for Quick Class. Your vault is an ordinary folder of Markdown files.",
+    "steps": [
+      {
+        "title": "Name the class",
+        "body": "In **All Notes**, type *Balanced forces* in **Quick Class**. Click the arrow or press Return.",
+        "photo": "mac-class",
+        "alt": "Quick Class filled in with Balanced forces."
+      },
+      {
+        "title": "Write one idea",
+        "body": "Under **Key ideas**, write “When forces balance, acceleration is zero.” Leave a blank line below it.",
+        "photo": "mac-idea",
+        "alt": "Balanced forces note with its first sentence under Key ideas."
+      },
+      {
+        "title": "Insert a whiteboard",
+        "body": "On its own line, type `/whiteboard` and press Return. A drawing area opens inside the note.",
+        "photo": "mac-board",
+        "alt": "Whiteboard highlighted in the slash menu."
+      },
+      {
+        "title": "Draw opposing forces",
+        "body": "Open the board’s diagram grid and choose **Forces**. Select **Draw** and mark each opposing pair.",
+        "photo": "mac-forces",
+        "alt": "A force diagram with arrows for support, weight, push and drag."
+      },
+      {
+        "title": "Keep writing",
+        "body": "Click beneath the board. For a moving trolley, add “The trolley keeps moving at constant velocity.”",
+        "photo": "mac-text",
+        "alt": "A typed conclusion below the force diagram."
+      },
+      {
+        "title": "See nearby notes",
+        "body": "Open **Vault Map** and choose **1 hop** for directly linked pages. A new vault can have just one page.",
+        "photo": "mac-map",
+        "alt": "Vault Map showing the neighbourhood around Balanced forces."
+      }
+    ]
+  },
+  {
+    "id": "iphone",
+    "name": "iPhone",
+    "group": "Apple",
+    "icon": "phone",
+    "req": "iOS 18+",
+    "kind": "Xcode source",
+    "from": "iPhone Simulator",
+    "title": "Draw between paragraphs",
+    "intro": "Keep your sketch, explanation and editable pen strokes together on one page.",
+    "setup": "Open the full Xcode project on a Mac. Choose the **Aether** scheme, select an iPhone Simulator and press Run. Writing and drawing work without the optional topic model.",
+    "links": [
+      [
+        "Run in Xcode",
+        "apple"
+      ],
+      [
+        "Get the source",
+        "appleSrc"
+      ],
+      [
+        "Sketch help",
+        "appleSketch"
+      ]
+    ],
+    "hero": "iphone-insert",
+    "tip": "If the command stays as text, turn on **Slash commands** in **Library options → Watch, Siri & settings** and use a fresh line.",
+    "steps": [
+      {
+        "title": "Start a note",
+        "body": "Tap **New note** in the library. Write *Resultant force* on the first line, then move to a blank line.",
+        "photo": "screens/quick-class",
+        "alt": "The iPhone library with New note and Quick Class."
+      },
+      {
+        "title": "Call up the board",
+        "body": "Type `/whiteboard` on its own line and press Return. You can also tap **Whiteboard** in the shortcut row.",
+        "photo": "iphone-type",
+        "alt": "A slash brings up drawing shortcuts above the iPhone keyboard."
+      },
+      {
+        "title": "Sketch the load",
+        "body": "Draw a horizontal line. Add a downward arrow above its centre. Tap **Insert** when the sketch is ready.",
+        "photo": "iphone-sketch",
+        "alt": "The sketch editor showing a downward arrow and a beam."
+      },
+      {
+        "title": "Write below the ink",
+        "body": "Type “The force acts at the centre.” Tap **Done**. Tap the drawing again if you want to edit it.",
+        "photo": "iphone-insert",
+        "alt": "Resultant force with an inline drawing above the typed explanation."
+      },
+      {
+        "title": "Keep an editable copy",
+        "body": "Tap the share icon and choose **Share with drawings**. Keep the full package if you want to edit the strokes again.",
+        "photo": "iphone-share",
+        "alt": "The Share note panel with Share with drawings and a text-only option."
+      }
+    ]
+  },
+  {
+    "id": "ipad",
+    "name": "iPad",
+    "group": "Apple",
+    "icon": "tablet",
+    "req": "iPadOS 18+",
+    "kind": "Xcode source",
+    "from": "iPad Simulator",
+    "title": "Save a worked example",
+    "intro": "Use the wider layout to work through a beam calculation and find it again without closing the page.",
+    "setup": "Open the full Xcode project on a Mac. Choose **Aether**, select an iPad Simulator and press Run. Give the window enough room to show the library beside the page.",
+    "links": [
+      [
+        "Run in Xcode",
+        "apple"
+      ],
+      [
+        "Get the source",
+        "appleSrc"
+      ],
+      [
+        "Beam Lab help",
+        "appleLab"
+      ]
+    ],
+    "hero": "screens/pad",
+    "tip": "The example ignores the beam’s own weight. The support forces must add up to 120 N. At the centre, each support carries 60 N.",
+    "steps": [
+      {
+        "title": "Open Beam lab",
+        "body": "From the library, tap **Beam lab**. The 2 m beam carries one 120 N point load.",
+        "photo": "ipad-library",
+        "alt": "The iPad library and workspace side by side with Beam lab in the sidebar."
+      },
+      {
+        "title": "Move the load",
+        "body": "Drag to 0.2 m from the left support. The left support carries 108 N and the right carries 12 N.",
+        "photo": "ipad-lab",
+        "alt": "Beam lab open at 0.2 m on iPad."
+      },
+      {
+        "title": "Keep the other case",
+        "body": "Move to 1.8 m. Tap **Keep in a new note**. The saved diagram now shows the load near the right end.",
+        "photo": "screens/pad",
+        "alt": "The saved 1.8 m case with 12 N on the left and 108 N on the right."
+      },
+      {
+        "title": "Find the drawing",
+        "body": "Open the library filter and choose **Drawings**. The calculation stays open. Tap **Edit drawing** to annotate it.",
+        "photo": "ipad-filter",
+        "alt": "The Drawings filter active beside the original calculation and Edit drawing control."
+      }
+    ]
+  },
+  {
+    "id": "apple-watch",
+    "name": "Apple Watch",
+    "group": "Apple",
+    "icon": "wrist",
+    "req": "watchOS 11+",
+    "kind": "Xcode source",
+    "from": "Apple Watch Simulator",
+    "title": "Capture a thought",
+    "intro": "Save a note or task on your wrist, then check whether the paired iPhone has received it.",
+    "setup": "Choose **AetherWatch** in the Xcode project and run a Watch Simulator. For delivery to a phone, use the iPhone companion on a paired device. These screenshots show local saves.",
+    "links": [
+      [
+        "Run in Xcode",
+        "apple"
+      ],
+      [
+        "Pairing and review",
+        "appleWatch"
+      ],
+      [
+        "Get the source",
+        "appleSrc"
+      ]
+    ],
+    "hero": "screens/watch-task",
+    "tip": "A waiting count means delivery is still pending. Open both apps. On iPhone, go to **Library options → Watch, Siri & settings → Sync now**. Check the entry there before relying on it.",
+    "steps": [
+      {
+        "title": "Capture an idea",
+        "body": "In Aether on your watch, tap **Take a note**. Select **Speak or type** and enter an idea. Use dictation if available.",
+        "photo": "watch-entry",
+        "alt": "The Watch note editor with an empty Speak or type field and disabled Save button."
+      },
+      {
+        "title": "Check the save",
+        "body": "Review the text and tap **Save**. Look for **Note saved** on the watch. A waiting count means the phone has yet to confirm.",
+        "photo": "screens/watch-note",
+        "alt": "Note saved with one entry waiting for delivery."
+      },
+      {
+        "title": "Try a task",
+        "body": "Choose **Add task** for an action such as “Check the supports”. Enter the text, review it and tap **Save**.",
+        "photo": "watch-check",
+        "alt": "Apple Watch task entry showing where to type or dictate."
+      },
+      {
+        "title": "Check the queue",
+        "body": "Look for **Task saved**. Open Aether on the paired iPhone and confirm that the task has arrived.",
+        "photo": "screens/watch-task",
+        "alt": "Task saved with two entries still waiting in the local queue."
+      }
+    ]
+  },
+  {
+    "id": "android-phone",
+    "name": "Android phone",
+    "group": "Android",
+    "icon": "phone",
+    "req": "Android 8+",
+    "kind": "Android or Lite APK",
+    "from": "Android phone emulator",
+    "title": "Test a prediction",
+    "intro": "Move a load along a beam, compare the reactions and save your working as a note.",
+    "setup": "Install one signed APK. Choose **Android** on 64-bit ARM for offline topic matching or **Lite** for a smaller download and wider CPU support. Both include Beam Lab.",
+    "links": [
+      [
+        "Android downloads",
+        "android"
+      ],
+      [
+        "Install the APK",
+        "install"
+      ],
+      [
+        "Compare editions",
+        "editions"
+      ]
+    ],
+    "hero": "screens/android-phone",
+    "tip": "Tap the pencil to return to the source. Before removing the app, use **Export note and drawings** to save the page and its linked assets.",
+    "steps": [
+      {
+        "title": "Open the experiment",
+        "body": "Tap **Beam Lab** below **Quick Class**. Which support will carry more if you move the load to the left?",
+        "photo": "android-start",
+        "alt": "The Android library with Beam Lab and Sketch below Quick Class."
+      },
+      {
+        "title": "Start at the centre",
+        "body": "Tap **Centre**. A 120 N point load sits halfway along a 2 m beam. Each support carries 60 N. Ignore the beam’s own weight.",
+        "photo": "android-centre",
+        "alt": "Beam Lab showing equal 60 N reactions at 1.0 m."
+      },
+      {
+        "title": "Try half a metre",
+        "body": "Drag the slider to 0.5 m. Check the 90 N left reaction and 30 N right reaction. Tap **Keep in a new note**.",
+        "photo": "screens/android-phone",
+        "alt": "The slider at 0.5 m, two unequal reaction bars and Keep in a new note."
+      },
+      {
+        "title": "Check the working",
+        "body": "Open the saved page. The load produces a moment of 120 N × 0.5 m = 60 N·m about the left support.",
+        "photo": "android-keep",
+        "alt": "The editable Android page with the load diagram and calculation."
+      },
+      {
+        "title": "Read and review",
+        "body": "Tap the book icon. Read the formatted calculation, then use the checkboxes to track which questions you’ve answered.",
+        "photo": "android-read",
+        "alt": "The saved calculation in reading mode with two review checkboxes."
+      }
+    ]
+  },
+  {
+    "id": "android-tablet",
+    "name": "Android tablet",
+    "group": "Android",
+    "icon": "landscape",
+    "req": "Android 8+",
+    "kind": "Android or Lite APK",
+    "from": "Android tablet emulator",
+    "title": "Work through a notebook",
+    "intro": "Import three linked pages and finish a checklist while keeping the library in view.",
+    "setup": "Install the Android or Lite APK. Download the **Beam Lab ZIP** and leave it zipped. Use a wide window or turn the tablet sideways for the two-pane layout.",
+    "links": [
+      [
+        "Get Beam Lab ZIP",
+        "beamZip"
+      ],
+      [
+        "Android downloads",
+        "android"
+      ],
+      [
+        "Installation",
+        "install"
+      ]
+    ],
+    "hero": "screens/android-tablet",
+    "tip": "In a narrow split-screen window, one pane may replace the other. Widen the window to bring the list back. Use **Export active notes** to keep a ZIP of your work.",
+    "steps": [
+      {
+        "title": "Import the sample",
+        "body": "In the library menu, choose **Import Markdown or ZIP** and pick the Beam Lab ZIP. Look for three imported notes.",
+        "photo": "tablet-load",
+        "alt": "A tablet showing the three-note import and the open Balancing a beam page."
+      },
+      {
+        "title": "Read beside the list",
+        "body": "Open **Balancing a beam** in the sidebar. Tap the book icon to read. The diagram stays beside the other two notes.",
+        "photo": "screens/android-tablet",
+        "alt": "The tablet library next to a worked diagram with a central point load."
+      },
+      {
+        "title": "Try the questions",
+        "body": "Scroll to **Next actions**. Find the two support arrows. At the centre, each support carries 60 N upwards.",
+        "photo": "tablet-tasks",
+        "alt": "The questions and two unticked actions beneath the tablet diagram."
+      },
+      {
+        "title": "Tick both actions",
+        "body": "Check the moments about the left support. Tick each item as you finish. Look for **2/2 tasks** on the page in the sidebar.",
+        "photo": "tablet-finish",
+        "alt": "Two completed actions and a 2/2 tasks count in the library."
+      }
+    ]
+  },
+  {
+    "id": "galaxy-fold",
+    "name": "Galaxy Z Fold",
+    "group": "Android",
+    "icon": "fold",
+    "req": "Android 8+",
+    "kind": "Android or Lite APK",
+    "from": "Foldable emulator",
+    "title": "Keep working across the fold",
+    "intro": "Move one note from a narrow cover screen to a two-pane layout and a tabletop checklist.",
+    "setup": "Use the same APK as an Android phone. In **Beam Lab**, tap **Centre**, then **Keep in a new note**. The pictures show this workflow on a book-style Android emulator.",
+    "links": [
+      [
+        "Android downloads",
+        "android"
+      ],
+      [
+        "Install the APK",
+        "install"
+      ],
+      [
+        "Device tests",
+        "androidTests"
+      ]
+    ],
+    "hero": "screens/android-fold",
+    "tip": "Tabletop controls need a horizontal hinge reported by Android and enough room on both halves. If they stay hidden, use the editor toolbar. Physical Galaxy hardware may behave differently.",
+    "steps": [
+      {
+        "title": "Start on the cover",
+        "body": "Open **Beam at 1.0 m** in a narrow window. Check the title and the position of the load before opening the phone.",
+        "photo": "screens/android-cover",
+        "alt": "The Beam at 1.0 m page on the narrow cover screen."
+      },
+      {
+        "title": "Unfold to read",
+        "body": "Open the main display. With enough width, the library sits beside the same note. Leave the page selected.",
+        "photo": "screens/android-fold",
+        "alt": "The same note beside its library in the open foldable layout."
+      },
+      {
+        "title": "Use the lower panel",
+        "body": "Half-fold with the hinge horizontal. In edit mode, start a line. Tap **Checklist** below and type “Verify the force balance”.",
+        "photo": "fold-write",
+        "alt": "An unchecked item in the upper editor and the Insert at cursor panel below the hinge."
+      },
+      {
+        "title": "Mark it complete",
+        "body": "Tap the book icon and tick the item. Check the progress count above the sketch. Open the phone fully to keep writing.",
+        "photo": "screens/android-tabletop",
+        "alt": "A completed checklist item above the horizontal hinge with the tools below."
+      }
+    ]
+  },
+  {
+    "id": "wear-os",
+    "name": "Galaxy Watch",
+    "group": "Android",
+    "icon": "round",
+    "req": "Wear OS 3+",
+    "kind": "Wear OS APK",
+    "from": "Wear OS and Android emulators",
+    "title": "Copy a task to Android",
+    "intro": "Use a Samsung Galaxy Watch running Wear OS, or another Wear OS watch, to send a short task to your phone.",
+    "setup": "Install the separate **Wear OS APK** with Android SDK Platform Tools on a computer. Install Android or Lite on your phone. Older Tizen watches cannot run this APK.",
+    "links": [
+      [
+        "Watch installation",
+        "watchInstall"
+      ],
+      [
+        "Wear OS download",
+        "wearApk"
+      ],
+      [
+        "Phone downloads",
+        "android"
+      ]
+    ],
+    "hero": "wear-send",
+    "tip": "The QR contains readable text. Keep it private. For a multi-part code, tap the watch to advance. This makes a copy once. Ticking the task later affects the device where you tick it.",
+    "steps": [
+      {
+        "title": "Start on the watch",
+        "body": "Tap **Add task**. Choose **Type**, or **Speak** if voice input is available. Enter “Check beam reactions”.",
+        "photo": "wear-start",
+        "alt": "The Wear OS app showing Take a note, Add task and History."
+      },
+      {
+        "title": "Review before saving",
+        "body": "Read the words back. Tap **Edit** to fix them, then **Save**. The watch keeps its own copy.",
+        "photo": "wear-review",
+        "alt": "The task Check beam reactions with Save and Edit on the watch."
+      },
+      {
+        "title": "Show the code",
+        "body": "Open the saved task. Scroll to **Show QR** and tap it. Keep the code visible on the watch.",
+        "photo": "wear-send",
+        "alt": "The saved task with the Show QR action beneath Complete."
+      },
+      {
+        "title": "Scan on the phone",
+        "body": "In the Android library menu choose **Receive from watch → Scan watch**. Point the camera at your watch, then check the preview.",
+        "photo": "wear-receive",
+        "alt": "The Android preview of Check beam reactions with Add to notebook and Cancel."
+      },
+      {
+        "title": "Add the copy",
+        "body": "Tap **Add to notebook**. Open the new page on the phone and confirm that the task text matches the watch.",
+        "photo": "wear-task",
+        "alt": "The received task as a checkbox in an Android note."
+      }
+    ]
+  },
+  {
+    "id": "browser",
+    "name": "Browser",
+    "group": "Web",
+    "icon": "web",
+    "req": "No install",
+    "kind": "Interactive demo",
+    "from": "Browser demo in Chrome",
+    "title": "Try a note online",
+    "intro": "Make a page in the browser demo and save a copy that includes your drawing.",
+    "setup": "Open the live notebook. Expand it for more room. A new personal note stays in this browser profile while storage is available. The examples are for practice.",
+    "links": [
+      [
+        "Open the notebook",
+        "webDemo"
+      ],
+      [
+        "Try Beam Lab",
+        "webLab"
+      ],
+      [
+        "Mac downloads",
+        "mac"
+      ]
+    ],
+    "hero": "web-save",
+    "tip": "Export a copy before clearing browser data, leaving a private session or switching devices. Keep the drawings folder beside the Markdown file when you unzip it.",
+    "steps": [
+      {
+        "title": "Make your own page",
+        "body": "Select **New note** and give it a title, such as *Resultant force*. Press Enter to start writing.",
+        "photo": "web-home",
+        "alt": "The expanded browser notebook with New note in the top bar."
+      },
+      {
+        "title": "Leave a drawing space",
+        "body": "Write a sentence. On the next line type `/whiteboard`, then press Enter.",
+        "photo": "web-type",
+        "alt": "A sentence and the whiteboard command on its own line in a new browser note."
+      },
+      {
+        "title": "Draw a beam",
+        "body": "Use the pen to draw a beam, two supports and one central arrow. Select **Write below** or click below the drawing.",
+        "photo": "web-ink",
+        "alt": "An inline drawing with a central arrow and a field underneath."
+      },
+      {
+        "title": "Save both parts",
+        "body": "Add your conclusion, then choose **Save note + drawings**. Open the ZIP to find the Markdown file and an SVG drawing.",
+        "photo": "web-save",
+        "alt": "A personal browser note with text on both sides of a sketch and the export button below."
+      }
+    ]
+  }
+]

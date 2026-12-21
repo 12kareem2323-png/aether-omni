@@ -2,9 +2,9 @@ name: Aether website
 on:
   push:
     branches: ["**"]
-    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", ".github/workflows/website.yml"]
+    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", "tools/device-guides/**", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", ".github/workflows/website.yml"]
+    paths: ["README.md", "apps/apple/Companion/project.yml", "scripts/build_mac_demo.sh", "docs/**", "tests/web/**", "scripts/preview_studio.py", "scripts/render_site_card.py", "tools/studio-motion/**", "tools/device-guides/**", ".github/workflows/website.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,3 +50,10 @@ jobs:
         run: python tests/web/studio_motion.py
       - name: Click-to-play, seeking, captions and example notebook
         run: python tests/web/tutorial.py
+      - name: Device tutorials, screenshots, captions and offline edition
+        run: |
+          python tools/device-guides/build.py --check
+          python tests/web/device_guides.py
+          python tools/device-guides/package_guides.py "$RUNNER_TEMP/guides"
+          python -m zipfile -e "$RUNNER_TEMP/guides/"*.zip "$RUNNER_TEMP/unpacked"
+          python tests/web/device_guides.py --offline "$RUNNER_TEMP/unpacked/Aether Omni device guides/Start here.html"

@@ -5,6 +5,17 @@
   text-underline-offset:.25em; text-decoration-thickness:1px;
 }
 .compatibility a:hover, .droid-links a:hover { text-decoration-thickness:2px; }
+.tutorial-picks{
+  display:flex;justify-content:center;align-items:center;gap:0 .92rem;flex-wrap:wrap;
+  margin:1rem 0 0;font-size:.92rem;color:var(--ink);
+}
+.tutorial-picks span{color:var(--muted)}
+.tutorial-picks a{
+  display:inline-flex;align-items:center;min-height:44px;color:inherit;
+  text-decoration:underline;text-underline-offset:4px;
+}
+.tutorial-picks a:hover{text-decoration-thickness:2px}
+@media(max-width:540px){.tutorial-picks span{width:100%;text-align:center}}
 .droid-layout {
   display:grid; grid-template-columns:minmax(0,1.55fr) minmax(325px,1fr);
   gap:clamp(24px,4vw,60px); align-items:center;

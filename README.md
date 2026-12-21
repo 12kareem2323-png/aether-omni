@@ -1,12 +1,34 @@
 # Aether Omni
 
-[![Aether Omni 0.12.0 showing a beam diagram on Mac and Beam Lab in the iPhone simulator](docs/assets/screens/aether-0.12.0.jpg)](https://12kareem2323-png.github.io/aether-omni/)
+[![Aether Omni on Mac, Android, Apple Watch and Wear OS](docs/assets/guides/desk-to-wrist.jpg)](https://12kareem2323-png.github.io/aether-omni/guides.html)
+
+## From desk to wrist
+
+**Aether Omni now has previews across Mac, iPhone, iPad, Apple Watch, Android phones, tablets, foldables and Wear OS.** Take a class note, put a sketch between paragraphs or save a task from your watch. Choose a device below for its screenshots, short video and written tutorial.
+
+[**Open the tutorials**](https://12kareem2323-png.github.io/aether-omni/guides.html) · [Read on GitHub](docs/Device-guides.md) · [Printable guides](https://12kareem2323-png.github.io/aether-omni/assets/guides/Aether-Omni-Device-Guides.pdf) · [Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)
+
+| Tutorial | Try this | Availability |
+| --- | --- | --- |
+| [Mac](https://12kareem2323-png.github.io/aether-omni/guides.html#mac) | Take a class note and draw the forces | [Mac ZIPs](#download-the-mac-preview) · macOS 15+ |
+| [iPhone](https://12kareem2323-png.github.io/aether-omni/guides.html#iphone) | Write above and below a sketch | [Xcode source](docs/Mobile.md#run-the-companion) · iOS 18+ |
+| [iPad](https://12kareem2323-png.github.io/aether-omni/guides.html#ipad) | Save a beam calculation beside your library | [Xcode source](docs/Mobile.md#run-the-companion) · iPadOS 18+ |
+| [Apple Watch](https://12kareem2323-png.github.io/aether-omni/guides.html#apple-watch) | Capture a task and check delivery to iPhone | [Xcode source](docs/Mobile.md#run-the-companion) · watchOS 11+ |
+| [Android phone](https://12kareem2323-png.github.io/aether-omni/guides.html#android-phone) | Move a load in Beam Lab and save the working | [Android or Lite APK](#download-the-android-preview) · Android 8+ |
+| [Android tablet](https://12kareem2323-png.github.io/aether-omni/guides.html#android-tablet) | Import a class folder and check off tasks | [Android or Lite APK](#download-the-android-preview) · Android 8+ |
+| [Samsung Galaxy Z Fold](https://12kareem2323-png.github.io/aether-omni/guides.html#galaxy-fold) | Add a checklist in tabletop mode | [Android or Lite APK](#download-the-android-preview) · Android 8+ |
+| [Samsung Galaxy Watch and other Wear OS watches](https://12kareem2323-png.github.io/aether-omni/guides.html#wear-os) | Copy a task to Android by QR code | [Separate watch APK](docs/Android.md#install-on-a-watch) · Wear OS 3+ |
+| [Browser](https://12kareem2323-png.github.io/aether-omni/guides.html#browser) | Export a note with its drawing | [Interactive demo](https://12kareem2323-png.github.io/aether-omni/#notebook) · No install |
+
+**Your notes stay local.** Use exports and imports to move a notebook. Apple Watch queues captures for a paired iPhone. Wear OS sends a one-time copy by QR code. The browser demo saves personal pages in the current browser.
+
+The guide uses real Mac and browser screens, Apple simulators and Android emulators. The foldable and watch examples show the layouts targeted for compatible Samsung devices. [See the device checks](docs/Android.md#what-was-tested).
 
 ## A notebook for class
 
 Write in Markdown, sketch between paragraphs and follow links between notes. Aether opens a normal folder on your Mac. You can read the files in another editor and use the study tools offline.
 
-**[Try a note in your browser](https://12kareem2323-png.github.io/aether-omni/#notebook)** · [Android and Wear OS](#download-the-android-preview) · [See the Apple apps](https://12kareem2323-png.github.io/aether-omni/#screens) · [Watch the walkthrough](https://12kareem2323-png.github.io/aether-omni/#tutorial)
+[Mac and iPhone preview](docs/assets/screens/aether-0.12.0.jpg) · [Apple gallery](https://12kareem2323-png.github.io/aether-omni/#screens) · [Mac walkthrough with chapters](https://12kareem2323-png.github.io/aether-omni/#tutorial)
 
 ### Download the Mac preview
 

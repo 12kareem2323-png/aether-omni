@@ -2,6 +2,8 @@
 
 [Download version 0.12.0 on GitHub](https://github.com/12kareem2323-png/aether-omni/releases/tag/android-v0.12.0) · [Source and build instructions](../apps/android/companion/) · [See the screens](https://12kareem2323-png.github.io/aether-omni/#android)
 
+**Follow a tutorial** · [Phone](https://12kareem2323-png.github.io/aether-omni/guides.html#android-phone) · [Tablet](https://12kareem2323-png.github.io/aether-omni/guides.html#android-tablet) · [Galaxy Z Fold](https://12kareem2323-png.github.io/aether-omni/guides.html#galaxy-fold) · [Galaxy Watch and Wear OS](https://12kareem2323-png.github.io/aether-omni/guides.html#wear-os) · [All devices](Device-guides.md)
+
 ## Choose a download
 
 | Device | Signed installer | What you get |

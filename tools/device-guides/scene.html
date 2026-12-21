@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Device guide · film frame</title>
+<style>
+@font-face{font-family:DM;src:url("../../docs/assets/dm-sans.woff2")}
+@font-face{font-family:Serif;src:url("../../docs/assets/instrument-serif-italic.woff2");font-style:italic}
+*{box-sizing:border-box}
+body{margin:0;background:#101223 url("../../docs/assets/northern-lights.webp") center /cover;color:#f8f9ff;font:400 32px/1.36 DM,sans-serif;width:1600px;height:900px}
+main{background:linear-gradient(100deg,rgba(14,16,32,.96) 8%,rgba(14,16,32,.90) 38%,rgba(13,13,30,.48));height:100%;padding:56px 80px 70px;display:flex;flex-direction:column;justify-content:space-between}
+header,footer,.copy,.row,.photo{display:flex;align-items:center}
+header{gap:14px;font-size:31px;font-weight:580;letter-spacing:-1px}
+header span{font-size:29px;color:#d9dff6;margin-left:10px;display:flex;align-items:center;gap:22px;font-weight:430;letter-spacing:0}
+header span:before{content:"";width:1px;height:30px;background:#aab3dc80}
+.copy{align-items:start;flex-direction:column;width:52%;padding-right:35px}
+.kicker{font-size:25px;font-weight:620;text-transform:uppercase;letter-spacing:3px;color:#c5cfff}
+h1{font:550 76px/1.04 DM,sans-serif;letter-spacing:-3px;margin:23px 0;max-width:100%;text-wrap:balance}
+b{font:italic 1.14em/.98 Serif,Georgia,serif;letter-spacing:-.02em;color:#cfd6ff}
+p{font-size:38px;margin:10px 0;color:#e2e4f4;max-width:700px;text-wrap:pretty;overflow-wrap:anywhere}
+strong{color:white;font-weight:640}
+code{font-size:.89em;border-radius:9px;background:#424864;color:#fff;padding:2px 8px}
+footer{color:#c9cbe1;font-size:24px;gap:12px}
+#track{width:320px;display:flex;gap:8px;margin-right:16px} #track i{flex:1;height:7px;background:#ffffff35;border-radius:5px}
+#track .read{background:#b5c3ff}
+.row{height:610px;max-height:610px}
+.photo{flex:1;height:100%;justify-content:center}
+#image{display:block;max-width:100%;max-height:805px;border-radius:30px;box-shadow:0 0 0 2px #ffffff33,0 10px 36px #0306115e}
+.wide .copy{width:42.5%;padding-right:46px}
+.wide h1{font-size:65px}.wide p{font-size:34px}
+.wide #image{max-height:720px;border-radius:17px}
+.round #image{width:500px;border-radius:50%;background:#000;outline:9px solid #494b5d}
+.wrist #image{width:451px;border-radius:82px;outline:9px solid #494b5d}
+</style></head><body>
+<main>
+<header><img src="../../docs/assets/icon.png" width="51" height="51" alt="">Aether Omni <span id="device"></span></header>
+<div class="row"><div class="copy"><div class="kicker"></div><h1></h1><p></p></div>
+<div class="photo"><img id="image" alt=""></div></div>
+<footer><div id="track"></div><span id="origin"></span></footer>
+</main></body></html>
