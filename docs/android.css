@@ -62,7 +62,7 @@
 .droid-get { scroll-margin-top:16px; }
 .droid-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
 .droid-actions .eyebrow { margin:0; }
-.droid-jump, .droid-send, #droid-qr { display:none; }
+.droid .droid-jump, .droid-send, #droid-qr { display:none; }
 .droid-send, #droid-qr button {
   align-items:center; justify-content:center; gap:7px; padding:8px 14px;
   min-height:44px; color:var(--ink); background:var(--raised); font:inherit;
@@ -106,7 +106,7 @@
 [data-studio="sticker"] .droid-file:hover { background:#55db9c; }
 @media (max-width:940px) {
   .droid-layout { grid-template-columns:minmax(0,1fr); }
-  .droid-jump { display:flex; align-items:center; gap:6px; width:max-content; min-height:44px; color:var(--ink); }
+  .droid .droid-jump { display:flex; align-items:center; gap:6px; width:max-content; min-height:44px; color:var(--ink); }
   .droid-stage label { padding-inline:0; }
   .droid-view { --height:clamp(260px,51vw,390px); }
   .droid-get { justify-self:center; width:min(100%,660px); }

@@ -53,6 +53,7 @@
     }
   }, {rootMargin: "80px 0px"});
 
+  const control = "a[href], button, input, select, textarea, label, summary, [tabindex], [contenteditable], [role=button], [role=link]";
   const entrances = new IntersectionObserver(entries => {
     if (!motion.matches) return;
     const rows = new Map();
@@ -64,10 +65,17 @@
       const row = Math.round(rect.top / 4);
       const delay = 150 * Math.min(3, rows.get(row) || 0);
       rows.set(row, (rows.get(row) || 0) + 1);
-      const animation = target.animate(
-        [{opacity: 0, transform: "translate3d(0,40px,0)"}, {opacity: 1, transform: "translate3d(0,0,0)"}],
-        {duration: 600, delay, fill:"backwards", easing: "cubic-bezier(.18,.8,.24,1)"}
-      );
+      // Focus can cancel this animation between pointerdown and pointerup.
+      // Never move a hit target or any of its parents during the reveal.
+      const interactive = target.matches(control) || target.querySelector(control);
+      const animation = interactive
+        ? target.animate([{opacity: .82}, {opacity: 1}], {
+            duration: deskMotion.timing.durations.settle, easing: "ease-out"
+          })
+        : target.animate(
+            [{opacity: 0, transform: "translate3d(0,40px,0)"}, {opacity: 1, transform: "translate3d(0,0,0)"}],
+            {duration: 600, delay, fill:"backwards", easing: "cubic-bezier(.18,.8,.24,1)"}
+          );
       animations.set(target, animation);
       animation.onfinish = animation.oncancel = () => animations.delete(target);
     }

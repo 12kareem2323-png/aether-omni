@@ -19,6 +19,44 @@ FILES = {"Android": 54688494, "Android-Lite": 2956164, "WearOS": 2840001}
 SCREENS = {"phone": (540, 1200), "tablet": (1568, 980), "fold": (884, 1104), "wear": (384, 384)}
 
 
+def check_press_during_reveal(browser, url):
+    """Focus may finish an entrance while the pointer is still down."""
+    ctx = browser.new_context(viewport={"width": 320, "height": 780}, reduced_motion="no-preference")
+    try:
+        page = ctx.new_page()
+        # Hold the Android intro at its first frame so a fast runner cannot
+        # accidentally wait out the focus/press race. Keep the actual keyframes.
+        page.add_init_script("""(() => {
+          const play = Element.prototype.animate;
+          Element.prototype.animate = function(...args) {
+            const animation = play.apply(this, args);
+            if (this.matches('#android .section-intro')) {
+              animation.pause();
+              animation.currentTime = 0;
+              this.dataset.holding = "true";
+            }
+            return animation;
+          };
+        })()""")
+        page.goto(url, wait_until="load")
+        page.evaluate("document.fonts.ready")
+        jump = page.locator("#android .droid-jump")
+        jump.evaluate('el => el.scrollIntoView({behavior: "instant", block: "center"})')
+        expect(page.locator("#android .section-intro")).to_have_attribute("data-holding", "true")
+        expect(jump).to_be_in_viewport(ratio=1)
+        initial = jump.bounding_box()
+        page.mouse.move(initial["x"] + initial["width"] / 2, initial["y"] + initial["height"] / 2)
+        page.mouse.down()
+        pressed = jump.bounding_box()
+        page.mouse.up()
+        assert abs(initial["y"] - pressed["y"]) < 1, (initial, pressed)
+        expect(page).to_have_url(urljoin(url, "#android-downloads"))
+        expect(page.locator("#android-downloads")).to_be_focused()
+        print("A press during the first frame opens the installer choices")
+    finally:
+        ctx.close()
+
+
 def check(browser, url, width, js, output):
     ctx = browser.new_context(viewport={"width": width, "height": 900}, java_script_enabled=js,
                               reduced_motion="reduce" if width == 390 else "no-preference")
@@ -30,6 +68,7 @@ def check(browser, url, width, js, output):
         section = page.locator("#android")
         expect(section).to_be_visible()
         expect(page.locator('.compatibility a[href="#android"]')).to_be_visible()
+        expect(page.locator('#screens a[href="#android"]')).to_be_visible()
         expect(page.locator('#download a[href="#android-downloads"]')).to_be_visible()
         expect(section.get_by_role("group", name="Preview Android screens")).to_be_visible()
         expect(section.locator("#show-tablet")).to_be_checked()
@@ -45,6 +84,8 @@ def check(browser, url, width, js, output):
         expect(section.get_by_text("Installation guide")).to_have_attribute(
             "href", REPO + "/blob/android-v0.12.0/docs/Android.md")
         page.evaluate("document.fonts.ready")
+        # Finish the initial deep-link scroll before pressing keys in the gallery.
+        section.evaluate('el => el.scrollIntoView({behavior: "instant", block: "start"})')
         section.locator("#show-tablet").focus()
         page.keyboard.press("ArrowRight")
         expect(section.locator("#show-fold")).to_be_checked()
@@ -81,9 +122,15 @@ def check(browser, url, width, js, output):
                 expect(dialog).to_be_hidden()
             else:
                 expect(handoff).to_have_count(0)
+                # Switching the gallery or theme can move this target. Start each
+                # real click at rest, including when the URL already has this hash.
+                jump.evaluate('el => el.scrollIntoView({behavior: "instant", block: "center"})')
+                expect(jump).to_be_in_viewport(ratio=1)
                 jump.click()
                 expect(page).to_have_url(urljoin(url, "#android-downloads"))
+                expect(section.locator("#android-downloads")).to_be_focused()
                 expect(files.first).to_be_in_viewport()
+                section.evaluate('el => el.scrollIntoView({behavior: "instant", block: "start"})')
             for kind, dimensions in SCREENS.items():
                 section.locator(f'label[for="show-{kind}"]').click()
                 expect(section.locator(".droid-view:visible")).to_have_count(1)
@@ -138,6 +185,7 @@ def main():
             browser = pw.webkit.launch() if options.browser == "webkit" else pw.chromium.launch(
                 executable_path=environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
             try:
+                check_press_during_reveal(browser, url)
                 for width in (1360, 960, 820, 390, 320):
                     check(browser, url, width, True, options.output)
                 check(browser, url, 390, False, None)
