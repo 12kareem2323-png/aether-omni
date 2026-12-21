@@ -59,6 +59,29 @@
   margin:0; line-height:1.5; min-height:3em; max-width:49ch;
   color:var(--muted); font-size:.94rem; text-align:center; text-wrap:balance;
 }
+.droid-get { scroll-margin-top:16px; }
+.droid-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
+.droid-actions .eyebrow { margin:0; }
+.droid-jump, .droid-send, #droid-qr { display:none; }
+.droid-send, #droid-qr button {
+  align-items:center; justify-content:center; gap:7px; padding:8px 14px;
+  min-height:44px; color:var(--ink); background:var(--raised); font:inherit;
+  font-size:.88rem; border:1px solid var(--stroke); border-radius:40px; cursor:pointer;
+}
+.droid-send:hover, #droid-qr button:hover { border-color:var(--ink); }
+@supports selector(:popover-open) {
+  @media (min-width:941px) { .droid-send { display:inline-flex; } }
+  #droid-qr:popover-open {
+    display:grid; justify-items:center; gap:16px; width:min(360px,92vw); margin:auto;
+    max-height:92dvh; overflow:auto; text-align:center; padding:28px; border:1px solid var(--border);
+    background:var(--card); color:var(--ink); border-radius:var(--radius);
+  }
+  #droid-qr::backdrop { background:rgba(0,0,0,.64); }
+  #droid-qr h3 { margin:0; font-size:1.45rem; }
+  #droid-qr p { line-height:1.4; }
+  #droid-qr img { width:min(225px,100%); height:auto; aspect-ratio:1; border-radius:10px; image-rendering:pixelated; }
+  #droid-qr button { width:min(225px,100%); }
+}
 .droid-get h3 {
   margin:12px 0 16px; color:var(--ink); font-size:clamp(1.65rem,2.38vw,2rem);
   font-weight:var(--heading); line-height:1.14; letter-spacing:var(--tracking);
@@ -83,6 +106,7 @@
 [data-studio="sticker"] .droid-file:hover { background:#55db9c; }
 @media (max-width:940px) {
   .droid-layout { grid-template-columns:minmax(0,1fr); }
+  .droid-jump { display:flex; align-items:center; gap:6px; width:max-content; min-height:44px; color:var(--ink); }
   .droid-stage label { padding-inline:0; }
   .droid-view { --height:clamp(260px,51vw,390px); }
   .droid-get { justify-self:center; width:min(100%,660px); }

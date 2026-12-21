@@ -48,7 +48,7 @@ def check_downloads(page):
     assert app["downloadUrl"] == tag
     downloads = page.locator("#download")
     expect(downloads.get_by_role("link", name="Release notes and checksums")).to_have_attribute("href", tag)
-    expect(downloads.get_by_role("link", name="Download for Android or Wear OS")).to_have_attribute("href", "#android")
+    expect(downloads.get_by_role("link", name="Download for Android or Wear OS")).to_have_attribute("href", "#android-downloads")
     info = page.locator("#download p").filter(has_text="Mac preview").inner_text()
     assert f"Mac preview {version} · Build " in info
     expect(page.locator("#performance a")).to_have_attribute(
