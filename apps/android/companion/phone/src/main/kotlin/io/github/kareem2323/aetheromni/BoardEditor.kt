@@ -40,7 +40,7 @@ class DrawingHistory(val owner: String, first: Board) {
     fun redo() { if (redoable) { past.add(current); current = future.removeAt(future.lastIndex) } }
 }
 
-private fun Mark.touches(eraser: Mark): Boolean {
+internal fun Mark.touches(eraser: Mark): Boolean {
     if (locked || points.isEmpty() || kind !in listOf("stroke","line","arrow","rectangle","ellipse","triangle","text")) return false
     val start = points.first()
     val end = points.last()

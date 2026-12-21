@@ -18,6 +18,29 @@
         android:theme="@style/Theme.Aether"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
+        <receiver android:name=".CaptureWidget" android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/capture_widget" />
+        </receiver>
+        <!-- The system notes role enters a separate, empty capture window.
+             The notebook activity must never appear over a locked screen. -->
+        <activity android:name=".JotActivity"
+            tools:targetApi="27"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.quick"
+            android:turnScreenOn="true"
+            android:showWhenLocked="true"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".MainActivity"
             android:exported="true"

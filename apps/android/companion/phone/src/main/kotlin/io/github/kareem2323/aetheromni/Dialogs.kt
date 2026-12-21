@@ -199,5 +199,6 @@ private fun Appearance(model: NotebookModel) {
         }
         Spacer(Modifier.height(18.dp))
         Hint("Notes live on this device. Export a ZIP before uninstalling or moving to another device.")
+        NotesRoleSetting()
     }
 }

@@ -26,10 +26,11 @@ fun FolderHeader(name: String, scoped: Boolean, count: Int, choose: () -> Unit) 
         .semantics { contentDescription = "Choose folder" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (scoped) Icon(Icons.Rounded.FolderOpen, null, tint = p.accent, modifier = Modifier.size(20.dp))
-        Text(name, Modifier.weight(1f, fill = false), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(Icons.Rounded.ExpandMore, null, tint = p.dim, modifier = Modifier.size(19.dp))
-        Spacer(Modifier.weight(.02f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(name, Modifier.weight(1f, fill = false), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Rounded.ExpandMore, null, tint = p.dim, modifier = Modifier.size(19.dp))
+        }
         Hint(count.toString())
     }
 }

@@ -65,7 +65,7 @@ fun Editor(model: NotebookModel, catalog: Catalog, note: Note, files: Documents,
                 Glyph(Icons.Rounded.MoreHoriz, "Note menu") { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     if (!note.removed) {
-                        Option("Move to folder", Icons.Rounded.DriveFileMove) {
+                        Option("Move to folder", Icons.AutoMirrored.Rounded.DriveFileMove) {
                             menu = false
                             focus.clearFocus()
                             model.tray = Tray.Move

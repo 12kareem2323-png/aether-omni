@@ -19,9 +19,9 @@ private class MiniLM(context: Context) : SentenceModel {
     private val tokenizer = WordPiece(context.assets.open("topics/vocab.txt").bufferedReader().use { it.readLines() })
     private val env = OrtEnvironment.getEnvironment()
     private val session = context.assets.openFd("topics/model.onnx").use { file ->
-        val map = FileInputStream(file.fileDescriptor).channel.map(
-            FileChannel.MapMode.READ_ONLY, file.startOffset, file.declaredLength
-        )
+        val map = FileInputStream(file.fileDescriptor).use { stream ->
+            stream.channel.map(FileChannel.MapMode.READ_ONLY, file.startOffset, file.declaredLength)
+        }
         OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(2)
             options.setInterOpNumThreads(1)

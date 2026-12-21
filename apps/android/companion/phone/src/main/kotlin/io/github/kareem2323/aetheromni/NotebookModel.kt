@@ -87,6 +87,7 @@ class NotebookModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
     fun theme(stickers: Boolean) {
         prefs.edit { putBoolean("sticker", stickers) }
         sticker = stickers
+        CaptureWidget.refresh(getApplication<Application>())
     }
 
     fun animate(enabled: Boolean) {

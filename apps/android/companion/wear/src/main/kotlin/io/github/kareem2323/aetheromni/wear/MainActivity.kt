@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.animation.*
@@ -53,6 +54,7 @@ private enum class Screen { Home, Compose, Edit, Entry, History, Bin, Code, Sett
 
 class WatchModel(app: Application) : AndroidViewModel(app) {
     val library = (app as WatchApp).library
+    var tileAction by mutableStateOf<String?>(null)
 }
 
 class WatchApp : Application() {
@@ -60,9 +62,22 @@ class WatchApp : Application() {
 }
 
 class MainActivity : ComponentActivity() {
+    private val model by viewModels<WatchModel>()
+
+    private fun capture(intent: android.content.Intent) {
+        val requested = runCatching { intent.getStringExtra(CAPTURE_ACTION) }.getOrNull()
+        if (requested == "note" || requested == "task") model.tileAction = requested
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        capture(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Wrist() } }
+        if (savedInstanceState == null) capture(intent)
+        setContent { MaterialTheme { Wrist(model) } }
     }
 }
 
@@ -140,6 +155,12 @@ private fun Wrist(model: WatchModel = viewModel()) {
             if (state.unreadable < 0) Action("Retry", Icons.Rounded.Refresh) { library.retry() }
             else Text("Opening…", color = Muted)
             return@Box
+        }
+        LaunchedEffect(model.tileAction) {
+            val action = model.tileAction ?: return@LaunchedEffect
+            model.tileAction = null
+            // Don't discard a draft or interrupt system text input when the tile is tapped twice.
+            if (screen != Screen.Compose && screen != Screen.Edit) start(action == "task")
         }
         LaunchedEffect(screen, saved == null) {
             if (saved == null && screen in listOf(Screen.Entry, Screen.Code)) screen = Screen.Home

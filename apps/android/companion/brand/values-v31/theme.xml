@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Aether" parent="AetherBase">
+        <item name="android:windowSplashScreenBackground">#171721</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>
